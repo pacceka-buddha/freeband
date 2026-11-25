@@ -61,6 +61,8 @@ final class AppModel: ObservableObject {
     let link: BandLink
     let context: ModelContext
     let ingest: ActivityIngest
+    let healthExport: HealthExportService
+    @Published var dataDeletionError: String?
 
     /// Local midnight of the current day; changes at midnight and on clock/time-zone changes.
     @Published private(set) var today = Calendar.current.startOfDay(for: Date())
@@ -132,6 +134,8 @@ final class AppModel: ObservableObject {
         findPhoneAlert = isDemo ? nil : FindPhoneAlert()
         _miFitnessFolder = Published(initialValue: isDemo ? nil : ChosenFolder.saved)
         ingest = ActivityIngest(context: context)
+        healthExport = HealthExportService(context: context, demo: isDemo)
+        healthExport.pause()
         link.onSample = { [weak self] id, draft in self?.record(id, draft) }
         link.onFinish = { [weak self] id, outcome in self?.sessionEnded(id, outcome) }
         link.onIdentified = { [weak self] id, keyIndex, name in self?.identified(id, keyIndex, name) }
@@ -432,6 +436,7 @@ final class AppModel: ObservableObject {
     }
 
     private func record(_ id: UUID, _ draft: SampleDraft) {
+        if draft.kind == "live" { healthExport.invalidate() }
         sessionDrafts.append(draft)
         context.insert(Sample(bandID: id, draft: draft))
         if draft.kind == "battery", let band = band(id) { band.lastBattery = draft.level }
@@ -462,6 +467,7 @@ final class AppModel: ObservableObject {
             let parsed = sessionIngest
             sessionIngest = IngestSummary()
             await scoresSettled()
+            healthExport.schedule(onlyIfChanged: true)
             if completedSync {
                 writeBackSleep(id)
                 await notifyMorningSummary(id)
@@ -495,6 +501,7 @@ final class AppModel: ObservableObject {
     /// One band per MAC: folds bands added twice (Mi Fitness keeps several entries per band)
     /// into the oldest one, moving their samples, files, derived data and keys.
     func mergeDuplicateBands() {
+        healthExport.invalidate()
         let bands = ((try? context.fetch(FetchDescriptor<Band>())) ?? []).sorted { $0.addedAt < $1.addedAt }
         var keeper: [String: Band] = [:]
         var changed = false
@@ -503,6 +510,11 @@ final class AppModel: ObservableObject {
             guard let first = keeper[suffix] else {
                 keeper[suffix] = band
                 continue
+            }
+            if first.healthExportNamespace != nil || band.healthExportNamespace != nil {
+                guard let a = first.mac, let b = band.mac, a.caseInsensitiveCompare(b) == .orderedSame else { continue }
+                if let a = first.healthExportNamespace, let b = band.healthExportNamespace, a != b { continue }
+                if first.healthExportNamespace == nil { first.healthExportNamespace = band.healthExportNamespace }
             }
             let from = band.id
             reassign(from: from, to: first.id)
@@ -570,6 +582,7 @@ final class AppModel: ObservableObject {
     /// Stores (or replaces: a file can grow between fetches) a raw file, then parses it. The
     /// fetch time is what ActivitySyncPlan later judges the copy by.
     private func storeActivityFile(_ bandID: UUID, _ file: ActivityFileID, _ data: Data) {
+        healthExport.invalidate()
         if let existing = blob(bandID, file.hex) {
             existing.data = data
             existing.fetchedAt = Date()
@@ -599,11 +612,13 @@ final class AppModel: ObservableObject {
             } while self.ingestAgain
             self.ingestTask = nil
             self.runPendingRollups()
+            self.healthExport.schedule(onlyIfChanged: true)
         }
     }
 
     private func absorb(_ summary: IngestSummary) {
         guard !summary.isEmpty else { return }
+        healthExport.invalidate()
         sessionIngest.absorb(summary)
         for (band, day) in summary.earliestTouched {
             pendingRollup[band] = min(pendingRollup[band] ?? day, day)
@@ -685,6 +700,7 @@ final class AppModel: ObservableObject {
 
     /// Diagnostics: drops every derived row and score, parses every stored file again, rescores.
     func reparseAll() async {
+        healthExport.invalidate()
         guard !ingestBusy else { return }
         ingestBusy = true
         defer { ingestBusy = false }
@@ -699,6 +715,7 @@ final class AppModel: ObservableObject {
         rescoreAll()
         await scoresSettled()
         setCalibration(makeReport(summary, bandID: nil, outcome: "reparse all"))
+        healthExport.schedule(onlyIfChanged: true)
         if ingestAgain {
             ingestAgain = false
             scheduleIngest()

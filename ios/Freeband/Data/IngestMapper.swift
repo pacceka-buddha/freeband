@@ -19,7 +19,7 @@ enum ParseStatus: String, Codable, Sendable, CaseIterable {
 }
 
 /// One file's minute values for one local day (or, merged, every file's).
-struct MinuteDayDraft: Equatable, Sendable {
+struct MinuteDayDraft: Equatable, Codable, Sendable {
     var series: MinuteSeries
     var sourceFileIDs: [String]
 

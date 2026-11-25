@@ -48,6 +48,7 @@ struct SettingsView: View {
 
                 section(String(localized: "Integrations")) {
                     ListCard {
+                        link(.appleHealth, String(localized: "Apple Health"), icon: "heart")
                         link(.webhooks, String(localized: "Webhooks"), value: webhookSummary, icon: "arrow.up.forward.app")
                         link(.shortcuts, String(localized: "Shortcuts & Siri"), icon: "square.2.layers.3d", last: true)
                     }
@@ -72,9 +73,10 @@ struct SettingsView: View {
                     Footnote(String(localized: "\(FBFormat.number(sampleCount)) readings on this phone. Parsing again rebuilds sleep, minutes and scores from the stored raw files."))
                     FBDestructiveButton(title: String(localized: "Delete data on this phone"),
                                         confirmTitle: String(localized: "Delete data"),
-                                        message: String(localized: "Readings, the band's raw files, sleep, scores and imported history are deleted. Bands and their keys stay. Data on the server isn't affected.")) {
+                                        message: String(localized: "Readings, the band's raw files, sleep, scores and imported history are deleted. Bands and their keys stay. Apple Health entries stay too, and older history will not be exported again.")) {
                         model.deleteAllData()
                     }
+                    if let error = model.dataDeletionError { Footnote(error) }
                 }
 
                 section(String(localized: "Appearance")) {

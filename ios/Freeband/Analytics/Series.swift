@@ -284,7 +284,7 @@ enum ValidRange {
 // MARK: - Analytics inputs
 
 /// One local day of per-minute values, 1440 slots each (nil = no value).
-struct MinuteSeries: Equatable, Sendable {
+struct MinuteSeries: Equatable, Codable, Sendable {
     static let slots = 1440
 
     var day: DayKey
