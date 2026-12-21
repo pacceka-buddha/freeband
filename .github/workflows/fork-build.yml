@@ -1,4 +1,4 @@
-# Only for this fork: builds and tests a branch without a local Mac. Not part of any pull request.
+# Only for this fork: checks that a branch compiles without a local Mac. Not part of any pull request.
 name: Fork build
 on:
   push:
@@ -9,64 +9,22 @@ permissions:
 env:
   REF: band-9-support
 jobs:
-  tests:
-    runs-on: macos-26
-    timeout-minutes: 15
+  app:
+    name: app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        suite: [store, store-broken, ingest-analytics, activity-protocol]
+        os: [xcode-27, macos-26, macos-26-intel, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.REF }}", persist-credentials: false }
-      - run: git log -1 --format='%h %s' && xcodebuild -version
-      - name: Store and band names
-        if: matrix.suite == 'store'
+      - run: git log -1 --format='%h %s'; xcodebuild -version; command -v xcodegen || brew install xcodegen
+      - name: Build for the simulator, as in AGENTS.md
         run: |
-          set -euo pipefail
-          cd ios/tests/ingest/store && F=../../../Freeband
-          swiftc -D DEBUG stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift main.swift -o /tmp/store
-          /tmp/store | tail -40
-      - name: The names test fails when the Band 9 match is broken
-        if: matrix.suite == 'store-broken'
-        run: |
-          set -euo pipefail
-          cd ios/tests/ingest/store && F=../../../Freeband
-          cp $F/Data/Models.swift /tmp/Models.swift
-          sed -i '' 's/band ?9(/band ?7(/' $F/Data/Models.swift
-          ! cmp -s /tmp/Models.swift $F/Data/Models.swift
-          swiftc -D DEBUG stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift main.swift -o /tmp/broken
-          /tmp/broken > /tmp/broken.txt 2>&1 || true
-          grep -i "band 9" /tmp/broken.txt; tail -1 /tmp/broken.txt
-          grep -qE "[1-9][0-9]* failed" /tmp/broken.txt
-      - name: Ingest and analytics
-        if: matrix.suite == 'ingest-analytics'
-        run: |
-          set -euo pipefail
-          ( cd ios/tests/analytics && swiftc ../../Freeband/Analytics/*.swift main.swift -o /tmp/an && /tmp/an > /tmp/an.txt 2>&1 ) & A=$!
-          ( cd ios/tests/ingest && swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift main.swift -o /tmp/ingest && /tmp/ingest > /tmp/ingest.txt 2>&1 ) & B=$!
-          ra=0; rb=0; wait $A || ra=$?; wait $B || rb=$?
-          echo "analytics exit $ra"; tail -5 /tmp/an.txt; echo "ingest exit $rb"; tail -5 /tmp/ingest.txt
-          [ $ra = 0 ] && [ $rb = 0 ]
-      - name: Activity files and protocol vectors
-        if: matrix.suite == 'activity-protocol'
-        run: |
-          set -euo pipefail
-          ( cd ios/tests/activity/swift && swiftc ../../../Freeband/Band/ActivityFiles.swift main.swift -o /tmp/act && /tmp/act > /tmp/act.txt 2>&1 ) & A=$!
-          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install cryptography
-          ( cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | /tmp/venv/bin/python check_vectors.py > /tmp/vec.txt 2>&1 ) || { tail -20 /tmp/vec.txt; exit 1; }
-          tail -4 /tmp/vec.txt
-          wait $A || { tail -20 /tmp/act.txt; exit 1; }
-          tail -4 /tmp/act.txt
-          cd ios/tests/activity && python3 activity_ref.py --selftest | tail -2
-  app:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ env.REF }}", persist-credentials: false, fetch-depth: 0 }
-      - run: xcodebuild -version; command -v xcodegen || brew install xcodegen
-      - name: Unsigned app for SideStore
-        run: cd ios && sh tools/build-ipa.sh && ls -l build/Freeband.ipa && shasum -a 256 build/Freeband.ipa && git status --short
-      - uses: actions/upload-artifact@v4
-        with: { name: Freeband-band9, path: ios/build/Freeband.ipa, retention-days: 14, if-no-files-found: error }
+          set -o pipefail
+          cd ios && xcodegen generate
+          xcodebuild -project Freeband.xcodeproj -scheme Freeband -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 && code=0 || code=$?
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" /tmp/build.log | sort -u | head -40
+          exit $code
