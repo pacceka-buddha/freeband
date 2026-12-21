@@ -1,0 +1,75 @@
+# Only for this fork: builds and tests a branch without a local Mac. Not part of any pull request.
+name: Fork build
+on:
+  push:
+    branches: [fork-ci]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  REF: band-9-support
+jobs:
+  tests:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}", persist-credentials: false }
+      - run: git log -1 --format='%h %s' && xcodebuild -version && swift --version
+      - name: Store and band names
+        if: always()
+        run: |
+          set -euo pipefail
+          cd ios/tests/ingest/store && F=../../../Freeband
+          swiftc -D DEBUG stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift main.swift -o /tmp/store
+          /tmp/store | tail -40
+      - name: The names test fails when the Band 9 match is broken
+        if: always()
+        run: |
+          set -euo pipefail
+          cd ios/tests/ingest/store && F=../../../Freeband
+          cp $F/Data/Models.swift /tmp/Models.swift
+          sed -i '' 's/band ?9(/band ?7(/' $F/Data/Models.swift
+          ! cmp -s /tmp/Models.swift $F/Data/Models.swift
+          swiftc -D DEBUG stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift main.swift -o /tmp/broken
+          cp /tmp/Models.swift $F/Data/Models.swift
+          /tmp/broken > /tmp/broken.txt 2>&1 && code=0 || code=$?
+          grep -i "band 9" /tmp/broken.txt; tail -1 /tmp/broken.txt
+          tail -1 /tmp/broken.txt | grep -qv " 0 failed"
+      - name: Ingest
+        if: always()
+        run: |
+          set -euo pipefail
+          cd ios/tests/ingest
+          swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift main.swift -o /tmp/ingest
+          /tmp/ingest | tail -5
+      - name: Activity files
+        if: always()
+        run: |
+          set -euo pipefail
+          cd ios/tests/activity/swift && swiftc ../../../Freeband/Band/ActivityFiles.swift main.swift -o /tmp/act && /tmp/act | tail -5
+          cd .. && python3 activity_ref.py --selftest | tail -2
+      - name: Protocol vectors
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install cryptography
+          cd ios/tests/protocol
+          swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift main.swift -o /tmp/mitest
+          TZ=UTC /tmp/mitest | /tmp/venv/bin/python check_vectors.py | tail -5
+      - name: Analytics
+        if: always()
+        run: |
+          set -euo pipefail
+          cd ios/tests/analytics && swiftc ../../Freeband/Analytics/*.swift main.swift -o /tmp/an && /tmp/an | tail -5
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.REF }}", persist-credentials: false, fetch-depth: 0 }
+      - run: command -v xcodegen || brew install xcodegen
+      - name: Unsigned app for SideStore
+        run: cd ios && sh tools/build-ipa.sh && ls -l build/Freeband.ipa && shasum -a 256 build/Freeband.ipa && git status --short
+      - uses: actions/upload-artifact@v4
+        with: { name: Freeband-band9, path: ios/build/Freeband.ipa, retention-days: 14, if-no-files-found: error }
