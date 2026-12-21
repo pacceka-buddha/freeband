@@ -1,5 +1,6 @@
-# Only for this fork: checks that a branch compiles without a local Mac. Not part of any pull request.
-name: Fork build
+# Only for this fork: an unsigned test copy that installs next to the real app and shows a
+# Band 9 as its demo band. The edits below exist only on the build machine. Not part of any pull request.
+name: Fork test app
 on:
   push:
     branches: [fork-ci]
@@ -9,22 +10,27 @@ permissions:
 env:
   REF: band-9-support
 jobs:
-  app:
-    name: app (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [xcode-27, macos-26, macos-26-intel, macos-15-intel]
+  testapp:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.REF }}", persist-credentials: false }
+        with: { ref: "${{ env.REF }}", persist-credentials: false, fetch-depth: 0 }
       - run: git log -1 --format='%h %s'; xcodebuild -version; command -v xcodegen || brew install xcodegen
-      - name: Build for the simulator, as in AGENTS.md
+      - name: Make it a separate test copy
         run: |
-          set -o pipefail
-          cd ios && xcodegen generate
-          xcodebuild -project Freeband.xcodeproj -scheme Freeband -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 && code=0 || code=$?
-          grep -E "error:|BUILD (SUCCEEDED|FAILED)" /tmp/build.log | sort -u | head -40
-          exit $code
+          set -euo pipefail
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.freeband$/PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.freeband.b9test/' ios/project.yml
+          sed -i '' 's/CFBundleDisplayName: .*/CFBundleDisplayName: Freeband B9 Test/' ios/project.yml
+          sed -i '' 's/Band(name: "Xiaomi Smart Band 10 Pro", mac/Band(name: "Xiaomi Smart Band 9 C3D4", mac/' ios/Freeband/App/DemoData.swift
+          git diff -U0
+          test "$(git diff --numstat | awk '{a+=$1} END{print a}')" = 3
+      - name: Build
+        run: cd ios && sh tools/build-ipa.sh 2>&1 | grep -E "error:|Freeband.ipa"; test -s build/Freeband.ipa
+      - name: Read the app back
+        run: |
+          cd /tmp && unzip -q "$GITHUB_WORKSPACE/ios/build/Freeband.ipa" && P=Payload/Freeband.app/Info.plist
+          for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion MinimumOSVersion; do echo "$k: $(plutil -extract $k raw $P)"; done
+          lipo -archs Payload/Freeband.app/Freeband; shasum -a 256 "$GITHUB_WORKSPACE/ios/build/Freeband.ipa"
+      - uses: actions/upload-artifact@v4
+        with: { name: Freeband-B9-Test, path: ios/build/Freeband.ipa, retention-days: 7, if-no-files-found: error }
