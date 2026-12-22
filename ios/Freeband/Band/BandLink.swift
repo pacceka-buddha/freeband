@@ -592,6 +592,13 @@ final class BandLink: NSObject, ObservableObject {
         if nearby != matches { nearby = matches }
     }
 
+    /// Names of the bands iOS is connected to, for a key entered by hand: it comes without a band.
+    func connectedBandNames() -> [String] {
+        guard central.state == .poweredOn else { return [] }
+        let names = central.retrieveConnectedPeripherals(withServices: [Self.fe95]).compactMap(\.name)
+        return Set(names.filter { KeyEntry.suffix(from: $0) != nil }).sorted()
+    }
+
     // MARK: finding the band
 
     private func locate(_ thisRun: Int) {

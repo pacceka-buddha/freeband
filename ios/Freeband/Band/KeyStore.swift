@@ -248,6 +248,14 @@ enum KeyEntry {
         return last.uppercased()
     }
 
+    /// The band's name, when what was entered reads like one, else empty. Names are shown and
+    /// logged, so a key put in the name field by mistake must not become one.
+    static func name(from text: String) -> String {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let compact = name.lowercased()
+        return compact.contains("band") || compact.contains("watch") ? name : ""
+    }
+
     /// isHexDigit alone also accepts full-width digits, which don't convert to bytes.
     private static func isHex(_ character: Character) -> Bool { character.isASCII && character.isHexDigit }
 }

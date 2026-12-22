@@ -8148,6 +8148,126 @@
           }
         }
       }
+    },
+    "I already have the key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar bende var"
+          }
+        }
+      }
+    },
+    "Enter your band's key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandının anahtarını gir"
+          }
+        }
+      }
+    },
+    "Paste the 32-character key you got from another tool. Freeband stores it only in this phone's keychain.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka bir araçtan aldığın 32 karakterlik anahtarı yapıştır. Freeband onu yalnızca bu telefonun anahtar zincirinde saklar."
+          }
+        }
+      }
+    },
+    "32-character key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "32 karakterlik anahtar"
+          }
+        }
+      }
+    },
+    "Which band is it for?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu anahtar hangi bandın?"
+          }
+        }
+      }
+    },
+    "Another band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka bir bant"
+          }
+        }
+      }
+    },
+    "Last 4 characters of the band's Bluetooth name": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın Bluetooth adının son 4 karakteri"
+          }
+        }
+      }
+    },
+    "The name is in Settings › Bluetooth. “Xiaomi Smart Band 10 5E6F” ends in 5E6F.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad, Ayarlar › Bluetooth'ta yazar. “Xiaomi Smart Band 10 5E6F” adının sonu 5E6F'tir."
+          }
+        }
+      }
+    },
+    "Enter the 4 characters at the end of the band's name: digits and the letters A to F.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın adının sonundaki 4 karakteri gir: rakamlar ve A-F harfleri."
+          }
+        }
+      }
+    },
+    "Choose the band this key is for.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu anahtarın ait olduğu bandı seç."
+          }
+        }
+      }
+    },
+    "Use the Mi Fitness folder": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi Fitness klasörünü kullan"
+          }
+        }
+      }
+    },
+    "Change the key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtarı değiştir"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

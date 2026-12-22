@@ -89,7 +89,13 @@ let names: [(String, String?)] = [
 for (name, expected) in names {
     precondition(KeyEntry.suffix(from: name) == expected, "suffix of \(name)")
 }
-print("OK band name endings")
+for name in ["Xiaomi Smart Band 10 5E6F", "XiaomiWatchS1Active 5E6F", "Redmi Watch 5 Active 5E6F"] {
+    precondition(KeyEntry.name(from: " \(name)\n") == name, "name of \(name)")
+}
+for text in ["5E6F", "", hex, "0011 2233 4455 6677 8899 aabb ccdd eeff"] {
+    precondition(KeyEntry.name(from: text).isEmpty, "a key or an ending became a band's name")
+}
+print("OK band names and their endings")
 
 // 9. a key printed or dumped by mistake stays masked
 let secret = BandKey(name: "Xiaomi Smart Band 10 5E6F", mac: "5E6F", hex: hex)
