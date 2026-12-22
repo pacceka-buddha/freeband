@@ -1,5 +1,5 @@
-# Backup for .github/workflows/fork-build.yml when GitHub has no Mac free. Bitrise keeps its own
-# copy (Workflow Editor > YAML); this file is the original, so change it here first.
+# Makes the test app in about a minute, where .github/workflows/fork-build.yml needs 10 or more.
+# Bitrise keeps its own copy (Workflow Editor > YAML); this is the original, so change it here first.
 # Nothing starts by itself: press Start build and pick the branch under Source branch. For several
 # branches merged together, add the variable BRANCHES under Advanced, with spaces between the names.
 # It runs what needs a Mac; GitHub's Linux job has the other tests.
@@ -8,8 +8,7 @@ default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: ios
 meta:
   bitrise.io:
-    stack: osx-xcode-27.2.x
-    machine_type_id: g2.mac.large
+    stack: osx-xcode-27.2.x  # no machine type: the free plan has only the Medium Mac
 workflows:
   backup:
     steps:
