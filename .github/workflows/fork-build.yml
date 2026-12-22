@@ -21,7 +21,7 @@ on:
       mac:
         description: Build machine (the Intel one starts soonest)
         type: choice
-        options: [macos-26-intel, macos-26]
+        options: [macos-26-intel, macos-26, xcode-27]
         default: macos-26-intel
 permissions:
   contents: read
@@ -31,13 +31,10 @@ concurrency:
 env:
   BRANCHES: ${{ inputs.branches }}
 jobs:
-  tests:
-    runs-on: ${{ inputs.mac }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2]
+  # Starts at once: most of the tests, in a few minutes.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: { ref: fork-ci, path: ci, persist-credentials: false }
@@ -45,16 +42,14 @@ jobs:
         with: { ref: main, path: src, persist-credentials: false, fetch-depth: 0 }
       - name: Get the branches
         run: cd src && bash ../ci/.github/fork/prepare.sh
-      - name: Run this part of the tests
+      - name: Tests that need no Mac
         run: |
-          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install cryptography
-          export PATH="/tmp/venv/bin:$PATH"
-          xcodebuild -version
-          cd src && bash ../ci/.github/fork/run-tests.sh ${{ matrix.part }} 3
-  app:
-    if: inputs.app
+          swift --version 2>&1 | head -1
+          cd src && bash ../ci/.github/fork/run-tests.sh linux
+  # One Mac per build: GitHub gives a free account five at a time and they can take a while to get.
+  mac:
     runs-on: ${{ inputs.mac }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with: { ref: fork-ci, path: ci, persist-credentials: false }
@@ -62,14 +57,27 @@ jobs:
         with: { ref: main, path: src, persist-credentials: false, fetch-depth: 0 }
       - name: Get the branches
         run: cd src && bash ../ci/.github/fork/prepare.sh
-      - run: xcodebuild -version; command -v xcodegen || brew install xcodegen
+      - name: Tests that need a Mac
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install --disable-pip-version-check cryptography
+          export PATH="/tmp/venv/bin:$PATH"
+          cd src && bash ../ci/.github/fork/run-tests.sh mac
+      - name: Tools
+        if: inputs.app && !cancelled()
+        run: |
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
       - name: Make it a separate test copy
+        if: inputs.app && !cancelled()
         run: cd src && bash ../ci/.github/fork/test-copy.sh
       - name: Build
+        id: build
+        if: inputs.app && !cancelled()
         run: |
           set -o pipefail
           cd src/ios && sh tools/build-ipa.sh > /tmp/build.txt 2>&1 || { grep -E "error:" /tmp/build.txt | sort -u | head -30; tail -15 /tmp/build.txt; exit 1; }
       - name: Read the app back
+        if: steps.build.outcome == 'success' && !cancelled()
         run: |
           set -euo pipefail
           mkdir /tmp/app && cd /tmp/app && unzip -q "$GITHUB_WORKSPACE/src/ios/build/Freeband.ipa" && P=Payload/Freeband.app/Info.plist
@@ -77,4 +85,5 @@ jobs:
           lipo -archs Payload/Freeband.app/Freeband
           test "$(plutil -extract CFBundleIdentifier raw $P)" = dev.cobanov.freeband.b9test
       - uses: actions/upload-artifact@v4
+        if: steps.build.outcome == 'success' && !cancelled()
         with: { name: Freeband-Test, path: src/ios/build/Freeband.ipa, retention-days: 14, if-no-files-found: error }
