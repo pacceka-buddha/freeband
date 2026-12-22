@@ -1,36 +1,80 @@
-# Only for this fork: an unsigned test copy that installs next to the real app and shows a
-# Band 9 as its demo band. The edits below exist only on the build machine. Not part of any pull request.
-name: Fork test app
+# Only for this fork: tests and builds any of its branches on GitHub's Macs. This file lives on
+# the fork-ci branch and is never part of a pull request. Nothing here needs editing per branch:
+#
+#   gh workflow run fork-build.yml -R pacceka-buddha/freeband --ref fork-ci -f branches=issue-3-key-entry
+#
+# Several branches, separated by spaces, are merged on the build machine into one test app.
+# The tests are the ones the branch itself lists in AGENTS.md.
+name: Fork build
+run-name: "${{ inputs.branches }}"
 on:
-  push:
-    branches: [fork-ci]
   workflow_dispatch:
+    inputs:
+      branches:
+        description: Branch to build, or several separated by spaces to combine them
+        required: true
+        type: string
+      app:
+        description: Also build the test app
+        type: boolean
+        default: true
+      mac:
+        description: Build machine (the Intel one starts soonest)
+        type: choice
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 permissions:
   contents: read
+concurrency:
+  group: fork-build-${{ inputs.branches }}
+  cancel-in-progress: true
 env:
-  REF: band-9-support
+  BRANCHES: ${{ inputs.branches }}
 jobs:
-  testapp:
-    runs-on: macos-26-intel
-    timeout-minutes: 25
+  tests:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.REF }}", persist-credentials: false, fetch-depth: 0 }
-      - run: git log -1 --format='%h %s'; xcodebuild -version; command -v xcodegen || brew install xcodegen
-      - name: Make it a separate test copy
+        with: { ref: fork-ci, path: ci, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: src, persist-credentials: false, fetch-depth: 0 }
+      - name: Get the branches
+        run: cd src && bash ../ci/.github/fork/prepare.sh
+      - name: Run this part of the tests
         run: |
-          set -euo pipefail
-          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.freeband$/PRODUCT_BUNDLE_IDENTIFIER: dev.cobanov.freeband.b9test/' ios/project.yml
-          sed -i '' 's/CFBundleDisplayName: .*/CFBundleDisplayName: Freeband B9 Test/' ios/project.yml
-          sed -i '' 's/Band(name: "Xiaomi Smart Band 10 Pro", mac/Band(name: "Xiaomi Smart Band 9 C3D4", mac/' ios/Freeband/App/DemoData.swift
-          git diff -U0
-          test "$(git diff --numstat | awk '{a+=$1} END{print a}')" = 3
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install cryptography
+          export PATH="/tmp/venv/bin:$PATH"
+          xcodebuild -version
+          cd src && bash ../ci/.github/fork/run-tests.sh ${{ matrix.part }} 3
+  app:
+    if: inputs.app
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: fork-ci, path: ci, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: src, persist-credentials: false, fetch-depth: 0 }
+      - name: Get the branches
+        run: cd src && bash ../ci/.github/fork/prepare.sh
+      - run: xcodebuild -version; command -v xcodegen || brew install xcodegen
+      - name: Make it a separate test copy
+        run: cd src && bash ../ci/.github/fork/test-copy.sh
       - name: Build
-        run: cd ios && sh tools/build-ipa.sh 2>&1 | grep -E "error:|Freeband.ipa"; test -s build/Freeband.ipa
+        run: |
+          set -o pipefail
+          cd src/ios && sh tools/build-ipa.sh > /tmp/build.txt 2>&1 || { grep -E "error:" /tmp/build.txt | sort -u | head -30; tail -15 /tmp/build.txt; exit 1; }
       - name: Read the app back
         run: |
-          cd /tmp && unzip -q "$GITHUB_WORKSPACE/ios/build/Freeband.ipa" && P=Payload/Freeband.app/Info.plist
+          set -euo pipefail
+          mkdir /tmp/app && cd /tmp/app && unzip -q "$GITHUB_WORKSPACE/src/ios/build/Freeband.ipa" && P=Payload/Freeband.app/Info.plist
           for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion MinimumOSVersion; do echo "$k: $(plutil -extract $k raw $P)"; done
-          lipo -archs Payload/Freeband.app/Freeband; shasum -a 256 "$GITHUB_WORKSPACE/ios/build/Freeband.ipa"
+          lipo -archs Payload/Freeband.app/Freeband
+          test "$(plutil -extract CFBundleIdentifier raw $P)" = dev.cobanov.freeband.b9test
       - uses: actions/upload-artifact@v4
-        with: { name: Freeband-B9-Test, path: ios/build/Freeband.ipa, retention-days: 7, if-no-files-found: error }
+        with: { name: Freeband-Test, path: src/ios/build/Freeband.ipa, retention-days: 14, if-no-files-found: error }
