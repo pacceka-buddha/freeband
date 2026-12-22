@@ -1,0 +1,58 @@
+# Backup for .github/workflows/fork-build.yml when GitHub has no Mac free. Bitrise keeps its own
+# copy (Workflow Editor > YAML); this file is the original, so change it here first.
+# Nothing starts by itself: press Start build and pick the branch under Source branch. For several
+# branches merged together, add the variable BRANCHES under Advanced, with spaces between the names.
+# It runs what needs a Mac; GitHub's Linux job has the other tests.
+format_version: "26"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: ios
+meta:
+  bitrise.io:
+    stack: osx-xcode-27.2.x
+    machine_type_id: g2.mac.large
+workflows:
+  backup:
+    steps:
+    - script@1:
+        title: Get the branches
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -eo pipefail
+            git clone -q --depth 1 -b fork-ci https://github.com/pacceka-buddha/freeband.git ci
+            git clone -q https://github.com/pacceka-buddha/freeband.git src
+            export BRANCHES=${BRANCHES:-$BITRISE_GIT_BRANCH}
+            cd src && bash ../ci/.github/fork/prepare.sh
+    - script@1:
+        title: Make it a separate test copy and build it
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -eo pipefail
+            xcodebuild -version
+            command -v xcodegen || brew install -q xcodegen
+            cp -R src app
+            cd app && bash ../ci/.github/fork/test-copy.sh
+            cd ios && sh tools/build-ipa.sh > /tmp/build.txt 2>&1 || { grep -E "error:" /tmp/build.txt | sort -u | head -30; tail -15 /tmp/build.txt; exit 1; }
+            rm -rf /tmp/look && mkdir /tmp/look && cd /tmp/look && unzip -q "$BITRISE_SOURCE_DIR/app/ios/build/Freeband.ipa"
+            id=$(plutil -extract CFBundleIdentifier raw Payload/Freeband.app/Info.plist)
+            echo "$id build $(plutil -extract CFBundleVersion raw Payload/Freeband.app/Info.plist)"
+            test "$id" = dev.cobanov.freeband.b9test
+            cp "$BITRISE_SOURCE_DIR/app/ios/build/Freeband.ipa" "$BITRISE_DEPLOY_DIR/Freeband-Test.ipa"
+    - script@1:
+        title: Tests that need a Mac
+        is_always_run: true
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -eo pipefail
+            python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install --disable-pip-version-check cryptography
+            export PATH="/tmp/venv/bin:$PATH"
+            cd src && bash ../ci/.github/fork/run-tests.sh mac
+    # Zipped, because this step refuses an .ipa without a signature, and ours is signed later.
+    - deploy-to-bitrise-io@3:
+        inputs:
+        - is_enable_public_page: "false"
+        - notify_user_groups: none
+        - is_compress: "true"
+        - zip_name: Freeband-Test
