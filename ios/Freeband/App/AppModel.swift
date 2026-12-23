@@ -49,6 +49,9 @@ final class AppModel: ObservableObject {
     @Published var calibration: CalibrationReport?
     /// Parsing or scoring is running (reparse all, launch).
     @Published var ingestBusy = false
+    /// The whole history is going into the store in many small steps. The screens that read all of
+    /// it wait (`BandHealthReader`): drawing them again after every step would stop the app each time.
+    @Published private(set) var isFillingHistory = false
     /// The running or latest Mi Fitness import (Settings).
     let historyImport = FileJob<ImportOutcome>()
     /// The backup being written (its file, to share) and the one being read.
@@ -623,6 +626,8 @@ final class AppModel: ObservableObject {
         ingestBusy = true
         defer { ingestBusy = false }
         await waitForIngest()
+        isFillingHistory = true
+        defer { isFillingHistory = false }
         // Holds the ingest slot so files stored meanwhile wait for the next pass.
         let job = Task { await self.ingest.reparseAll() }
         ingestTask = Task { _ = await job.value }
@@ -640,6 +645,8 @@ final class AppModel: ObservableObject {
     /// pass, which is started here when there were any.
     func holdingIngest<T>(_ work: @escaping @MainActor () async throws -> T) async throws -> T {
         await waitForIngest()
+        isFillingHistory = true
+        defer { isFillingHistory = false }
         let job = Task { @MainActor in try await work() }
         ingestTask = Task { _ = try? await job.value }
         defer {

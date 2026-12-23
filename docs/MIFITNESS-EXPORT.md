@@ -112,6 +112,7 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - Settings › Data › "Import Mi Fitness history" takes the zip with its password, or the unlocked CSV files. The zip can also be shared to Freeband from Files or Mail, which doesn't need the file browser. iOS hands over a copy, and it is deleted once it has been read.
 - The result gives the days, sleeps and workouts, and on how many days the minutes add up to Xiaomi's own steps.
 - Today, a night and a workout say "Imported from Mi Fitness". A day the band recorded a part of says "Partly imported".
+- Today, Sleep and Trends wait with "Updating your history…" while the days go in or all files are parsed again. [MEASURED] 620 made-up days, optimised build in the simulator on a Bitrise M2 Pro, 2026-12-24: with two years of Trends open the screens were drawn again after every step, the import took 16 s instead of 1.7 s and the app stopped for up to 1.1 s at a time.
 - The calendar button beside the arrows on Today and Sleep goes to any date.
 
 ## 8. To check on a device
