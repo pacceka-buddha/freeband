@@ -234,6 +234,8 @@ final class BandLink: NSObject, ObservableObject {
     @Published private(set) var lastOutcome: Outcome?
     /// After authentication: which candidate key worked and the band's own Bluetooth name.
     var onIdentified: ((UUID, Int, String?) -> Void)?
+    /// The band refused all of these keys.
+    var onKeysRefused: ((UUID, [Data]) -> Void)?
     /// When the copy of a file on the phone was fetched; nil when there is none.
     var storedActivityFile: ((UUID, String) -> Date?)?
     /// A complete, CRC-checked activity file.
@@ -918,6 +920,7 @@ final class BandLink: NSObject, ObservableObject {
                 if keyIndex + 1 < target.keys.count {
                     retryWithNextKey()
                 } else {
+                    onKeysRefused?(target.id, target.keys)
                     fail(.wrongKey)
                 }
                 return
