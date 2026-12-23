@@ -80,6 +80,8 @@ func runImports(files: [Data]) async {
     // A minute the band has and one it hasn't.
     let taken = (0 ..< 1440).first { ownMinutes.series.hasRecord($0) }!
     let free = (0 ..< 1440).last { !ownMinutes.series.hasRecord($0) }!
+    // The fixture's daily summary is of 14 November 2023, the earliest of these days.
+    let firstDay = DayKey(string: "2023-11-14")!
     let oldDay = DayKey(string: "2025-09-01")!
     let oldNight = (oldDay.start(offsetMinutes: tz).addingTimeInterval(-3600), oldDay.start(offsetMinutes: tz).addingTimeInterval(6 * 3600))
     let days = [
@@ -88,7 +90,7 @@ func runImports(files: [Data]) async {
         importedDay(ownMinutes.day, minutes: [taken: (111, 199), free: (33, 77)], steps: 9999),
         // Half an hour off the band's night.
         importedDay(ownNight.day, sleep: (ownNight.bedTime.addingTimeInterval(1800), ownNight.wakeTime.addingTimeInterval(1800))),
-        importedDay(ownSummary.day == ownMinutes.day || ownSummary.day == ownNight.day ? "2025-09-03" : ownSummary.day, steps: 5555),
+        importedDay(ownSummary.day, steps: 5555),
         importedDay(ownWorkout.day, workouts: [(ownWorkout.start.addingTimeInterval(60), ownWorkout.end.addingTimeInterval(60)),
                                                (ownWorkout.end.addingTimeInterval(3600), ownWorkout.end.addingTimeInterval(5400))]),
     ]
@@ -98,7 +100,7 @@ func runImports(files: [Data]) async {
     let ctx = c.mainContext
     let ingest = ActivityIngest(context: ctx)
     equal("five days are new", await ingest.store(imported: days, bandID: band), 5)
-    equal("earliest day", await ingest.applyImports()[band], oldDay)
+    equal("earliest day", await ingest.applyImports()[band], firstDay)
     let alone = snapshot(ctx, band)
     equal("rows of the import alone", [count(MinuteDay.self, ctx), count(DaySummary.self, ctx), count(SleepRecord.self, ctx), count(Workout.self, ctx)], [2, 3, 2, 3])
     check("marked as imported", alone.allSatisfy { $0.contains(ImportSource.miFitness) })
@@ -133,6 +135,24 @@ func runImports(files: [Data]) async {
     _ = await other.store(imported: days.reversed(), bandID: band)
     await other.applyImports()
     same("band first, import second", snapshot(dctx, band), both)
+
+    // The band writes its night again with nothing in it: the import's then counts.
+    let night = ((try? dctx.fetch(FetchDescriptor<SleepRecord>())) ?? []).first { $0.sourceFileID == ownNight.sourceFileID }!
+    let nightFile = ((try? dctx.fetch(FetchDescriptor<ActivityBlob>())) ?? []).first { $0.fileID == night.sourceFileID }!
+    let nightData = nightFile.data
+    var stub = Data(nightData.prefix(8))
+    stub.append(contentsOf: [UInt8](repeating: 0, count: 8))
+    nightFile.data = stub
+    nightFile.parserVersion = 0
+    try? dctx.save()
+    _ = await other.ingestPending()
+    equal("without the band's night the import's counts", ((try? dctx.fetch(FetchDescriptor<SleepRecord>())) ?? [])
+        .filter { $0.day == ownNight.day && $0.isPrimary }.map(\.kind), ["imported"])
+    nightFile.data = nightData
+    nightFile.parserVersion = 0
+    try? dctx.save()
+    _ = await other.ingestPending()
+    same("and back", snapshot(dctx, band), both)
 
     section("import and parsing again")
     _ = await ingest.reparseAll()
@@ -173,7 +193,7 @@ func runImports(files: [Data]) async {
     section("taking an import away")
     equal("first day", ingest.removeImports(bandID: UUID()), nil)
     same("another band's removal changes nothing", snapshot(ctx, band), both)
-    equal("first day it covered", ingest.removeImports(bandID: band), oldDay)
+    equal("first day it covered", ingest.removeImports(bandID: band), firstDay)
     same("the band's own rows are as before the import", snapshot(ctx, band), own)
     equal("nothing imported left", count(ImportedDay.self, ctx), 0)
     equal("nor its scores", ((try? ctx.fetch(FetchDescriptor<DailyScore>())) ?? []).filter { $0.dayIndex == oldDay.index }.count, 0)
@@ -228,7 +248,12 @@ func runImports(files: [Data]) async {
     let again = Date()
     equal("again", await large.store(imported: many, bandID: band), 0)
     print(String(format: "   the same again: %.2f s", Date().timeIntervalSince(again)))
-    // A band's file arriving with all that in the store.
+    // The band's files arriving with all that in the store, and in an empty one.
+    let nothing = container()
+    for f in files { store(nothing.mainContext, band: band, f) }
+    let small = Date()
+    _ = await ActivityIngest(context: nothing.mainContext).ingestPending()
+    print(String(format: "   a sync into an empty store: %.2f s", Date().timeIntervalSince(small)))
     for f in files { store(disk.mainContext, band: band, f) }
     let sync = Date()
     _ = await large.ingestPending()

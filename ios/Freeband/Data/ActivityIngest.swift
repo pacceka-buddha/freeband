@@ -175,7 +175,7 @@ final class ActivityIngest {
         var summary = IngestSummary()
         var minuteParts: [UUID: [DayKey: [MinuteDayDraft]]] = [:]
         var minuteHexes: [UUID: Set<String>] = [:]
-        var sleepBands = Set<UUID>()
+        var sleepDays: [UUID: Set<DayKey>] = [:]
 
         for (job, p) in zip(jobs, parsed) {
             // The blob may have been replaced or removed while parsing ran.
@@ -190,7 +190,10 @@ final class ActivityIngest {
             for s in out.sleeps {
                 context.insert(SleepRecord(bandID: job.bandID, draft: s))
                 if s.rrBeats > 0 { context.insert(SleepRR(bandID: job.bandID, draft: s)) }
-                sleepBands.insert(job.bandID)
+            }
+            // A file written again can also have lost its night, which then lets another one count.
+            if out.kind == .sleepDetails || out.kind == .sleepStages {
+                sleepDays[job.bandID, default: []].formUnion(out.sleeps.map(\.day) + [Self.fileDay(job.hex)])
             }
             // A manual samples file keeps its id while its content changes: a Band 10 Pro hands
             // over only the readings taken since the last fetch. So readings are added, never
@@ -227,8 +230,10 @@ final class ActivityIngest {
             summary.touchedDays[band, default: []].formUnion(rebuilt.days)
         }
         // rebuildMinuteDays has already put imported minutes under the new ones.
-        for (band, days) in summary.touchedDays where settleImports(bandID: band, days: days, withMinutes: false) { sleepBands.insert(band) }
-        for band in sleepBands { reconcileSleeps(bandID: band) }
+        for (band, days) in summary.touchedDays where settleImports(bandID: band, days: days, withMinutes: false) {
+            sleepDays[band, default: []].formUnion(days)
+        }
+        for (band, days) in sleepDays { reconcileSleeps(bandID: band, days: days) }
         try? context.save()
         return summary
     }
@@ -303,7 +308,7 @@ final class ActivityIngest {
             for (band, rows) in Dictionary(grouping: batch, by: \.bandID) {
                 let days = Set(rows.map { DayKey(index: $0.dayIndex) })
                 settleImports(bandID: band, days: days, withMinutes: true)
-                reconcileSleeps(bandID: band)
+                reconcileSleeps(bandID: band, days: days)
                 for row in rows { row.appliedVersion = current }
                 earliest[band] = [earliest[band], days.min()].compactMap { $0 }.min()
             }
@@ -397,7 +402,7 @@ final class ActivityIngest {
         for row in (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.bandID == bandID }))) ?? []
         where ImportSource.isImported(row.sourceFileID) { context.delete(row) }
         _ = rebuildMinuteDays(bandID: bandID, newParts: [:], batch: [], also: days)
-        reconcileSleeps(bandID: bandID)
+        reconcileSleeps(bandID: bandID, days: days)
         try? context.save()
         // A rollup covers 90 days: older scores of days that have nothing left would stay.
         var left = Set(((try? context.fetch(FetchDescriptor<DaySummary>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
@@ -450,7 +455,7 @@ final class ActivityIngest {
     private func rebuildMinuteDays(bandID: UUID, newParts: [DayKey: [MinuteDayDraft]], batch: Set<String>, also: Set<DayKey> = [])
         -> (drafts: [MinuteDayDraft], days: Set<DayKey>) {
         // The days a file fed before are near its time stamp, so years of other days stay unread.
-        let near = batch.map { DayKey(date: Date(timeIntervalSince1970: TimeInterval(IngestMapper.fileOrder($0))), offsetMinutes: 0).index }
+        let near = batch.map { Self.fileDay($0).index }
         let span = near + newParts.keys.map(\.index) + also.map(\.index)
         guard let first = span.min(), let last = span.max() else { return ([], []) }
         let lo = first - 2, hi = last + 2
@@ -499,11 +504,24 @@ final class ActivityIngest {
     }
 
     /// Marks, for every set of records that describe the same sleep, the one analytics uses.
-    private func reconcileSleeps(bandID: UUID) {
-        let records = (try? context.fetch(FetchDescriptor<SleepRecord>(predicate: #Predicate { $0.bandID == bandID },
-                                                                       sortBy: [SortDescriptor(\.bedTime)]))) ?? []
+    /// Only around `days`, so years of other nights stay unread. Sleeps that overlap end at most a
+    /// day apart: those a day off may change too, and are judged against one more day on each side
+    /// (and one for a change of time zone).
+    private func reconcileSleeps(bandID: UUID, days: Set<DayKey>) {
+        guard let first = days.min()?.index, let last = days.max()?.index else { return }
+        let lo = first - 4, hi = last + 4
+        let records = (try? context.fetch(FetchDescriptor<SleepRecord>(
+            predicate: #Predicate { $0.bandID == bandID && $0.dayIndex >= lo && $0.dayIndex <= hi },
+            sortBy: [SortDescriptor(\.bedTime)]))) ?? []
         let flags = IngestMapper.primaryFlags(records.map { $0.draft() })
-        for (record, flag) in zip(records, flags) where record.isPrimary != flag { record.isPrimary = flag }
+        for (record, flag) in zip(records, flags) where record.isPrimary != flag && record.dayIndex >= first - 2 && record.dayIndex <= last + 2 {
+            record.isPrimary = flag
+        }
+    }
+
+    /// The day of a file's time stamp, in UTC: what it feeds is at most a day away.
+    private static func fileDay(_ hex: String) -> DayKey {
+        DayKey(date: Date(timeIntervalSince1970: TimeInterval(IngestMapper.fileOrder(hex))), offsetMinutes: 0)
     }
 
     // MARK: wiping
