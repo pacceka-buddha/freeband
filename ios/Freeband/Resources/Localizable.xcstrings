@@ -4998,6 +4998,16 @@
         }
       }
     },
+    "Updating your history…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geçmişin güncelleniyor…"
+          }
+        }
+      }
+    },
     "Workout": {
       "comment": "Activity file kind",
       "localizations": {
