@@ -1,0 +1,114 @@
+# The Mi Fitness data copy
+
+Xiaomi lets people download a copy of what Mi Fitness stored in their account. Freeband can import it, so that history from before Freeband isn't lost: the band deletes its records once Mi Fitness has collected them.
+
+This file is the format as Freeband reads it (`ios/Freeband/Data/MiFitnessExport.swift`, `ZipArchive.swift`) and how an import is stored.
+
+Sources:
+
+- `[MEASURED]`: one real copy, downloaded 2026-12-24. Smart Band 9, one time zone, 21 months. Only counts are noted here.
+- `[GUIDE]`: `MiFitness_data_copy_guide.pdf`, the guide Xiaomi puts in the same download. It names the files and columns and says nothing about the JSON inside them.
+- `[ZIP]`: PKWARE APPNOTE.TXT 6.3.x, the zip specification (4.3 records, 4.4 fields, 6.1 traditional encryption).
+- `[UNVERIFIED]`: inferred.
+
+## 1. The download
+
+- One zip per Xiaomi server region: `<date>_<account id>_MiFitness_<region>_data_copy.zip`. Only the region that holds the account's data has rows; the other zips have the same files with a header line or nothing in them. [MEASURED] (four zips, one with data)
+- **File names and the first column of every row hold the account id.** Freeband doesn't keep, log or show either.
+- Every entry is encrypted with the traditional zip encryption and has a data descriptor (flags `0x0009`), stored or deflated (method 0 or 8). Sizes and CRC are in the central directory. No zip64. [MEASURED]
+- One password, which Xiaomi gives with the download, opens all of them.
+- With flag bit 3 set, the last byte of the 12-byte encryption header is the high byte of the entry's DOS time, otherwise the high byte of its CRC. One wrong password in 256 passes that check, so the CRC decides. [ZIP] 6.1, flag bit 3 as Info-ZIP writes it
+
+Size: 4.9 MB zipped; the largest file is 52 MB with 525,592 rows. [MEASURED]
+
+## 2. The files
+
+UTF-8 without a BOM, lines end in LF, first line is the header, fields with a comma or quote are quoted and quotes inside doubled. `Value` is a JSON object. Rows are newest first within a key. [MEASURED]
+
+| File name ends in | Columns | Holds |
+|---|---|---|
+| `hlth_center_fitness_data.csv` | `Uid,Sid,Key,Time,Value,UpdateTime` | everything measured, by `Key` |
+| `hlth_center_aggregated_fitness_data.csv` | `Uid,Sid,Tag,Key,Time,Value,UpdateTime` | one row per day, `Tag` and `Key` |
+| `hlth_center_sport_record.csv` | `Uid,Sid,Key,Time,Category,Value,UpdateTime` | workout summaries |
+
+`Uid` is the account, `Sid` the source of the row (a device). The other files (profile, devices, goals, GPS tracks) are not read. The table is recognised by its header, not its name: `Tag` is the daily one, `Category` the workouts.
+
+## 3. Measured values (`fitness_data`)
+
+`Time` is Unix seconds, UTC. For the minute keys it is the start of the minute and equals `time` in the JSON.
+
+| Key | JSON | Rows | Notes |
+|---|---|---|---|
+| `steps` | `steps`, `distance` (m), `calories` (kcal), `time` | 46,142 | only minutes with steps |
+| `calories` | `calories` (kcal), `time` | 256,829 | active calories, only minutes above 0. It covers the `steps` rows' calories: of 46,142 step minutes, those missing here have 0 |
+| `heart_rate` | `bpm`, `type`, `time` | 207,200 | from some 100 to 700 minutes a day; `type` always 0 |
+| `resting_heart_rate` | `bpm`, `date_time` | 608 | `date_time` is a day label, see below |
+| `max_heart_rate`, `min_heart_rate` | `bpm`, `time`, `date_time`, `timezone` | 616 each | used for `timezone` |
+| `sleep` | section 4 | 673 | `Time` is the wake time |
+
+All [MEASURED]. No key has two rows for one time. **No row means nothing was measured**, not zero.
+
+Not read: `single_heart_rate`, `spo2`, `single_spo2`, `stress`, `single_stress` (a few manual readings), `valid_stand`, `intensity`, `vitality`, `training_load`, `grade_prediction`, `weight`, `low_heart_rate`. There is no HRV in the copy.
+
+**Days.** `timezone` is the UTC offset in quarter hours (22 = +5:30). A minute belongs to the local day in the offset that was in use then: the newest `timezone` seen at or before it. [MEASURED] with one offset; a trip is [UNVERIFIED]. In day labels (`date_time`, and `Time` in the daily file) local midnight is written as if it were UTC, so `Time / 86400` is the local day number.
+
+## 4. Sleep
+
+`bedtime`, `wake_up_time` (Unix seconds), `timezone`, `duration`, `sleep_deep_duration`, `sleep_light_duration`, `sleep_rem_duration`, `sleep_awake_duration` (minutes), `awake_count`, `has_stage`, `has_rem`, `items` (`start_time`, `end_time`, `state`).
+
+- `state`: 2 deep, 3 light, 4 REM, 5 awake. The items add up to the four durations on 578 of 578 staged sleeps, follow each other without gaps and span exactly bed time to wake time. [MEASURED]
+- `duration` = deep + light + REM, without the time awake. For a sleep without stages it is the whole span. [MEASURED]
+- **`has_stage` false** (95, all under 3 hours): no items and every duration 0. The stage minutes are missing, not 0.
+- **`has_rem` false** (330 of 578 staged): REM is 0. It is so for whole blocks of months, so REM wasn't measured then. It is imported as missing.
+- 24 sleeps are in the copy twice, with the same bed time and an earlier wake time: the band's unfinished copy. The later wake time is the night. With those dropped, the sleep of each day adds up to the daily report's `total_duration` on 577 of 577 days. [MEASURED]
+
+## 5. Daily report (`aggregated_fitness_data`, `Tag` = `daily_report`)
+
+| Key | JSON used |
+|---|---|
+| `steps` | `steps`, `distance`, `calories` |
+| `calories` | `calories`: active calories, the number on the band's Calories screen |
+| `heart_rate` | `avg_hr`, `max_hr`, `min_hr`, `avg_rhr` (resting) |
+
+Against the minutes [MEASURED]:
+
+- steps: the same on 602 of 616 days; on 11 the minutes add up to less, on 3 to more (at most 22% off)
+- active calories: the same on 588 of 619 days
+- resting heart rate: `avg_rhr` equals the `resting_heart_rate` row on 607 of 608 days
+
+The day's total in Freeband is the report's; the minutes are what the copy has.
+
+## 6. Workouts (`sport_record`)
+
+`start_time`, `end_time` (Unix seconds), `timezone`, `duration` (s), `distance` and `corrected_distance` (m), `steps`, `calories` and `total_cal` (kcal), `avg_hrm`, `max_hrm`, `min_hrm`, `avg_pace`, `max_pace` (s/km, `max_pace` the fastest), `avg_speed`, `max_speed` (km/h), `avg_cadence`, `max_cadence`, `train_effect`, `anaerobic_train_effect`, `vo2_max`, `recover_time`, `train_load`, `vitality`.
+
+- 0 means "not measured", as in the band's own summary files (`docs/ACTIVITY.md` 6.6). [MEASURED]: `min_hrm` is 0 on 18 of 29, `vo2_max` on 13.
+- `corrected_distance` is the distance set by hand on a treadmill; 0 when it wasn't.
+- One of 29 has an `end_time` before its start and a `duration` of hours: the end is then start + `duration`. [MEASURED]
+- `recover_time` is taken as hours, as in the band's files. [UNVERIFIED]
+- `did` is the device's id. It is not read.
+
+| `Key` | `proto_type` | In Freeband |
+|---|---|---|
+| `outdoor_walking` | 22 | `outdoor_walking` |
+| `indoor_running` | 3 | `treadmill` |
+| `indoor_riding` | 7 | `indoor_cycling` |
+| `spinning_bike` | 8 | `indoor_cycling` |
+| `free_training` | 8 | `freestyle` |
+
+[MEASURED]. `proto_type` is the sport number of the band's own files (`docs/ACTIVITY.md` 6.6); another key goes by it. 8 is the band's general type, so an unknown key with 8 keeps its own name.
+
+## 7. How an import is stored
+
+- **`ImportedDay`** is to an import what a raw file is to the band's records: one row per local day with that day's minutes, totals, sleeps and workouts. The rows the screens read (`MinuteDay`, `DaySummary`, `SleepRecord`, `Workout`) are made from it, so "Parse all files again" and a new parser version rebuild them.
+- Imported rows are marked by their source id, which starts with `mifitness` (`ImportSource.isImported`). A minute day made from both lists it next to the band's file ids.
+- **The band's own data wins.** A minute the band has a record for is the band's, whole. The band's daily summary replaces the imported one. An imported sleep or workout that overlaps one of the band's isn't used.
+- Importing the same copy again changes nothing. Another copy adds to what is there.
+- "Remove band" and "Delete data on this phone" delete the import too; the app says so first.
+- Scores are computed for the last 90 days, as for the band's own data. HRV, blood oxygen and stress stay empty.
+
+## 8. To check on a device
+
+- Time and memory of a full import on an iPhone.
+- That the file picker opens in a re-signed copy of the app.
+- A copy from another band, another region, and one with a trip across time zones in it.

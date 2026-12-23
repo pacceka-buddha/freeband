@@ -6,6 +6,29 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
+/// What an import found and did, for the screen.
+struct ImportOutcome: Equatable {
+    var days: Int
+    var changedDays: Int
+    var sleeps: Int
+    var workouts: Int
+    var first: DayKey?
+    var last: DayKey?
+    var reportedStepDays: Int
+    var matchingStepDays: Int
+
+    init(_ found: MiFitnessImport, changedDays: Int) {
+        days = found.days.count
+        self.changedDays = changedDays
+        sleeps = found.sleepCount
+        workouts = found.workoutCount
+        first = found.days.first?.day
+        last = found.days.last?.day
+        reportedStepDays = found.reportedStepDays
+        matchingStepDays = found.matchingStepDays
+    }
+}
+
 /// Ties the band session to storage and integrations: every observation is stored as it
 /// arrives; every activity file is stored, then parsed into the derived models; when a session
 /// ends the touched days are scored again, webhooks get the session's samples and health records
@@ -474,7 +497,9 @@ final class AppModel: ObservableObject {
         // Workouts are rebuilt for the keeper from the moved files; the old band's rows would be orphans.
         try? context.delete(model: Workout.self, where: #Predicate { $0.bandID == from })
         try? context.save()
-        guard !moved.isEmpty else { return }
+        // The keeper's rows are made again from the imported days too, at launch.
+        let movedImports = ActivityIngest.moveImports(context: context, from: from, to: to)
+        guard !moved.isEmpty || movedImports else { return }
 
         let blobs = ((try? context.fetch(FetchDescriptor<ActivityBlob>(predicate: #Predicate { $0.bandID == to }))) ?? [])
             .sorted { $0.fetchedAt > $1.fetchedAt }
@@ -569,6 +594,8 @@ final class AppModel: ObservableObject {
         }
         scheduleIngest()
         await waitForIngest()
+        // Imported history whose rows were dropped and not made again before the app was closed.
+        for (band, day) in await ingest.applyImports() { pendingRollup[band] = min(pendingRollup[band] ?? day, day) }
         let quiet = !link.phase.isBusy
         let summary = sessionIngest
         if quiet { sessionIngest = IngestSummary() }
@@ -601,6 +628,54 @@ final class AppModel: ObservableObject {
             ingestAgain = false
             scheduleIngest()
         }
+    }
+
+    /// Reads a Mi Fitness data copy (docs/MIFITNESS-EXPORT.md) and stores its days for a band.
+    /// `progress`: 0 to 1. Throws MiFitnessCopy.Failure; nothing is stored then.
+    func importHistory(_ files: [URL], password: String?, for bandID: UUID,
+                       progress: @escaping @MainActor (Double) -> Void) async throws -> ImportOutcome {
+        guard !ingestBusy, !isDemo else { throw CancellationError() }
+        ingestBusy = true
+        defer { ingestBusy = false }
+        let started = Date()
+        let found = try await Task.detached(priority: .userInitiated) {
+            var shown = 0.0
+            return try MiFitnessCopy.read(files, password: password) { share in
+                guard share - shown >= 0.01 else { return }
+                shown = share
+                Task { @MainActor in progress(share * 0.6) }
+            }
+        }.value
+        let read = Date()
+        await waitForIngest()
+        guard band(bandID) != nil else { throw CancellationError() }
+        // Holds the ingest slot, as reparseAll does.
+        let job = Task { () -> Int in
+            let changed = await self.ingest.store(imported: found.days, bandID: bandID) { progress(0.6 + $0 * 0.2) }
+            let earliest = await self.ingest.applyImports { progress(0.8 + $0 * 0.2) }
+            for (band, day) in earliest { self.pendingRollup[band] = min(self.pendingRollup[band] ?? day, day) }
+            return changed
+        }
+        ingestTask = Task { _ = await job.value }
+        let changed = await job.value
+        ingestTask = nil
+        runPendingRollups()
+        if ingestAgain {
+            ingestAgain = false
+            scheduleIngest()
+        }
+        let outcome = ImportOutcome(found, changedDays: changed)
+        link.note(String(format: "import: %d days (%d new or changed), %d sleeps, %d workouts, %d rows (%d unreadable), steps match on %d of %d days, read %.1f s, stored %.1f s",
+                         outcome.days, changed, outcome.sleeps, outcome.workouts, found.rows, found.badRows,
+                         outcome.matchingStepDays, outcome.reportedStepDays, read.timeIntervalSince(started), Date().timeIntervalSince(read)))
+        return outcome
+    }
+
+    /// Takes a band's imported history away; what the band itself recorded stays.
+    func removeImportedHistory(_ bandID: UUID) {
+        guard !ingestBusy, let first = ingest.removeImports(bandID: bandID) else { return }
+        pendingRollup[bandID] = min(pendingRollup[bandID] ?? first, first)
+        runPendingRollups()
     }
 
     func band(_ id: UUID) -> Band? {
