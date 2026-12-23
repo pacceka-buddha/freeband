@@ -49,7 +49,7 @@ enum TrendRange: Int, CaseIterable, Identifiable, Sendable {
     var monthsPerLabel: Int {
         switch self {
         case .year: 2
-        case .twoYears: 4
+        case .twoYears: 6
         default: 1
         }
     }
