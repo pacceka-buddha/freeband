@@ -48,9 +48,12 @@ final class AppModel: ObservableObject {
     /// The newest calibration report (plan section 4, phase 0).
     @Published var calibration: CalibrationReport?
     /// Parsing or scoring is running (reparse all, launch).
-    @Published private(set) var ingestBusy = false
+    @Published var ingestBusy = false
     /// The running or latest Mi Fitness import (Settings).
     let historyImport = FileJob<ImportOutcome>()
+    /// The backup being written (its file, to share) and the one being read.
+    let backupExport = FileJob<URL>()
+    let backupRestore = FileJob<RestoreOutcome>()
 
     /// Fires with the new day's midnight when the day changes while the app runs.
     let dayChanged = PassthroughSubject<Date, Never>()
@@ -126,6 +129,7 @@ final class AppModel: ObservableObject {
         observeDayChanges()
         AppModel.shared = self
         if !isDemo {
+            Self.discardBackupFile()
             // At launch, also when iOS relaunches the app in the background for the held session.
             // The log line marks a new process: what came before it in the log is gone.
             link.note("— app started")
@@ -632,6 +636,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Runs `work` in the ingest slot, as reparseAll does: files stored meanwhile wait for the next
+    /// pass, which is started here when there were any.
+    func holdingIngest<T>(_ work: @escaping @MainActor () async throws -> T) async throws -> T {
+        await waitForIngest()
+        let job = Task { @MainActor in try await work() }
+        ingestTask = Task { _ = try? await job.value }
+        defer {
+            ingestTask = nil
+            if ingestAgain {
+                ingestAgain = false
+                scheduleIngest()
+            }
+        }
+        return try await job.value
+    }
+
     /// Reads a Mi Fitness data copy (docs/MIFITNESS-EXPORT.md) and stores its days for a band.
     /// `progress`: 0 to 1. Throws MiFitnessCopy.Failure; nothing is stored then.
     func importHistory(_ files: [URL], password: String?, for bandID: UUID,
@@ -649,23 +669,14 @@ final class AppModel: ObservableObject {
             }
         }.value
         let read = Date()
-        await waitForIngest()
-        guard band(bandID) != nil else { throw CancellationError() }
-        // Holds the ingest slot, as reparseAll does.
-        let job = Task { () -> Int in
+        let changed = try await holdingIngest {
+            guard self.band(bandID) != nil else { throw CancellationError() }
             let changed = await self.ingest.store(imported: found.days, bandID: bandID) { progress(0.6 + $0 * 0.2) }
             let earliest = await self.ingest.applyImports { progress(0.8 + $0 * 0.2) }
             for (band, day) in earliest { self.pendingRollup[band] = min(self.pendingRollup[band] ?? day, day) }
             return changed
         }
-        ingestTask = Task { _ = await job.value }
-        let changed = await job.value
-        ingestTask = nil
         runPendingRollups()
-        if ingestAgain {
-            ingestAgain = false
-            scheduleIngest()
-        }
         let outcome = ImportOutcome(found, changedDays: changed)
         link.note(String(format: "import: %d days (%d new or changed), %d sleeps, %d workouts, %d rows (%d unreadable), steps match on %d of %d days, read %.1f s, stored %.1f s",
                          outcome.days, changed, outcome.sleeps, outcome.workouts, found.rows, found.badRows,

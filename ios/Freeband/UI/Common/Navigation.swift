@@ -22,6 +22,7 @@ enum Route: Hashable {
     case webhooks
     case shortcuts
     case importHistory
+    case backup
     case diagnostics
     case about
 }
@@ -57,7 +58,7 @@ final class AppRouter: ObservableObject {
     /// A file another app shared with Freeband: opens the screen that reads it.
     func open(_ file: URL) {
         openedFiles = [file]
-        bandPath = [.settings, .importHistory]
+        bandPath = [.settings, FreebandBackup.isBackup(file) ? .backup : .importHistory]
         tab = .band
     }
 
@@ -121,6 +122,7 @@ private struct RouteView: View {
         case .webhooks: WebhooksView()
         case .shortcuts: ShortcutsView()
         case .importHistory: MiFitnessImportView()
+        case .backup: BackupView()
         case .diagnostics: DiagnosticsView()
         case .about: AboutView()
         case .aboutBand(let id): AboutBandView(bandID: id)

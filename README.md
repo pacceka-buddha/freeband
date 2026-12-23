@@ -33,6 +33,7 @@ Read your Xiaomi Smart Band 10 / 10 Pro, Redmi Watch 5 Active or Xiaomi Watch S1
 | English and Turkish, light and dark themes | done |
 | Webhooks (sent from the phone to your own address, signed) and CSV/JSON export | done |
 | Importing old Mi Fitness history from the data copy Xiaomi gives you ([docs/MIFITNESS-EXPORT.md](docs/MIFITNESS-EXPORT.md)) | tested with made-up copies, and the daily totals checked against a real one; not tried on an iPhone yet |
+| One file with everything Freeband keeps, to move to another iPhone or as a backup ([docs/BACKUP.md](docs/BACKUP.md)) | tested in the store with made-up data; not tried on an iPhone yet |
 | The account server (REST API, web panel, invites) | removed on 2026-11-14: nobody used it. The website stays |
 | Health monitoring settings on the band: heart rate interval, heart rate during sleep, blood oxygen, all-day stress (Band tab) | reading verified on a Band 10 Pro (firmware 3.201.026), and writing the heart rate interval; the other writes not tried yet |
 | [Sleep stage inspection, daily score changes and interactive trends](docs/DESIGN-REVIEW.md) | tested in the simulator with synthetic data |

@@ -65,6 +65,7 @@ struct SettingsView: View {
                             ListRow(title: String(localized: "Export JSON"), systemImage: "curlybraces", accessory: .none)
                         }
                         .buttonStyle(.fbRow)
+                        link(.backup, String(localized: "Move or back up all data"), icon: "externaldrive")
                         link(.importHistory, String(localized: "Import Mi Fitness history"), icon: "square.and.arrow.down")
                         Button { Task { await model.reparseAll() } } label: {
                             ListRow(title: String(localized: "Parse all files again"),

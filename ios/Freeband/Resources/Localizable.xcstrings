@@ -3005,6 +3005,286 @@
         }
       }
     },
+    "Move or back up all data": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm verileri taşı veya yedekle"
+          }
+        }
+      }
+    },
+    "One file with everything Freeband keeps: for a new iPhone, for another copy of Freeband, or to be on the safe side.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'in tuttuğu her şey tek bir dosyada: yeni bir iPhone için, Freeband'in başka bir kopyası için ya da yedek olarak."
+          }
+        }
+      }
+    },
+    "Bring it into this Freeband": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Freeband'e aktar"
+          }
+        }
+      }
+    },
+    "All data": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm veriler"
+          }
+        }
+      }
+    },
+    "Save it to a file": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyaya kaydet"
+          }
+        }
+      }
+    },
+    "Writing the file…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya yazılıyor…"
+          }
+        }
+      }
+    },
+    "Make the file": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyayı oluştur"
+          }
+        }
+      }
+    },
+    "Turn off demo data first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önce demo verilerini kapat."
+          }
+        }
+      }
+    },
+    "The file isn't locked and holds your health data: keep it somewhere only you can open. The band's key is not in it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya kilitli değildir ve sağlık verilerini içerir: yalnızca senin açabileceğin bir yerde sakla. Bandın anahtarı içinde değildir."
+          }
+        }
+      }
+    },
+    "Import this file": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosyayı içe aktar"
+          }
+        }
+      }
+    },
+    "Choose a file that Freeband made. It adds what is missing here and replaces nothing newer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'in oluşturduğu bir dosyayı seç. Burada eksik olanları ekler, daha yeni hiçbir şeyin yerine geçmez."
+          }
+        }
+      }
+    },
+    "Everything in this file is already here": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosyadaki her şey zaten burada"
+          }
+        }
+      }
+    },
+    "New bands": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni bantlar"
+          }
+        }
+      }
+    },
+    "Files from the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttan gelen dosyalar"
+          }
+        }
+      }
+    },
+    "Imported days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarılan günler"
+          }
+        }
+      }
+    },
+    "Readings": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ölçümler"
+          }
+        }
+      }
+    },
+    "Days with scores": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skoru olan günler"
+          }
+        }
+      }
+    },
+    "Everything can be looked at now. To sync, Freeband still needs the band's key.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her şeye şimdi bakabilirsin. Senkron için Freeband'in yine de bandın anahtarına ihtiyacı var."
+          }
+        }
+      }
+    },
+    "Add the band's key": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın anahtarını ekle"
+          }
+        }
+      }
+    },
+    "On the other iPhone: Band › Freeband settings › Move or back up all data. Send the file here with AirDrop or save it in Files.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer iPhone'da: Bant › Freeband ayarları › Tüm verileri taşı veya yedekle. Dosyayı AirDrop ile buraya gönder ya da Dosyalar'a kaydet."
+          }
+        }
+      }
+    },
+    "To sync, Freeband still needs the band's key.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senkron için Freeband'in yine de bandın anahtarına ihtiyacı var."
+          }
+        }
+      }
+    },
+    "Add the key later": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtarı sonra ekle"
+          }
+        }
+      }
+    },
+    "Restore from a file": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosyadan geri yükle"
+          }
+        }
+      }
+    },
+    "Used Freeband before? Bring your history over from another iPhone or a backup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'i daha önce kullandın mı? Geçmişini başka bir iPhone'dan ya da bir yedekten getir."
+          }
+        }
+      }
+    },
+    "This isn't a Freeband file. Choose the zip another Freeband made, called freeband-backup.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bir Freeband dosyası değil. Başka bir Freeband'in oluşturduğu, adı freeband-backup ile başlayan zip'i seç."
+          }
+        }
+      }
+    },
+    "A newer Freeband made this file. Update Freeband on this iPhone first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosyayı daha yeni bir Freeband oluşturmuş. Önce bu iPhone'daki Freeband'i güncelle."
+          }
+        }
+      }
+    },
+    "This file is damaged or not complete. Nothing was imported. Make it again and send it once more.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosya hasarlı ya da eksik. Hiçbir şey içe aktarılmadı. Dosyayı yeniden oluşturup bir kez daha gönder."
+          }
+        }
+      }
+    },
+    "That didn't work: %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olmadı: %@"
+          }
+        }
+      }
+    },
     "Add your band first. The history is stored with it.": {
       "localizations": {
         "tr": {

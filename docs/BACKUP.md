@@ -1,0 +1,58 @@
+# Moving everything to another Freeband
+
+Settings › Data › "Move or back up all data" writes one file with everything Freeband keeps, and reads such a file back: on a new iPhone, in another copy of the app, or after deleting data. This is the app's own format, so everything here is `[CODE]` (`FreebandBackup.swift`, `BackupStore.swift`).
+
+## 1. What is in it
+
+| In the file | Why |
+|---|---|
+| Bands: id, name, address, firmware, last sync | The records hang on them |
+| The band's raw files, as received | Minutes, daily summaries, sleep, HRV and workouts are made from them |
+| Imported Mi Fitness days | The same for imported history (`docs/MIFITNESS-EXPORT.md` section 7) |
+| Readings started on the band | The band keeps one file for them and overwrites it, so they can't be made again |
+| Live and battery readings | Nothing else has them |
+| Daily scores | Only the last 90 days can be computed again |
+| The profile: birth year, sex, height, weight, sleep need | Scores depend on it |
+
+Not in it: **the band's key** (whoever has it can connect to the band, and this file isn't locked), webhooks and their secrets, and the app's settings. Rows that are made from the above are left out and made again.
+
+The file isn't encrypted. It holds health data and the band's Bluetooth address.
+
+## 2. The file
+
+A zip named `freeband-backup-<date>.zip` with one deflated entry, `freeband.jsonl`: UTF-8, one JSON object a line, `\n` after each. Each object has one key that says what it is.
+
+| Key | Value |
+|---|---|
+| `backup` | First line. `format` = `freeband-backup`, `version` = 1, `app`, `createdAt` |
+| `profile` | `age`, `sex` (`male`, `female`, `unknown`), `heightCm`, `weightKg`, `maxHROverride`, `sleepNeedMinutes` |
+| `band` | `id`, `name`, `model`, `mac`, `addedAt`, `lastSyncAt`, `lastBattery`, `firmware`, `hardwareModel` |
+| `file` | `band`, `id` (the 7-byte file id, hex), `fetchedAt`, `data` |
+| `day` | An imported day: `band`, `day` (`yyyy-MM-dd`), `tzOffsetMinutes`, `steps`, `distance`, `kcal`, `heartRate`, `records` |
+| `readings` | List of `band`, `sourceFileID`, `ts`, `day`, `kind`, `value`, `celsius` |
+| `samples` | List of `band`, `kind`, `ts`, `steps`, `calories`, `heartRate`, `standingHours`, `level` |
+| `scores` | List of `band`, `day` and the columns of `DailyScore` |
+| `end` | Last line: how many lines came before it |
+
+- Dates are seconds since 2001-01-01 00:00 UTC, with fractions, as `JSONEncoder` writes them. They come back exactly.
+- `data`, the minute arrays (`Packed`: 1440 values, 0xFF or 0xFFFF for none; empty when there are none) and a score's `contributors` are base64.
+- `records` is `ImportedRecords` as the store has it: `summary`, `sleeps`, `workouts`.
+- A key without a value is left out.
+- A reader skips keys it doesn't know, so new kinds of rows don't need a new `version`. A higher `version` means an old app would misread the file: it says so and stores nothing.
+
+## 3. Reading it back
+
+Nothing is stored unless the whole file could be read: the zip's CRC, the first line and `end` must be right.
+
+- **Bands.** A band in the file is the one here with the same id, or with the same last four digits of the address: the rule Freeband has for telling bands apart everywhere (`AppModel.add`). The name decides when an address is missing. Any other band is added, without a key.
+- **It adds, it doesn't replace.** Raw files the phone doesn't have are added. Where both have a file (today's grows), the one fetched later stays. An imported day that both have keeps the phone's values and gets the file's where the phone has none. Readings, samples and scores that are already there stay.
+- The profile is taken only when none is set on the phone.
+- Then the new files are parsed, the imported days applied and the last 90 days scored. Older scores come from the file.
+- Reading the same file again changes nothing.
+
+On the screens: Settings › Data › "Move or back up all data". On a new iPhone the first screen has "Restore from a file", because the settings open only after setup; the band's key is asked for afterwards or can wait. A backup shared to Freeband from Files, Mail or AirDrop opens the same place, and is read when "Import this file" is pressed.
+
+## 4. To check on a device
+
+- Export and import of a real history, with times.
+- AirDrop to another iPhone, then opening the file from there.
