@@ -49,6 +49,8 @@ final class AppModel: ObservableObject {
     @Published var calibration: CalibrationReport?
     /// Parsing or scoring is running (reparse all, launch).
     @Published private(set) var ingestBusy = false
+    /// The running or latest Mi Fitness import (Settings).
+    let historyImport = FileJob<ImportOutcome>()
 
     /// Fires with the new day's midnight when the day changes while the app runs.
     let dayChanged = PassthroughSubject<Date, Never>()
@@ -669,6 +671,20 @@ final class AppModel: ObservableObject {
                          outcome.days, changed, outcome.sleeps, outcome.workouts, found.rows, found.badRows,
                          outcome.matchingStepDays, outcome.reportedStepDays, read.timeIntervalSince(started), Date().timeIntervalSince(read)))
         return outcome
+    }
+
+    /// The same, as a job the import screen follows.
+    func startHistoryImport(_ files: [URL], password: String?, for bandID: UUID) {
+        historyImport.run(explain: Self.importProblem) { [weak self] progress in
+            guard let self else { throw CancellationError() }
+            return try await self.importHistory(files, password: password, for: bandID, progress: progress)
+        }
+    }
+
+    private static func importProblem(_ error: Error) -> String {
+        if let failure = error as? MiFitnessCopy.Failure { return failure.text }
+        if error is CancellationError { return String(localized: "Freeband is still working on your data. Try again in a moment.") }
+        return String(localized: "Couldn't read the file: \(error.localizedDescription)")
     }
 
     /// Takes a band's imported history away; what the band itself recorded stays.

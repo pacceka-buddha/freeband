@@ -107,6 +107,13 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - "Remove band" and "Delete data on this phone" delete the import too; the app says so first.
 - Scores are computed for the last 90 days, as for the band's own data. HRV, blood oxygen and stress stay empty.
 
+### On the screens
+
+- Settings › Data › "Import Mi Fitness history" takes the zip with its password, or the unlocked CSV files. The zip can also be shared to Freeband from Files or Mail, which doesn't need the file browser. iOS hands over a copy, and it is deleted once it has been read.
+- The result gives the days, sleeps and workouts, and on how many days the minutes add up to Xiaomi's own steps.
+- Today, a night and a workout say "Imported from Mi Fitness". A day the band recorded a part of says "Partly imported".
+- The calendar button beside the arrows on Today and Sleep goes to any date.
+
 ## 8. To check on a device
 
 - Time and memory of a full import on an iPhone.
