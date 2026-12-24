@@ -140,7 +140,7 @@ final class BandLink: NSObject, ObservableObject {
             case .unauthorized: return BandLink.message(for: .unauthorized)
             case .bluetoothUnsupported: return BandLink.message(for: .unsupported)
             case .bluetoothNotReady: return BandLink.message(for: .unknown)
-            case .wrongKey: return String(localized: "The key doesn't match this band. Sync the band in Mi Fitness, then read the key again.")
+            case .wrongKey: return String(localized: "The key doesn't match this band. Enter the right key, or sync the band in Mi Fitness and read it again.")
             case .notFound: return String(localized: "Band not found. Make sure it's on your wrist, nearby and charged.")
             case .timeout: return String(localized: "The band didn't answer. Close Mi Fitness and try again.")
             case .disconnected: return String(localized: "The connection dropped. Bring the band closer and try again.")
