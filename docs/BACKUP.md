@@ -52,7 +52,7 @@ Nothing is stored unless the whole file could be read: the zip's CRC, the first 
 
 On the screens (Settings › Data › "Import and backup"):
 
-- "Save my data" has the full backup and the readings as CSV or JSON. The finished backup goes straight to the share sheet; the date under "Last backup" changes only when it was really sent or saved somewhere.
+- "Save my data" has the full backup, and every stored day as CSV or JSON for other programs (`docs/API.md`, "Telefondan dışa aktarma"; Freeband does not read those back). The finished backup goes straight to the share sheet; the date under "Last backup" changes only when it was really sent or saved somewhere.
 - "Bring data in" › "Another Freeband" reads a backup. So does every other import page: Freeband looks at the file, not at the way the user came (`docs/MIFITNESS-EXPORT.md` section 7).
 - On a new iPhone the first screen has "Bring my data over" with the same page, because the settings open only after setup; the band's key is asked for afterwards or can wait.
 - A backup shared to Freeband from Files, Mail or AirDrop opens that page too, and is read when "Import" is pressed.
@@ -62,6 +62,8 @@ On the screens (Settings › Data › "Import and backup"):
 [MEASURED] iPhone, 2026-12-24, 619 imported days, 13 files from the band and 620 scores: the file is 1,552 KB and was written in 0.6 s. Reading it back into the same app took 0.5 s and changed nothing.
 
 The same iPhone, 2026-12-24 or 25: a backup from one copy of Freeband was read into another copy that was new and empty. The user reported "Imported, all there"; no counts were given and no log was read.
+
+The pages of section 3, same iPhone, 2026-12-25, as the user reported it, no log was read: a full backup was made and saved to Files, "Last backup" then said today, and reading that file back worked.
 
 Still to check:
 

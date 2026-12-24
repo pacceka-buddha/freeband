@@ -32,7 +32,8 @@ Read your Xiaomi Smart Band 9, 10 / 10 Pro, Redmi Watch 5 Active or Xiaomi Watch
 | Sleep, Recovery and Strain scores with contributors and confidence | implemented (algorithm v1) |
 | Worth noticing: what stands out today against your own normal (resting heart rate, HRV, sleep debt, sleep timing, hard days on low recovery) | implemented and tested (v1 thresholds, not validated on real weeks yet) |
 | English and Turkish, light and dark themes | done |
-| Webhooks (sent from the phone to your own address, signed) and CSV/JSON export | done |
+| Webhooks (sent from the phone to your own address, signed) | done |
+| CSV and JSON export of every stored day: totals, minutes, sleep, scores, workouts and readings, imported days marked ([docs/API.md](docs/API.md)) | done |
 | Importing old Mi Fitness history from the Mi Fitness folder on the iPhone, or from the data copy Xiaomi gives you ([docs/MIFITNESS-EXPORT.md](docs/MIFITNESS-EXPORT.md)) | the data copy verified on an iPhone with a real one of 21 months, and a zip of the folder with a real one of a year; choosing the folder itself works in a copy signed with its own app ID |
 | One file with everything Freeband keeps, to move to another iPhone or as a backup ([docs/BACKUP.md](docs/BACKUP.md)) | written on an iPhone from 619 imported days and read back into the same app and into an empty copy on the same iPhone; not tried on a second phone yet |
 | The account server (REST API, web panel, invites) | removed on 2026-11-14: nobody used it. The website stays |
