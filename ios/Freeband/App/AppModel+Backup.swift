@@ -36,7 +36,7 @@ extension AppModel {
             let folder = Self.folder(name)
             try? FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let day = Date().formatted(.iso8601.year().month().day())
+            let day = DayKey.current().string
             let url = folder.appendingPathComponent("\(file)-\(day).zip")
             let started = Date()
             do {

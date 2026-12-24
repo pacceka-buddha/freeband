@@ -268,7 +268,7 @@ Dosyada **olmayanlar:** bandın anahtarı ve Bluetooth adresi, webhook'lar, prof
 - 623 gün `mifitness`, 2 gün `mixed`.
 - 315 uykuda REM, 87 uykuda (29 gece, 58 kısa uyku) bütün evreler boş. Bir önceki deneme sürümü (188) bunları 0 yazıyordu; onun dosyalarında 0 "ölçülmedi" de demek olabilir.
 - Dosyalarda bandın Bluetooth adresi ve anahtarı yok.
-- Dosya adındaki `<tarih>` UTC günüdür: UTC'nin doğusunda gece yarısından hemen sonra yapılan dosyanın adında bir önceki gün yazar.
+- Bu sürümde dosya adındaki `<tarih>` UTC günüydü: gece 3'te yapılan dosyanın adında bir önceki gün yazıyordu. Sonraki sürümlerde telefonun saat dilimindeki gündür.
 
 Bakılacak:
 
