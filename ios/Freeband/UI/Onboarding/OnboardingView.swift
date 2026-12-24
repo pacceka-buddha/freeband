@@ -133,17 +133,18 @@ private struct WelcomeStep: View {
     }
 }
 
-/// Onboarding step 2: the band's key, read from the Mi Fitness folder or entered by hand.
+/// Onboarding step 2: the band's key, read from the Mi Fitness folder or entered by hand. By hand
+/// only in a copy of the app that iOS gives no folders (SignedCopy).
 struct KeyImportStep: View {
     var title = String(localized: "Get your band's key")
     let done: ([Band]) -> Void
 
-    @State private var entering = false
+    @State private var entering = !SignedCopy.opensFolders
 
     var body: some View {
         Group {
             if entering {
-                KeyEntryStep(useFolder: { entering = false }, done: done)
+                KeyEntryStep(useFolder: SignedCopy.opensFolders ? { entering = false } : nil, done: done)
             } else {
                 KeyFolderStep(title: title, enterKey: { entering = true }, done: done)
             }
@@ -301,7 +302,8 @@ private struct ChoiceRow: View {
 /// names its band. A key alone doesn't say which band it opens, so this asks: the bands iOS is
 /// connected to, or the end of a band's name.
 private struct KeyEntryStep: View {
-    let useFolder: () -> Void
+    /// nil where the folder can't be chosen.
+    let useFolder: (() -> Void)?
     let done: ([Band]) -> Void
 
     private enum Choice: Equatable { case connected(String), other }
@@ -356,8 +358,12 @@ private struct KeyEntryStep: View {
                     bandQuestion
                 }
 
-                Button(String(localized: "Use the Mi Fitness folder"), action: useFolder)
-                    .buttonStyle(.fbTertiary)
+                if let useFolder {
+                    Button(String(localized: "Use the Mi Fitness folder"), action: useFolder)
+                        .buttonStyle(.fbTertiary)
+                } else {
+                    Footnote(String(localized: "This copy of Freeband was signed with another app's ID, so iOS doesn't let it read the key from the Mi Fitness folder."))
+                }
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.m)

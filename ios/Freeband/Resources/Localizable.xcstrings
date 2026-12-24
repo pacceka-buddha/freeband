@@ -9628,6 +9628,16 @@
           }
         }
       }
+    },
+    "This copy of Freeband was signed with another app's ID, so iOS doesn't let it read the key from the Mi Fitness folder.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'in bu kopyası başka bir uygulamanın kimliğiyle imzalanmış, bu yüzden iOS anahtarı Mi Fitness klasöründen okumasına izin vermiyor."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
