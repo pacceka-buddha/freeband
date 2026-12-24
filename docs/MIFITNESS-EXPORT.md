@@ -160,6 +160,8 @@ How Freeband reads it:
 - The user picks the folder once. Freeband keeps a bookmark of it (iOS's lasting permission), and looks at the database's size and date each time the app comes to the front, at most every 15 minutes. When it changed, the last 30 days are read again; the first time and by hand, everything.
 - The database and its `-wal` are copied to a temporary folder first and only the copy is opened. Mi Fitness may be writing: when size or date changed during the copying, it is copied again. The copy is deleted at once.
 - Nothing is ever written to Mi Fitness's folder.
+- Or the user zips the `DataBase` folder in the Files app and picks the zip like Xiaomi's copy. It is read once; of several accounts the one with the largest database counts.
+- **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. Probably because the app's bundle id is not the one it was signed with: LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there). [UNVERIFIED] for Freeband. That needs a private class, so it is not in the app. The zip is the way for such copies.
 - "Remove imported history" and "Delete data on this phone" also forget the folder, or the days would come back.
 
 To check on a device:

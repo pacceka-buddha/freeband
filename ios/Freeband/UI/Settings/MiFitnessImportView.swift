@@ -189,6 +189,7 @@ private struct MiFitnessImportContent: View {
             } else {
                 if model.miFitnessFolder != nil { ProblemLabel(text: MiFitnessFolder.Failure.lost.text) }
                 Footnote(String(localized: "Go to Browse › On My iPhone › Mi Fitness and tap Open. The folder has what Mi Fitness keeps on this iPhone, often about a year. For older days, use the copy from Xiaomi. You can use both."))
+                Footnote(String(localized: "Open does nothing? That happens when Freeband wasn't installed from TestFlight. In the Files app, open Mi Fitness, hold the DataBase folder and tap Compress. Then choose DataBase.zip with the button below."))
             }
         }
     }

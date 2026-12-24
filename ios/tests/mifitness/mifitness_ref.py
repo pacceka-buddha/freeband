@@ -408,6 +408,10 @@ def make(folder):
             with open(path, "r+b") as f:
                 f.seek(4096)
                 f.write(b"\x5a" * (os.path.getsize(path) - 4096))
+    # The folder zipped in the Files app.
+    pack("database.zip", os.path.join("phone", "Mi Fitness"), "-r")
+    pack("new.zip", os.path.join("phone", "new"), "-r")
+    pack("damaged.zip", os.path.join("phone", "damaged"), "-r")
 
 
 # --- the database on the phone --------------------------------------------------------------------

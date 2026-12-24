@@ -36,14 +36,16 @@ enum MiFitnessFolder {
         let walker = FileManager.default.enumerator(at: start, includingPropertiesForKeys: nil)
         var newest: Database?
         while let file = walker?.nextObject() as? URL {
-            // <account>/<region>/<account>.db; the one for use without an account has a word there.
-            let account = file.deletingPathExtension().lastPathComponent
-            guard file.pathExtension == "db", !account.isEmpty, account.allSatisfy({ $0.isASCII && $0.isNumber }),
-                  file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == account,
-                  let found = look(at: file) else { continue }
+            guard isDatabase(file.pathComponents), let found = look(at: file) else { continue }
             if newest.map({ $0.written < found.written }) ?? true { newest = found }
         }
         return newest
+    }
+
+    /// <account>/<region>/<account>.db; the one for use without an account has a word there.
+    static func isDatabase(_ path: [String]) -> Bool {
+        guard path.count >= 3, let account = path.last?.dropLast(3), path.last?.hasSuffix(".db") == true else { return false }
+        return !account.isEmpty && account.allSatisfy { $0.isASCII && $0.isNumber } && path[path.count - 3] == account
     }
 
     private static func look(at file: URL) -> Database? {

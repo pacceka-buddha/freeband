@@ -8678,6 +8678,16 @@
           }
         }
       }
+    },
+    "Open does nothing? That happens when Freeband wasn't installed from TestFlight. In the Files app, open Mi Fitness, hold the DataBase folder and tap Compress. Then choose DataBase.zip with the button below.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aç'a dokununca bir şey olmuyor mu? Freeband TestFlight'tan yüklenmediyse böyle olur. Dosyalar uygulamasında Mi Fitness'ı aç, DataBase klasörüne basılı tut ve Sıkıştır'a dokun. Sonra aşağıdaki düğmeyle DataBase.zip dosyasını seç."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
