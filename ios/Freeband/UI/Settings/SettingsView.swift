@@ -76,7 +76,6 @@ struct SettingsView: View {
                                         message: String(localized: "Readings, the band's raw files, sleep, scores and imported history are deleted. Bands and their keys stay. Apple Health entries stay too, and older history will not be exported again.")) {
                         model.deleteAllData()
                     }
-                    if let error = model.dataDeletionError { Footnote(error) }
                 }
 
                 section(String(localized: "Appearance")) {

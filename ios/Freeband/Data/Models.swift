@@ -14,9 +14,11 @@ final class Band {
     var lastBattery: Int?
     var firmware: String?
     var hardwareModel: String?
-    /// A pseudonymous Apple Health export namespace. It is local to this install and intentionally
-    /// separate from the public band id and Bluetooth address.
+    /// What this band's entries in Apple Health are named after: random, so neither the band's id
+    /// nor its address goes there. A backup carries it, so entries are found again.
     var healthExportNamespace: UUID?
+    /// Nothing older goes to Apple Health: set when the band's data here is deleted.
+    var healthExportSince: Date?
 
     init(name: String, mac: String?) {
         id = UUID()
@@ -134,7 +136,6 @@ final class ActivityBlob {
     var fetchedAt: Date
     var parsedAt: Date?
     var parseNote: String?
-    @Attribute(.externalStorage) var healthExportSource: Data?
     /// ActivityIngest.parserVersion this file was last parsed with; 0 = never. Files below the
     /// current version are parsed again at launch.
     var parserVersion: Int = 0

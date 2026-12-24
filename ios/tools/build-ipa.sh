@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds an unsigned Release .ipa for sideloading with SideStore or AltStore, which sign the app
-# with the installer's own Apple ID. No certificate, profile or team needed: Freeband has no
-# entitlements of its own.
+# with the installer's own Apple ID. No certificate, profile or team needed. The signer decides the
+# entitlements: without HealthKit in its profile the app runs, only Apple Health stays closed
+# (docs/APPLE-HEALTH.md).
 #
 #   sh tools/build-ipa.sh        # from ios/; writes build/Freeband.ipa
 #

@@ -2,283 +2,501 @@ import Foundation
 import HealthKit
 import SwiftData
 
-// From the repository root, on macOS with Xcode:
-// swiftc -parse-as-library -D DEBUG ios/tests/ingest/store/stub.swift ios/Freeband/Band/ActivityFiles.swift \
-//   ios/Freeband/Analytics/*.swift ios/Freeband/Data/*.swift ios/Freeband/App/DemoData.swift \
-//   ios/Freeband/Integrations/HealthExportPlan.swift ios/Freeband/Integrations/HealthExportMapping.swift \
-//   ios/Freeband/Integrations/HealthKitWriter.swift ios/Freeband/Integrations/HealthExportService.swift \
-//   ios/tests/health-export/store/main.swift -o /tmp/health-export-store && /tmp/health-export-store
+// The export against a stand-in for Apple Health: a first export of 620 imported days, cut short and
+// taken up again, repeated, and everything else that must not leave an entry there twice. The days
+// are made up, as many and as full as those of a real import.
 
-final class FakeWriter: HealthKitWriting {
-    var available = true
-    var failNext = false
-    var failNextDelete = false
-    var delay: Duration?
-    var saves: [(String, Int)] = []
-    var deletes: [String] = []
-    var allowed: Set<HealthExportKind> = Set(HealthExportKind.allCases)
-    func status(for kind: HealthExportKind) -> HKAuthorizationStatus { allowed.contains(kind) ? .sharingAuthorized : .sharingDenied }
-    func requestAuthorization() async throws { }
+/// Keeps what HealthKit is documented to keep: of entries with one sync identifier the one with the
+/// highest version. One with a version that is there already changes nothing.
+final class FakeHealth: HealthKitWriting, @unchecked Sendable {
+    struct Object: Equatable {
+        let kind: HealthExportKind, start: Date, end: Date, value: Int, version: Int
+    }
+
+    private let lock = NSLock()
+    private var stored: [String: Object] = [:]
+    private var calls = 0
+    private var log: [(id: String, version: Int)] = []
+    private var gone: [String] = []
+    private var denied: Set<HealthExportKind> = []
+    private var refusal: (any Error)?
+    private var failing: (call: Int, error: any Error, arrives: Bool)?
+    private var hook: (call: Int, run: @Sendable () async -> Void)?
+
+    private func locked<T>(_ work: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return work() }
+
+    var objects: [String: Object] { locked { stored } }
+    var sent: [(id: String, version: Int)] { locked { log } }
+    var deleted: [String] { locked { gone } }
+    func deny(_ kinds: Set<HealthExportKind>) { locked { denied = kinds } }
+    func refuse(_ error: any Error) { locked { refusal = error } }
+    func forgetCalls() { locked { log = []; gone = []; calls = 0 } }
+    /// The nth call from now fails; `arrives`: although its entries are stored.
+    func fail(call: Int, _ error: any Error, arrives: Bool = false) { locked { failing = (calls + call, error, arrives) } }
+    func during(call: Int, _ run: @escaping @Sendable () async -> Void) { locked { hook = (calls + call, run) } }
+
+    let available = true
+    func status(for kind: HealthExportKind) -> HKAuthorizationStatus { locked { denied.contains(kind) ? .sharingDenied : .sharingAuthorized } }
+    func requestAuthorization() async throws { if let error = locked({ refusal }) { throw error } }
+
+    private struct Call {
+        var error: (any Error)?
+        var arrives = true
+        var run: (@Sendable () async -> Void)?
+    }
+
+    private func call() async -> Call {
+        let now = locked { () -> Call in
+            calls += 1
+            var now = Call()
+            if let f = failing, f.call == calls {
+                now.error = f.error
+                now.arrives = f.arrives
+                failing = nil
+            }
+            if let h = hook, h.call == calls {
+                now.run = h.run
+                hook = nil
+            }
+            return now
+        }
+        await now.run?()
+        return now
+    }
+
     func save(_ writes: [HealthExportWrite]) async throws {
-        saves += writes.map { ($0.sample.identifier, $0.version) }
-        if let delay { try await Task.sleep(for: delay) }
-        if failNext { failNext = false; throw Failure.injected }
-    }
-    func delete(identifiers: [String], kind: HealthExportKind) async throws {
-        deletes += identifiers
-        if failNextDelete { failNextDelete = false; throw Failure.injected }
-    }
-    enum Failure: Error { case injected }
-}
-
-@main struct Test {
-    @MainActor static func settle(_ service: HealthExportService) async {
-        try? await Task.sleep(for: .milliseconds(50))
-        while service.busy { try? await Task.sleep(for: .milliseconds(10)) }
-    }
-    static func check(_ value: @autoclosure () -> Bool, _ message: String) {
-        if !value() { fatalError(message) }
-    }
-    @MainActor static func main() async throws {
-        let schema = Schema([Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self,
-                             DaySummary.self, SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self,
-                             HealthExportLedgerRow.self, HealthExportSettings.self])
-        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let context = container.mainContext
-        let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../activity/fixtures/synthetic.json").standardized
-        let root = try JSONSerialization.jsonObject(with: Data(contentsOf: path)) as! [String: Any]
-        let cases = root["cases"] as! [[String: Any]]
-        let fixture = cases.first { ($0["name"] as? String)?.contains("daily details v4, every group") == true }!
-        let hex = fixture["hex"] as! String
-        var bytes: [UInt8] = stride(from: 0, to: hex.count, by: 2).map { offset in
-            let i = hex.index(hex.startIndex, offsetBy: offset)
-            return UInt8(hex[i..<hex.index(i, offsetBy: 2)], radix: 16)!
-        }
-        if fixture["has_crc"] as? Bool == false {
-            let crc = ActivityCRC32.checksum(bytes)
-            bytes += [UInt8(truncatingIfNeeded: crc), UInt8(truncatingIfNeeded: crc >> 8),
-                      UInt8(truncatingIfNeeded: crc >> 16), UInt8(truncatingIfNeeded: crc >> 24)]
-        }
-        let band = Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F")
-        let id = ActivityFileID(Data(bytes.prefix(7)))!
-        context.insert(band)
-        let blob = ActivityBlob(bandID: band.id, id: id, data: Data(bytes))
-        context.insert(blob); try context.save()
-        _ = await ActivityIngest(context: context).ingestPending()
-        check(blob.parseStatus == ParseStatus.parsed.rawValue, "fixture must be authoritative")
-        let fake = FakeWriter(); fake.failNext = true
-        let service = HealthExportService(context: context, demo: false, writer: fake)
-        service.pause()
-        await service.enable(); await settle(service)
-        check(fake.saves.isEmpty, "paused background export does not start")
-        fake.delay = .milliseconds(100)
-        service.resume(); service.schedule()
-        while fake.saves.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
-        let interrupted = fake.saves[0]
-        service.pause(); await settle(service)
-        let interruptedRows = try context.fetch(FetchDescriptor<HealthExportLedgerRow>())
-        check(service.parsedFileCount == 1, "first export parses the source once")
-        check(interruptedRows.contains { $0.identifier == interrupted.0 && $0.state == "savePending" },
-              "interrupted export keeps its retryable ledger entry")
-        fake.delay = nil; fake.failNext = true
-        service.resume(); service.schedule(); await settle(service)
-        check(service.parsedFileCount == 0, "retry reuses the cached source after interruption")
-        let first = fake.saves.first
-        check(first != nil, "an eligible sample is attempted")
-        let pending = try context.fetch(FetchDescriptor<HealthExportLedgerRow>())
-        check(pending.contains { $0.identifier == first!.0 && $0.state == "savePending" }, "failed save remains pending")
-        check(pending.contains { $0.state == "saved" }, "independent types continue after a write failure")
-        service.schedule(); await settle(service)
-        check(fake.saves.filter { $0.0 == first!.0 && $0.1 == first!.1 }.count >= 2, "retry uses same identifier and version")
-        check(band.healthExportNamespace != nil, "namespace persisted on band")
-        let other = HealthExportService(context: context, demo: false, writer: fake)
-        check(other.enabled, "enabled state survives service recreation")
-        // Find a one-byte correction that removes a previously present step value while retaining
-        // a fully parsed file, then exercise the same ingest path as a growing band file.
-        guard case let .dailyDetails(original) = ActivityParser.parse(Data(bytes)).payload else { fatalError("fixture") }
-        var corrected: [UInt8]?
-        for i in 8 ..< bytes.count - 4 where corrected == nil {
-            for replacement in [UInt8(0), UInt8(0xff)] where replacement != bytes[i] {
-                var candidate = bytes; candidate[i] = replacement
-                let crc = ActivityCRC32.checksum(Array(candidate.dropLast(4)))
-                for byte in 0 ..< 4 { candidate[candidate.count - 4 + byte] = UInt8(truncatingIfNeeded: crc >> (8 * byte)) }
-                let parsed = ActivityParser.parse(Data(candidate))
-                guard IngestMapper.status(of: parsed) == .parsed,
-                      case let .dailyDetails(next) = parsed.payload, next.records.count == original.records.count else { continue }
-                if zip(original.records, next.records).contains(where: { ($0.0.steps ?? 0) > 0 && ($0.1.steps ?? 0) == 0 }) {
-                    corrected = candidate; break
-                }
+        let now = await call()
+        locked {
+            for w in writes {
+                log.append((w.sample.identifier, w.version))
+                guard now.arrives, w.version > stored[w.sample.identifier]?.version ?? 0 else { continue }
+                stored[w.sample.identifier] = Object(kind: w.sample.kind, start: w.sample.start, end: w.sample.end, value: w.sample.value, version: w.version)
             }
         }
-        check(corrected != nil, "a valid source correction is available")
-        blob.data = Data(corrected!); blob.parsedAt = nil; blob.parserVersion = 0; try context.save()
-        _ = await ActivityIngest(context: context).ingestPending()
-        fake.failNextDelete = true
-        other.schedule(); await settle(other)
-        let deletionAttempt = fake.deletes.last
-        check(other.parsedFileCount == 1, "a reingested, corrected source invalidates its cached parse")
-        check(deletionAttempt != nil, "a removed source sample is targeted")
-        let pendingDeletion = try context.fetch(FetchDescriptor<HealthExportLedgerRow>())
-        check(pendingDeletion.contains { $0.identifier == deletionAttempt && $0.state == "deletePending" }, "failed deletion remains pending")
-        other.schedule(); await settle(other)
-        check(fake.deletes.last == deletionAttempt && fake.deletes.filter { $0 == deletionAttempt }.count >= 2,
-              "interrupted deletion retries the same identifier")
-        // Two source files with different offsets feeding one local day cannot be reconstructed
-        // from MinuteDay's one-offset representation, so neither writes nor deletes are safe.
-        var shifted = corrected!
-        shifted[4] = shifted[4] &+ 1
-        let shiftedCRC = ActivityCRC32.checksum(Array(shifted.dropLast(4)))
-        for byte in 0 ..< 4 { shifted[shifted.count - 4 + byte] = UInt8(truncatingIfNeeded: shiftedCRC >> (8 * byte)) }
-        let shiftedID = ActivityFileID(Data(shifted.prefix(7)))!
-        context.insert(ActivityBlob(bandID: band.id, id: shiftedID, data: Data(shifted)))
-        try context.save(); _ = await ActivityIngest(context: context).ingestPending()
-        fake.saves.removeAll(); fake.deletes.removeAll()
-        other.schedule(); await settle(other)
-        check(fake.saves.isEmpty && fake.deletes.isEmpty, "mixed-offset local day is withheld")
-        fake.allowed.remove(.heartRate); other.refresh()
-        check(other.permissions[.heartRate] == .sharingDenied && other.permissions[.steps] == .sharingAuthorized,
-              "write permissions remain per type")
-        fake.saves.removeAll(); fake.deletes.removeAll()
-        blob.parseStatus = ParseStatus.partial.rawValue; try context.save()
-        other.schedule(); await settle(other)
-        check(fake.saves.isEmpty && fake.deletes.isEmpty, "partial source cannot change Health")
-        other.disable()
-        let formerlyEnabled = HealthExportService(context: context, demo: false, writer: fake)
-        try formerlyEnabled.suppressHistory()
-        let suppressed = try context.fetch(FetchDescriptor<HealthExportLedgerRow>())
-        check(suppressed.allSatisfy { $0.state == "suppressed" }, "local deletion retains tombstones")
-        fake.saves.removeAll(); formerlyEnabled.schedule(); await settle(formerlyEnabled)
-        check(fake.saves.isEmpty && !formerlyEnabled.enabled, "disabled service does not export")
-        let demo = HealthExportService(context: context, demo: true, writer: fake)
-        check(!demo.available, "demo export unavailable at boundary")
-        // A summary-only band and live observation must export without a minute file.
-        let freshContainer = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let fresh = freshContainer.mainContext
-        let summaryBand = Band(name: "Synthetic band", mac: "AA:BB:CC:DD:5E:70")
-        fresh.insert(summaryBand)
-        let summaryFixture = cases.first { ($0["name"] as? String)?.contains("daily summary v5 ending") == true }!
-        let summaryHex = summaryFixture["hex"] as! String
-        var summaryBytes: [UInt8] = stride(from: 0, to: summaryHex.count, by: 2).map { offset in
-            let i = summaryHex.index(summaryHex.startIndex, offsetBy: offset)
-            return UInt8(summaryHex[i..<summaryHex.index(i, offsetBy: 2)], radix: 16)!
+        if let error = now.error { throw error }
+    }
+
+    func delete(identifiers: [String], kind: HealthExportKind) async throws {
+        let now = await call()
+        locked {
+            gone += identifiers
+            if now.arrives { for id in identifiers where stored[id]?.kind == kind { stored[id] = nil } }
         }
-        if summaryFixture["has_crc"] as? Bool == false {
-            let crc = ActivityCRC32.checksum(summaryBytes)
-            summaryBytes += [UInt8(truncatingIfNeeded: crc), UInt8(truncatingIfNeeded: crc >> 8),
-                             UInt8(truncatingIfNeeded: crc >> 16), UInt8(truncatingIfNeeded: crc >> 24)]
+        if let error = now.error { throw error }
+    }
+
+    func own(from: Date, to: Date) async throws -> [String] { locked { stored.filter { $0.value.start >= from && $0.value.start < to }.map(\.key) } }
+    func deleteOwn(from: Date, to: Date) async throws { locked { stored = stored.filter { $0.value.start < from || $0.value.start >= to } } }
+}
+
+struct Injected: Error {}
+
+var failures = 0
+func check(_ name: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+    if !ok { failures += 1 }
+    print("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : "  \(detail())")")
+}
+
+// MARK: made-up days
+
+let tz = 120
+let firstDay = DayKey(string: "2023-06-01")!
+let importedCount = 620
+
+func moment(_ day: DayKey, _ minute: Int) -> Date { day.start(offsetMinutes: tz).addingTimeInterval(TimeInterval(minute * 60)) }
+
+/// About 75 minutes with steps and 335 with a heart rate, a night, the day's totals. On every
+/// 50th day the total is higher than the minutes; every tenth night has no stages.
+func importedDay(_ n: Int) -> ImportedDayDraft {
+    let day = firstDay.adding(days: n)
+    var s = MinuteSeries(day: day, tzOffsetMinutes: tz)
+    for m in 0 ..< 75 { s.steps[480 + m * 9] = 1 + (n + m) % 90 }
+    for m in 0 ..< 335 { s.heartRate[m * 4] = 50 + (n * 7 + m) % 80 }
+    let bed = moment(day, -60), wake = moment(day, 390)
+    let stages: [(Int, StageKind)] = n % 10 == 9 ? [] : [(120, .light), (90, .deep), (10, .awake), (60, .rem), (170, .light)]
+    var at = bed
+    let segments = stages.map { minutes, stage in
+        defer { at = at.addingTimeInterval(TimeInterval(minutes * 60)) }
+        return StageSegment(start: at, minutes: minutes, stage: stage)
+    }
+    var records = ImportedRecords()
+    records.summary = DaySummaryDraft(day: day, tzOffsetMinutes: tz, sourceFileID: ImportSource.summaryID(day), fileVersion: 0,
+                                      steps: s.steps.compactMap { $0 }.reduce(0, +) + (n % 50 == 49 ? 37 : 0), activeCalories: 300 + n % 40,
+                                      hrResting: 52 + n % 9)
+    records.sleeps = [SleepDraft(sourceFileID: ImportSource.sleepID(bed), kind: .imported, fileVersion: 0, day: day, tzOffsetMinutes: tz,
+                                 bedTime: bed, wakeTime: wake, deepMinutes: 90, lightMinutes: 290, remMinutes: 60, awakeMinutes: 10,
+                                 segments: segments, hrStart: nil, hrIntervalSeconds: 60, hrValues: [], spo2Start: nil,
+                                 spo2IntervalSeconds: 60, spo2Values: [], wakeCount: 1, sleepQuality: nil, isNap: false, rr: [])]
+    records.readings = [ManualReadingDraft(sourceFileID: ImportSource.readingID("heart_rate", moment(day, 1001)), ts: moment(day, 1001), day: day,
+                                           kind: "heart_rate", value: 88)]
+    return ImportedDayDraft(day: day, tzOffsetMinutes: tz, steps: Packed.pack16(s.steps), distance: Data(), kcal: Data(),
+                            heartRate: Packed.pack8(s.heartRate), records: records)
+}
+
+/// Counted from the days themselves, not from what the export does.
+let stepTotal = (0 ..< importedCount).map { importedDay($0).records.summary!.steps! }.reduce(0, +)
+let expectedCounts: [HealthExportKind: Int] = [
+    .steps: importedCount * 75 + importedCount / 50, .heartRate: importedCount * 336, .activeEnergy: importedCount,
+    .restingHeartRate: importedCount, .sleep: importedCount / 10 * 9 * 5 + importedCount / 10,
+]
+
+@main struct Test {
+    @MainActor static func container() throws -> ModelContainer {
+        try ModelContainer(for: Schema([Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self, DaySummary.self,
+                                        SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self, Workout.self, ImportedDay.self,
+                                        HealthExportDay.self, HealthExportSettings.self]),
+                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    }
+
+    @MainActor static func service(_ c: ModelContainer, _ health: FakeHealth, signed: Bool = true) -> HealthExportService {
+        let s = HealthExportService(context: c.mainContext, demo: false, writer: health, signed: signed)
+        s.log = { print("     \($0)") }
+        s.resume()
+        return s
+    }
+
+    @MainActor static func settle(_ s: HealthExportService) async {
+        while s.isRunning { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    @MainActor static func again(_ s: HealthExportService) async {
+        s.schedule(asked: true)
+        await settle(s)
+    }
+
+    static func counts(_ health: FakeHealth) -> [HealthExportKind: Int] {
+        Dictionary(grouping: health.objects.values, by: \.kind).mapValues(\.count)
+    }
+
+    /// No two entries of a kind cover the same time.
+    static func overlaps(_ health: FakeHealth) -> Int {
+        var n = 0
+        for (_, rows) in Dictionary(grouping: health.objects.values, by: \.kind) {
+            let sorted = rows.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+            for (a, b) in zip(sorted, sorted.dropFirst()) where b.start < a.end || a.start == b.start { n += 1 }
         }
-        let summaryID = ActivityFileID(Data(summaryBytes.prefix(7)))!
-        fresh.insert(ActivityBlob(bandID: summaryBand.id, id: summaryID, data: Data(summaryBytes)))
-        let liveBase = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970 / 60) * 60 + 10)
-        fresh.insert(Sample(bandID: summaryBand.id, draft: SampleDraft(kind: "live", ts: liveBase, heartRate: 80)))
-        fresh.insert(Sample(bandID: summaryBand.id, draft: SampleDraft(kind: "live", ts: liveBase.addingTimeInterval(5), heartRate: 81)))
-        try fresh.save()
-        _ = await ActivityIngest(context: fresh).ingestPending()
-        let summaryWriter = FakeWriter()
-        let summaryService = HealthExportService(context: fresh, demo: false, writer: summaryWriter)
-        try summaryService.suppressHistory()
-        let unusedSettings = try fresh.fetchCount(FetchDescriptor<HealthExportSettings>())
-        check(unusedSettings == 0, "local deletion before first activation creates no Health settings or cutoff")
-        await summaryService.enable(); await settle(summaryService)
-        let exported = try fresh.fetch(FetchDescriptor<HealthExportLedgerRow>())
-        check(exported.contains { $0.kind == "steps" && $0.state == "saved" }, "summary steps exported")
-        check(exported.contains { $0.kind == "activeEnergy" && $0.state == "saved" }, "summary active energy exported")
-        check(exported.contains { $0.kind == "restingHeartRate" && $0.state == "saved" }, "band resting HR exported")
-        check(exported.contains { $0.kind == "heartRate" && $0.state == "saved" }, "live HR exported")
-        check(exported.filter { $0.kind == "heartRate" && $0.state == "saved" }.count == 2, "distinct live observations within a minute are retained")
-        let count = summaryWriter.saves.count
-        summaryService.schedule(); await settle(summaryService)
-        check(summaryWriter.saves.count == count, "repeat sync is idempotent")
-        check(summaryService.status?.contains("up to date") == true, "unchanged sync is reported accurately")
-        check(summaryService.parsedFileCount == 0, "forced export of unchanged data does not reparse files")
-        let reopened = HealthExportService(context: ModelContext(freshContainer), demo: false, writer: summaryWriter)
-        reopened.schedule(); await settle(reopened)
-        check(reopened.parsedFileCount == 0 && summaryWriter.saves.count == count,
-              "a new context reuses persisted source projections and ledger rows")
-        let unchangedLastSuccess = summaryService.lastSuccess
-        summaryService.pause(); summaryService.resume()
-        summaryService.schedule(onlyIfChanged: true); await settle(summaryService)
-        check(summaryService.lastSuccess == unchangedLastSuccess, "foregrounding unchanged data skips export work")
-        // A corrupt historical file must not prevent a separately verified live observation.
-        let badID = ActivityFileID(timestamp: summaryID.timestamp, tzQuarterHours: summaryID.tzQuarterHours,
-                                   version: 4, type: 0, subtype: 0, detailType: 0)
-        let bad = ActivityBlob(bandID: summaryBand.id, id: badID, data: Data([0]))
-        bad.parseStatus = ParseStatus.error.rawValue; bad.parsedAt = Date(); bad.parserVersion = ActivityIngest.parserVersion
-        fresh.insert(bad)
-        fresh.insert(Sample(bandID: summaryBand.id, draft: SampleDraft(kind: "live", ts: Date().addingTimeInterval(-120), heartRate: 81)))
-        try fresh.save()
-        // A previously saved daily total with a different offset still overlaps the new
-        // interval. In fallback mode it cannot be deleted, so do not save a second total.
-        let energyRow = exported.first { $0.kind == "activeEnergy" }!
-        let originalEnergy = energyRow.entry!
-        let shiftedStart = originalEnergy.start.addingTimeInterval(3600)
-        let oldEnd = Int64(originalEnergy.fingerprint.split(separator: ":")[1])!
-        let shiftedSample = HealthExportSample(namespace: originalEnergy.namespace, kind: .activeEnergy,
-                                               start: shiftedStart, end: Date(timeIntervalSince1970: TimeInterval(oldEnd + 3600)), value: 1)
-        energyRow.update(HealthExportEntry(identifier: shiftedSample.identifier, namespace: shiftedSample.namespace,
-                                           kind: .activeEnergy, start: shiftedStart, fingerprint: shiftedSample.fingerprint,
-                                           version: 1, state: .saved))
-        try fresh.save()
-        summaryWriter.saves.removeAll(); summaryWriter.deletes.removeAll()
-        summaryService.schedule(); await settle(summaryService)
-        check(!summaryWriter.saves.contains { $0.0.contains(".activeEnergy.") }, "partial input withholds overlapping shifted active energy")
-        energyRow.update(originalEnergy); try fresh.save()
-        check(summaryWriter.saves.contains { $0.0.contains(".heartRate.") }, "live data exports despite unrelated bad file")
-        check(summaryWriter.deletes.isEmpty, "partial input never causes stale deletions")
-        check(summaryService.status?.contains("Partial") == true, "partial input is reported")
-        fresh.delete(bad); try fresh.save()
-        let summaryEntry = exported.first { $0.kind == "steps" }!
-        let summarySyncID = summaryEntry.identifier
-        // Construct a complete synthetic minute file for the summary's local day. The first
-        // minute has zero steps, so the old all-day sample must be removed before minute saves.
-        let day = DayKey(date: summaryID.ts, offsetMinutes: summaryID.utcOffsetMinutes)
-        let firstTime = UInt32(day.start(offsetMinutes: summaryID.utcOffsetMinutes).timeIntervalSince1970)
-        let minuteID = ActivityFileID(timestamp: firstTime, tzQuarterHours: summaryID.tzQuarterHours,
-                                      version: 4, type: 0, subtype: 0, detailType: 0)
-        var minuteBytes = minuteID.bytes + [0] + Array(bytes[8..<14])
-        var zeroRow = Array(bytes[14..<30]); zeroRow[0] = 0; zeroRow[1] = 0
-        minuteBytes += zeroRow
-        for _ in 1..<1440 { minuteBytes += Array(bytes[14..<30]) }
-        let minuteCRC = ActivityCRC32.checksum(minuteBytes)
-        minuteBytes += [UInt8(truncatingIfNeeded: minuteCRC), UInt8(truncatingIfNeeded: minuteCRC >> 8),
-                        UInt8(truncatingIfNeeded: minuteCRC >> 16), UInt8(truncatingIfNeeded: minuteCRC >> 24)]
-        fresh.insert(ActivityBlob(bandID: summaryBand.id, id: minuteID, data: Data(minuteBytes)))
-        try fresh.save(); _ = await ActivityIngest(context: fresh).ingestPending()
-        summaryWriter.saves.removeAll(); summaryWriter.deletes.removeAll(); summaryWriter.failNextDelete = true
-        summaryService.schedule(); await settle(summaryService)
-        check(summaryWriter.deletes.contains(summarySyncID), "summary is removed before minute replacement")
-        check(!summaryWriter.saves.contains { $0.0.contains(".steps.") }, "failed summary removal blocks overlapping step writes")
-        summaryService.schedule(); await settle(summaryService)
-        let replaced = try fresh.fetch(FetchDescriptor<HealthExportLedgerRow>())
-        check(replaced.contains { $0.identifier == summarySyncID && $0.state == "deleted" }, "summary deletion is acknowledged")
-        check(replaced.contains { $0.kind == "steps" && $0.identifier != summarySyncID && $0.state == "saved" }, "minute records replace summary")
-        let emptyContainer = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let emptyService = HealthExportService(context: emptyContainer.mainContext, demo: false, writer: FakeWriter())
-        await emptyService.enable(); await settle(emptyService)
-        check(emptyService.status?.contains("No exportable") == true, "empty source is not reported as a successful export")
-        emptyService.disable()
-        let previouslyEnabled = HealthExportService(context: emptyContainer.mainContext, demo: false, writer: FakeWriter())
-        try previouslyEnabled.suppressHistory()
-        let settings = try emptyContainer.mainContext.fetch(FetchDescriptor<HealthExportSettings>()).first
-        check(settings?.suppressBefore != nil, "activation still counts after turning off before the first successful export")
-        // Optional private real-file check: input is never copied, logged, or written to disk.
-        if let path = ProcessInfo.processInfo.environment["FREEBAND_PRIVATE_SUMMARY"] {
-            let privateContainer = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-            let privateContext = privateContainer.mainContext
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
-            guard let fileID = ActivityFileID(data.prefix(7)) else { fatalError("private summary header") }
-            let privateBand = Band(name: "Private test band", mac: nil)
-            privateContext.insert(privateBand)
-            privateContext.insert(ActivityBlob(bandID: privateBand.id, id: fileID, data: data))
-            try privateContext.save(); _ = await ActivityIngest(context: privateContext).ingestPending()
-            let privateWriter = FakeWriter()
-            let privateService = HealthExportService(context: privateContext, demo: false, writer: privateWriter)
-            await privateService.enable(); await settle(privateService)
-            let privateRows = try privateContext.fetch(FetchDescriptor<HealthExportLedgerRow>())
-            check(privateRows.contains { $0.kind == "steps" && $0.state == "saved" }, "private summary produces a step entry")
-            check(privateRows.contains { $0.kind == "restingHeartRate" && $0.state == "saved" }, "private summary produces a resting-HR entry")
-            print("Private summary mapping check passed (values omitted)")
+        return n
+    }
+
+    static func sum(_ health: FakeHealth, _ kind: HealthExportKind, _ day: DayKey? = nil) -> Int {
+        health.objects.values.filter { $0.kind == kind && (day == nil || DayKey(date: $0.start, offsetMinutes: tz) == day) }.map(\.value).reduce(0, +)
+    }
+
+    @MainActor static func fill(_ c: ModelContainer, _ band: UUID, _ days: [ImportedDayDraft]) async {
+        let ingest = ActivityIngest(context: c.mainContext)
+        _ = await ingest.store(imported: days, bandID: band)
+        await ingest.applyImports()
+    }
+
+    /// The id of a made-up file of the band.
+    static func file(_ day: DayKey, detail: UInt8, offset: Int = tz, minute: Int = 0) -> String {
+        ActivityFileID(timestamp: UInt32(day.start(offsetMinutes: offset).timeIntervalSince1970) + UInt32(minute * 60),
+                       tzQuarterHours: Int8(offset / 15), version: 4, type: 0, subtype: 0, detailType: detail).hex
+    }
+
+    /// A day the band itself recorded.
+    @MainActor static func ownDay(_ c: ModelContainer, _ band: UUID, _ day: DayKey, steps: [Int: Int], rate: [Int: Int], total: Int) -> MinuteDay {
+        var s = MinuteSeries(day: day, tzOffsetMinutes: tz)
+        for (m, v) in steps { s.steps[m] = v }
+        for (m, v) in rate { s.heartRate[m] = v }
+        let row = MinuteDay(bandID: band, draft: MinuteDayDraft(series: s, sourceFileIDs: [file(day, detail: 0)]))
+        c.mainContext.insert(row)
+        c.mainContext.insert(DaySummary(bandID: band, draft: DaySummaryDraft(day: day, tzOffsetMinutes: tz, sourceFileID: file(day, detail: 1),
+                                                                            fileVersion: 5, steps: total, activeCalories: 200, hrResting: 60)))
+        try? c.mainContext.save()
+        return row
+    }
+
+    @MainActor static func edit(_ row: MinuteDay, _ change: (inout MinuteSeries) -> Void) {
+        var s = row.series
+        change(&s)
+        row.update(from: MinuteDayDraft(series: s, sourceFileIDs: row.sourceFileIDs))
+    }
+
+    @MainActor static func main() async throws {
+        try await history()
+        try await neighbours()
+        try await corrections()
+        try await limits()
+        print(failures == 0 ? "\nall ok" : "\n\(failures) failed")
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    // MARK: years of imported days
+
+    @MainActor static func history() async throws {
+        print("\n620 imported days")
+        let c = try container(), context = c.mainContext
+        let band = Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F")
+        context.insert(band)
+        try context.save()
+        await fill(c, band.id, (0 ..< importedCount).map(importedDay))
+
+        // Imported days only go along when asked for.
+        let plain = FakeHealth(), off = service(c, plain)
+        await off.enable()
+        await settle(off)
+        check("imported days stay out unless switched on", plain.objects.isEmpty && off.runs.last?.outcome == .finished)
+        await off.removeEverything()
+        check("the export can be taken back", !off.enabled && off.runs.isEmpty)
+
+        let health = FakeHealth(), first = service(c, health)
+        first.setWithImported(true)
+        // Cut short in the middle, by the user or iOS, while entries are on their way.
+        health.during(call: 200) { await MainActor.run { first.stop() } }
+        await first.enable()
+        await settle(first)
+        let part = health.objects.count
+        check("a run that is cut short says so", first.runs.map(\.outcome) == [.stopped] && first.runs[0].kind == .first, "\(first.runs)")
+        check("and keeps what it wrote", part > 50_000 && first.runs[0].writtenCount == part, "\(part)")
+
+        // The app is closed and opened again.
+        let next = service(c, health)
+        await again(next)
+        check("the next run goes on from there", next.runs.last?.kind == .resumed && next.runs.last?.outcome == .finished)
+        check("every kind has as many entries as the days have", counts(health) == expectedCounts, "\(counts(health))")
+        check("no time is covered twice", overlaps(health) == 0, "\(overlaps(health))")
+        check("the steps of every day add up", sum(health, .steps) == stepTotal, "\(sum(health, .steps)) \(stepTotal)")
+        check("and of one day whose minutes have fewer", sum(health, .steps, firstDay.adding(days: 49)) == importedDay(49).records.summary!.steps!)
+        let versions = Dictionary(grouping: health.sent, by: \.id).mapValues { Set($0.map(\.version)).count }
+        check("nothing was sent under a second version", versions.values.allSatisfy { $0 == 1 })
+        let twice = health.sent.count - versions.count
+        check("little was sent again", twice < 5000 && next.runs.last!.again >= twice, "\(twice)")
+
+        health.forgetCalls()
+        await again(next)
+        check("a repeat run sends nothing", health.sent.isEmpty && health.deleted.isEmpty && next.runs.last?.kind == .again && next.runs.last?.days == 0)
+
+        let before = health.objects
+        // iOS ends the app after Apple Health took the entries and before Freeband noted it.
+        var grown = importedDay(3)
+        var minutes = Packed.unpack16(grown.steps, count: MinuteSeries.slots)
+        minutes[1300] = 41
+        grown.steps = Packed.pack16(minutes)
+        grown.records.summary?.steps = importedDay(3).records.summary!.steps! + 41
+        await fill(c, band.id, [grown])
+        let source = HealthExportSource(container: c, bandID: band.id, namespace: band.healthExportNamespace!, since: nil, withImported: true,
+                                        firstVersion: try HealthExportSettings.current(context).firstVersion, kinds: Set(HealthExportKind.allCases))
+        let days = try source.survey()
+        check("one changed day is a handful of days to look at", (1 ... 6).contains(days.count), "\(days.count)")
+        let writes = try source.prepare(days).changes.compactMap { if case .save(let s, let v) = $0 { HealthExportWrite(sample: s, version: v) } else { nil } }
+        check("only what is new is sent", writes.map(\.sample.value) == [41], "\(writes.count)")
+        try await health.save(writes)
+        let settings = try HealthExportSettings.current(context)
+        settings.runs = try JSONEncoder().encode([HealthExportRun(kind: .again, started: Date())])
+        try context.save()
+        let after = service(c, health)
+        check("a run the app was closed in counts as cut short", after.runs.last?.outcome == .stopped)
+        await again(after)
+        check("asked for again, there once", after.runs.last?.again == 1 && health.objects.count == before.count + 1)
+        check("under the version it had", Set(health.sent.filter { $0.id == writes.first?.sample.identifier }.map(\.version)).count == 1)
+        check("the day has its new total", sum(health, .steps) == stepTotal + 41)
+
+        // Everything that makes the rows again.
+        let full = health.objects
+        health.forgetCalls()
+        _ = await ActivityIngest(context: context).reparseAll()
+        await again(after)
+        check("parsing everything again sends nothing", health.sent.isEmpty && health.deleted.isEmpty, "\(health.sent.count) \(health.deleted.count)")
+        _ = ActivityIngest(context: context).removeImports(bandID: band.id)
+        await again(after)
+        check("removing the imported days leaves Apple Health alone", health.objects == full && health.deleted.isEmpty)
+        await fill(c, band.id, (0 ..< importedCount).map { $0 == 3 ? grown : importedDay($0) })
+        await again(after)
+        check("importing them again adds nothing", health.objects == full && health.sent.isEmpty, "\(health.sent.count)")
+
+        // A backup read into an empty Freeband on the same iPhone.
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("health-\(UUID().uuidString).zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try await BackupStore(context: context).write(to: url, app: "test", profile: .unknown)
+        let fresh = try container()
+        let ingest = ActivityIngest(context: fresh.mainContext)
+        _ = try await BackupStore(context: fresh.mainContext).restore(FreebandBackup.read(url), ingest: ingest)
+        await ingest.applyImports()
+        let moved = service(fresh, health)
+        moved.setWithImported(true)
+        await moved.enable()
+        await settle(moved)
+        check("a restored backup replaces its entries", Set(health.objects.keys) == Set(full.keys), "\(health.objects.count) \(full.count)")
+        check("by higher versions", health.objects.allSatisfy { $0.value.version > full[$0.key]?.version ?? .max })
+        _ = try await BackupStore(context: context).restore(FreebandBackup.read(url), ingest: ActivityIngest(context: context))
+        health.forgetCalls()
+        await again(after)
+        check("restoring over the same data sends nothing", health.sent.isEmpty, "\(health.sent.count)")
+
+        await moved.check()
+        check("the check finds each entry once", moved.lastCheck == HealthExportCheck(found: full.count, twice: 0, others: 0, expected: full.count),
+              "\(String(describing: moved.lastCheck))")
+        await moved.removeEverything()
+        check("removing takes all of it", health.objects.isEmpty && !moved.enabled)
+        await moved.enable()
+        await settle(moved)
+        check("and it can be written once more", counts(health)[.steps] == expectedCounts[.steps]! + 1 && moved.runs.last?.kind == .first)
+    }
+
+    // MARK: imported days next to one of the band's own
+
+    @MainActor static func neighbours() async throws {
+        print("\nimported days up to the band's first")
+        let c = try container(), context = c.mainContext
+        let band = Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F")
+        context.insert(band)
+        try context.save()
+        await fill(c, band.id, (0 ..< 3).map(importedDay))
+        let row = ownDay(c, band.id, firstDay.adding(days: 3), steps: [600: 50, 601: 60], rate: [600: 90], total: 110)
+        let health = FakeHealth(), s = service(c, health)
+        s.setWithImported(true)
+        await s.enable()
+        await settle(s)
+        let before = health.objects
+        check("both are written", Set(before.values.map { DayKey(date: $0.end, offsetMinutes: tz) }).count == 4)
+        _ = ActivityIngest(context: context).removeImports(bandID: band.id)
+        edit(row) { $0.steps[601] = nil; $0.steps[602] = 60 }
+        try context.save()
+        await again(s)
+        let gone = Set(before.keys).subtracting(health.objects.keys)
+        check("with the import removed, only what the band changed goes", gone.count == 1 && health.objects.count == before.count, "\(gone.count)")
+    }
+
+    // MARK: a few days of the band's own
+
+    @MainActor static func corrections() async throws {
+        print("\nthe band's own days")
+        let c = try container(), context = c.mainContext
+        let band = Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F")
+        context.insert(band)
+        let day = DayKey(string: "2025-05-01")!
+        let row = ownDay(c, band.id, day, steps: [600: 50, 601: 60], rate: [600: 90, 700: 80], total: 110)
+        let health = FakeHealth(), s = service(c, health)
+        await s.enable()
+        await settle(s)
+        check("the band's days are written", counts(health) == [.steps: 2, .heartRate: 2, .activeEnergy: 1, .restingHeartRate: 1], "\(counts(health))")
+
+        // A live reading, then the band's record of the same minute.
+        context.insert(Sample(bandID: band.id, draft: SampleDraft(kind: "live", ts: moment(day, 800).addingTimeInterval(20), heartRate: 101)))
+        context.insert(Sample(bandID: band.id, draft: SampleDraft(kind: "live", ts: moment(day, 800).addingTimeInterval(25), heartRate: 103)))
+        try context.save()
+        await again(s)
+        check("live readings are written", counts(health)[.heartRate] == 4)
+        edit(row) { $0.heartRate[800] = 102; $0.steps[601] = nil; $0.steps[602] = 60 }
+        try context.save()
+        health.fail(call: 1, Injected())
+        await again(s)
+        check("a removal that failed is told", s.runs.last?.outcome == .partly && sum(health, .steps) == 110)
+        await again(s)
+        check("and repeated", sum(health, .steps) == 110 && counts(health)[.steps] == 2 && overlaps(health) == 0, "\(counts(health))")
+        check("the record takes the place of live readings", counts(health)[.heartRate] == 3)
+
+        // An error, although the entries arrived.
+        edit(row) { $0.steps[603] = 7 }
+        try context.save()
+        health.fail(call: 1, Injected(), arrives: true)
+        await again(s)
+        await again(s)
+        check("an answer that got lost makes no second entry", counts(health)[.steps] == 3 && overlaps(health) == 0)
+
+        // iOS can't reach the health data, as with a locked phone.
+        edit(row) { $0.steps[604] = 8; $0.heartRate[604] = 77 }
+        try context.save()
+        health.fail(call: 1, NSError(domain: HKErrorDomain, code: HKError.errorDatabaseInaccessible.rawValue))
+        await again(s)
+        check("a locked store ends the run", s.runs.last?.outcome == .failed && s.problem == .unavailable)
+        await again(s)
+        check("and the next one finishes it", s.runs.last?.kind == .resumed && sum(health, .steps) == 125 && s.problem == nil)
+
+        // A file that can't be read says nothing about what is missing.
+        let bad = ActivityBlob(bandID: band.id, id: ActivityFileID(timestamp: UInt32(moment(day, 700).timeIntervalSince1970), tzQuarterHours: 8,
+                                                                   version: 4, type: 0, subtype: 0, detailType: 0), data: Data([0]))
+        bad.parseStatus = ParseStatus.error.rawValue
+        context.insert(bad)
+        edit(row) { $0.steps[600] = nil; $0.heartRate[600] = nil }
+        try context.save()
+        health.forgetCalls()
+        await again(s)
+        check("nothing is removed while a file can't be read", health.deleted.isEmpty && s.runs.last!.heldDays > 0)
+        context.delete(bad)
+        try context.save()
+        await again(s)
+        check("then it is", !health.deleted.isEmpty && overlaps(health) == 0)
+
+        // A flight: files of one day with two offsets.
+        row.sourceFileIDs.append(file(day, detail: 0, offset: 330))
+        row.updatedAt = Date()
+        try context.save()
+        await again(s)
+        let steps = health.objects.values.filter { $0.kind == .steps }
+        check("a day with two time zones keeps its total only", steps.count == 1 && steps[0].value == 110, "\(steps)")
+        check("less than 24 hours long", steps.allSatisfy { $0.end.timeIntervalSince($0.start) < 86_400 })
+
+        // Data deleted here stays there, and older days don't come back.
+        s.dataWillBeDeleted(keepingBands: true)
+        await settle(s)
+        ActivityIngest.deleteDerived(context: context, bandID: nil, includingScores: true)
+        try context.save()
+        let kept = health.objects
+        health.forgetCalls()
+        _ = ownDay(c, band.id, day.adding(days: 1), steps: [10: 5], rate: [:], total: 5)
+        await again(s)
+        check("deleting data here changes nothing there", health.objects == kept && health.sent.isEmpty)
+
+        // The band removed and added again has a new name, so it starts from now.
+        s.dataWillBeDeleted(keepingBands: false)
+        await settle(s)
+        context.delete(band)
+        let same = Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F")
+        context.insert(same)
+        _ = ownDay(c, same.id, day, steps: [600: 50], rate: [600: 90], total: 50)
+        await again(s)
+        check("a band that is added again doesn't write its old days twice", health.objects == kept, "\(health.objects.count) \(kept.count)")
+    }
+
+    // MARK: permissions, signing, waiting
+
+    @MainActor static func limits() async throws {
+        print("\nwhat iOS allows")
+        let c = try container()
+        let band = Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F")
+        c.mainContext.insert(band)
+        _ = ownDay(c, band.id, DayKey(string: "2025-05-01")!, steps: [600: 50], rate: [600: 90], total: 50)
+        let health = FakeHealth(), s = service(c, health)
+
+        // The band is syncing.
+        var busy = true
+        s.isBusy = { busy }
+        health.deny([.heartRate])
+        await s.enable()
+        try await Task.sleep(for: .milliseconds(400))
+        check("the export waits for a sync", s.isRunning && s.isWaiting && health.sent.isEmpty)
+        busy = false
+        await settle(s)
+        check("without a permission the others go on", counts(health)[.steps] == 1 && counts(health)[.heartRate] == nil && s.runs.last?.outcome == .finished)
+        check("waiting doesn't count as time", s.runs.last!.seconds < 0.4, "\(s.runs.last!.seconds)")
+        health.forgetCalls()
+        health.deny([])
+        await again(s)
+        check("a permission given later brings only its kind", Set(health.objects.values.map(\.kind)).contains(.heartRate) && health.sent.count == 1)
+        health.deny(Set(HealthExportKind.allCases))
+        await again(s)
+        check("with none allowed it says so", s.problem == .nothingAllowed)
+        health.deny([])
+        s.pause()
+        s.schedule()
+        check("nothing starts in the background", !s.isRunning)
+
+        let unsigned = service(c, health, signed: false)
+        check("a copy signed without HealthKit says so and starts nothing", unsigned.access == .notSigned && !unsigned.isRunning)
+        let empty = try container(), refusing = FakeHealth()
+        refusing.refuse(NSError(domain: HKErrorDomain, code: HKError.errorAuthorizationDenied.rawValue))
+        let turnedAway = service(empty, refusing)
+        await turnedAway.enable()
+        check("also when only iOS knows", turnedAway.access == .notSigned && !turnedAway.enabled)
+        check("demo data never leaves", HealthExportService(context: empty.mainContext, demo: true, writer: refusing, signed: true).access == .demo)
+
+        func profile(_ entitlements: String) -> Data {
+            Data([0x30, 0x82]) + Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Entitlements</key><dict>\(entitlements)</dict></dict></plist>".utf8) + Data([0, 1])
         }
-        print("Health export store checks passed")
+        check("a profile with HealthKit", SignedCopy.allowsHealth(profile: profile("<key>com.apple.developer.healthkit</key><true/>")))
+        check("a profile without", !SignedCopy.allowsHealth(profile: profile("<key>get-task-allow</key><true/>")))
+        check("no profile, as from TestFlight", SignedCopy.allowsHealth(profile: nil))
     }
 }

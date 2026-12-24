@@ -92,18 +92,18 @@
       }
     },
     "NSHealthShareUsageDescription": {
-      "comment": "HealthKit usage description required for distribution; Freeband requests no read access.",
+      "comment": "HealthKit usage description required for distribution; Freeband asks for no read access.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband does not read health data."
+            "value": "Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband reads back only the entries it wrote itself."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband, bandının adım, aktif kalori, nabız, dinlenik nabız, kalp atış hızı değişkenliği, kandaki oksijen ve uyku evresi verilerini Apple Health’e aktarmak için HealthKit kullanır. Freeband sağlık verilerini okumaz."
+            "value": "Freeband, bandının adım, aktif kalori, nabız, dinlenik nabız, kalp atış hızı değişkenliği, kandaki oksijen ve uyku evresi verilerini Apple Health’e aktarmak için HealthKit kullanır. Freeband yalnızca kendi yazdığı kayıtları geri okur."
           }
         }
       }

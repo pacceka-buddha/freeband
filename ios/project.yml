@@ -36,7 +36,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSBluetoothAlwaysUsageDescription: Freeband uses Bluetooth to talk directly to the band on your wrist.
         NSHealthUpdateUsageDescription: Freeband writes your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health when you choose to export them.
-        NSHealthShareUsageDescription: Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband does not read health data.
+        NSHealthShareUsageDescription: Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband reads back only the entries it wrote itself.
         NSLocationWhenInUseUsageDescription: If you turn on Share location with the band, Freeband sends this phone's location to your band when the band asks for it. It goes nowhere else.
         NSFaceIDUsageDescription: Freeband asks for Face ID before it shows your band's key.
         ITSAppUsesNonExemptEncryption: false

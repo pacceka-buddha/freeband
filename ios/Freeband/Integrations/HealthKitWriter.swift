@@ -6,17 +6,24 @@ struct HealthExportWrite: Sendable {
     let version: Int
 }
 
-/// Only write authorization and mutations are exposed. No HealthKit query or read permission.
-protocol HealthKitWriting {
+/// What the export needs of Apple Health. Freeband asks for write access only; what `own` reads
+/// back are the entries this app wrote, which an app sees without being allowed to read.
+protocol HealthKitWriting: Sendable {
     var available: Bool { get }
     func status(for kind: HealthExportKind) -> HKAuthorizationStatus
     func requestAuthorization() async throws
     func save(_ writes: [HealthExportWrite]) async throws
     func delete(identifiers: [String], kind: HealthExportKind) async throws
+    /// The sync identifiers of this app's entries that start in a span of time.
+    func own(from: Date, to: Date) async throws -> [String]
+    /// Deletes this app's entries that start in a span of time, whatever they are called.
+    func deleteOwn(from: Date, to: Date) async throws
 }
 
 struct HealthKitWriter: HealthKitWriting {
-    private let store = HKHealthStore()
+    /// Made at first use, so that a copy that doesn't export never touches HealthKit.
+    private static let shared = HKHealthStore()
+    private var store: HKHealthStore { Self.shared }
     var available: Bool { HKHealthStore.isHealthDataAvailable() }
 
     private func type(_ kind: HealthExportKind) -> HKSampleType {
@@ -81,7 +88,8 @@ struct HealthKitWriter: HealthKitWriting {
             case .light: value = .asleepCore
             case .deep: value = .asleepDeep
             case .rem: value = .asleepREM
-            case .unknown, .notSleep: throw WriterError.invalidSample
+            case .unknown: value = .asleepUnspecified
+            case .notSleep: throw WriterError.invalidSample
             }
             object = HKCategorySample(type: HKCategoryType(.sleepAnalysis), value: value.rawValue,
                                       start: sample.start, end: sample.end, metadata: metadata)
@@ -93,5 +101,44 @@ struct HealthKitWriter: HealthKitWriting {
         guard identifiers.allSatisfy({ $0.hasPrefix("freeband.v1.") }) else { throw WriterError.invalidSample }
         let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: identifiers)
         _ = try await store.deleteObjects(of: type(kind), predicate: predicate)
+    }
+
+    private func ownEntries(from: Date, to: Date) -> NSPredicate {
+        NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(from: HKSource.default()),
+            HKQuery.predicateForSamples(withStart: from, end: to, options: .strictStartDate),
+        ])
+    }
+
+    func own(from: Date, to: Date) async throws -> [String] {
+        var found: [String] = []
+        for kind in HealthExportKind.allCases {
+            let entries = HKSamplePredicate<HKSample>.sample(type: type(kind), predicate: ownEntries(from: from, to: to))
+            let query = HKSampleQueryDescriptor(predicates: [entries], sortDescriptors: [])
+            found += try await query.result(for: store).map { $0.metadata?[HKMetadataKeySyncIdentifier] as? String ?? "" }
+        }
+        return found
+    }
+
+    func deleteOwn(from: Date, to: Date) async throws {
+        for kind in HealthExportKind.allCases {
+            _ = try await store.deleteObjects(of: type(kind), predicate: ownEntries(from: from, to: to))
+        }
+    }
+}
+
+extension Error {
+    private var healthCode: HKError.Code? {
+        let error = self as NSError
+        return error.domain == HKErrorDomain ? HKError.Code(rawValue: error.code) : nil
+    }
+
+    /// iOS turned the app itself away: this copy isn't signed for HealthKit. Someone who refuses
+    /// in the permission dialog causes no error.
+    var isMissingHealthEntitlement: Bool { healthCode == .errorAuthorizationDenied }
+
+    /// Nothing else can be written now either, a locked iPhone for example.
+    var stopsHealthExport: Bool {
+        [.errorDatabaseInaccessible, .errorHealthDataUnavailable, .errorHealthDataRestricted].contains(healthCode)
     }
 }

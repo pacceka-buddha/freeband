@@ -4058,6 +4058,401 @@
         }
       }
     },
+    "Freeband can write what your band recorded to Apple Health: steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband, bandının kaydettiklerini Apple Health’e yazabilir: adım, aktif kalori, nabız, dinlenik nabız, kalp atış hızı değişkenliği, kandaki oksijen ve uyku."
+          }
+        }
+      }
+    },
+    "Let only one app do this. If Mi Fitness or another copy of Freeband also writes to Apple Health, turn it off there first, or everything is there twice.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunu tek bir uygulama yapsın. Mi Fitness ya da başka bir Freeband kopyası da Apple Health’e yazıyorsa önce orada kapat; yoksa her şey iki kez görünür."
+          }
+        }
+      }
+    },
+    "This copy of Freeband can't use Apple Health: the certificate it was signed with doesn't allow it. Everything else works as usual.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Freeband kopyası Apple Health’i kullanamıyor: imzalandığı sertifika buna izin vermiyor. Geri kalan her şey eskisi gibi çalışır."
+          }
+        }
+      }
+    },
+    "Apple Health isn't available on this device.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health bu cihazda yok."
+          }
+        }
+      }
+    },
+    "Everything your band recorded so far is written once, then what each sync brings. The first time can take minutes: keep Freeband open.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandının şimdiye kadar kaydettiği her şey bir kez yazılır, sonra her senkronun getirdikleri eklenir. İlk seferi dakikalar sürebilir: Freeband’i açık tut."
+          }
+        }
+      }
+    },
+    "Remove Freeband's entries from Apple Health?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband’in kayıtları Apple Health’ten kaldırılsın mı?"
+          }
+        }
+      }
+    },
+    "Remove entries": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıtları kaldır"
+          }
+        }
+      }
+    },
+    "Only what this copy of Freeband wrote is removed, and the export is turned off. Your data in Freeband stays.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca bu Freeband kopyasının yazdıkları kaldırılır ve aktarım kapatılır. Freeband’deki verilerin kalır."
+          }
+        }
+      }
+    },
+    "Exporting: %@ of %@ days, %@ entries": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarılıyor: %1$@ / %2$@ gün, %3$@ kayıt"
+          }
+        }
+      }
+    },
+    "Waiting until Freeband is done with your data…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband verilerinle işini bitirene kadar bekleniyor…"
+          }
+        }
+      }
+    },
+    "Looking for changes…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişikliklere bakılıyor…"
+          }
+        }
+      }
+    },
+    "Export now": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi aktar"
+          }
+        }
+      }
+    },
+    "Include imported days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarılan günleri de ekle"
+          }
+        }
+      }
+    },
+    "Imported days are those that only came from a Mi Fitness import. Leave this off if Mi Fitness wrote them to Apple Health itself.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İçe aktarılan günler, yalnızca Mi Fitness’ten içe aktarmayla gelen günlerdir. Mi Fitness bunları Apple Health’e kendisi yazdıysa kapalı bırak."
+          }
+        }
+      }
+    },
+    "Exports": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarımlar"
+          }
+        }
+      }
+    },
+    "%@ entries found, %@ expected, %@ there twice, %@ from an earlier installation.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ kayıt bulundu, %2$@ bekleniyordu, %3$@ iki kez var, %4$@ önceki bir kurulumdan."
+          }
+        }
+      }
+    },
+    "Check for duplicates": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yinelenenleri ara"
+          }
+        }
+      }
+    },
+    "Remove Freeband's entries": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband’in kayıtlarını kaldır"
+          }
+        }
+      }
+    },
+    "In Apple Health": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health’te"
+          }
+        }
+      }
+    },
+    "Checking counts only what this copy of Freeband wrote. What other apps wrote stays unseen. Entries stay when you turn the export off or delete data in Freeband.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arama yalnızca bu Freeband kopyasının yazdıklarını sayar. Diğer uygulamaların yazdıkları görülmez. Aktarımı kapatsan da Freeband’deki verileri silsen de kayıtlar kalır."
+          }
+        }
+      }
+    },
+    "Freeband may not write anything yet. Allow it in the Health app under your profile, Apps, Freeband.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband’in henüz hiçbir şey yazma izni yok. Sağlık uygulamasında profilin, Uygulamalar, Freeband bölümünden izin ver."
+          }
+        }
+      }
+    },
+    "Apple Health can't be reached right now. The export goes on when you open Freeband again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Health’e şu anda ulaşılamıyor. Freeband’i yeniden açtığında aktarım sürer."
+          }
+        }
+      }
+    },
+    "The export stopped. What was written stays; the rest is tried again next time.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarım durdu. Yazılanlar kalır; geri kalanı bir dahaki sefere yeniden denenir."
+          }
+        }
+      }
+    },
+    "Not everything could be removed. Try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her şey kaldırılamadı. Yeniden dene."
+          }
+        }
+      }
+    },
+    "iPhone didn't let Freeband read its entries back.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone, Freeband’in kendi kayıtlarını geri okumasına izin vermedi."
+          }
+        }
+      }
+    },
+    "First export": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlk aktarım"
+          }
+        }
+      }
+    },
+    "Repeat export": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar aktarım"
+          }
+        }
+      }
+    },
+    "Continued export": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sürdürülen aktarım"
+          }
+        }
+      }
+    },
+    "running": {
+      "comment": "State of an export to Apple Health",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sürüyor"
+          }
+        }
+      }
+    },
+    "finished": {
+      "comment": "State of an export to Apple Health",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bitti"
+          }
+        }
+      }
+    },
+    "some of it failed": {
+      "comment": "State of an export to Apple Health",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bir kısmı başarısız oldu"
+          }
+        }
+      }
+    },
+    "interrupted": {
+      "comment": "State of an export to Apple Health",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yarıda kaldı"
+          }
+        }
+      }
+    },
+    "failed": {
+      "comment": "State of an export to Apple Health",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "başarısız oldu"
+          }
+        }
+      }
+    },
+    "%@ seconds": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ saniye"
+          }
+        }
+      }
+    },
+    "%@ days looked at": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ güne bakıldı"
+          }
+        }
+      }
+    },
+    "%@ written": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yazıldı"
+          }
+        }
+      }
+    },
+    "%@ removed": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kaldırıldı"
+          }
+        }
+      }
+    },
+    "%@ asked for again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yeniden istendi"
+          }
+        }
+      }
+    },
+    "%@ days wait for a file that can't be read": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gün okunamayan bir dosyayı bekliyor"
+          }
+        }
+      }
+    },
     "Apple Health": {
       "localizations": {
         "en": {
@@ -4070,54 +4465,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Health"
-          }
-        }
-      }
-    },
-    "Apple Health access is restricted on this device.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health access is restricted on this device."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu cihazda Apple Health erişimi kısıtlanmış."
-          }
-        }
-      }
-    },
-    "Apple Health is unavailable on this device or with demo data.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health is unavailable on this device or with demo data."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health bu cihazda veya demo verileriyle kullanılamıyor."
-          }
-        }
-      }
-    },
-    "Apple Health is up to date; no new records.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health is up to date; no new records."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health güncel; yeni kayıt yok."
           }
         }
       }
@@ -4138,38 +4485,6 @@
         }
       }
     },
-    "Apple Health sync could not finish. Try again when Health data is available.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health sync could not finish. Try again when Health data is available."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health senkronu tamamlanamadı. Sağlık verileri kullanılabilir olduğunda yeniden dene."
-          }
-        }
-      }
-    },
-    "Apple Health write access was denied. Change it in the Health app.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health write access was denied. Change it in the Health app."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health yazma izni verilmedi. Sağlık uygulamasından değiştirebilirsin."
-          }
-        }
-      }
-    },
     "Change write access in the Health app under your profile, Apps, Freeband.": {
       "localizations": {
         "en": {
@@ -4182,118 +4497,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yazma iznini Sağlık uygulamasında profilin, Uygulamalar, Freeband bölümünden değiştir."
-          }
-        }
-      }
-    },
-    "Could not safely delete local data. Try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not safely delete local data. Try again."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Telefondaki veriler güvenli biçimde silinemedi. Yeniden dene."
-          }
-        }
-      }
-    },
-    "Could not save Apple Health settings.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not save Apple Health settings."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health ayarları kaydedilemedi."
-          }
-        }
-      }
-    },
-    "Deleting Freeband data or removing a band does not delete Health entries. Older history on this phone will not be exported again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deleting Freeband data or removing a band does not delete Health entries. Older history on this phone will not be exported again."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband verilerini veya bandı silmek Sağlık kayıtlarını silmez. Bu telefondaki eski geçmiş yeniden aktarılmaz."
-          }
-        }
-      }
-    },
-    "Freeband can write eligible band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. It never reads Apple Health.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband can write eligible band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. It never reads Apple Health."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband, uygun bant adımlarını, aktif kalorileri, nabzı, dinlenik nabzı, kalp atış hızı değişkenliğini, kandaki oksijeni ve uyku evrelerini Apple Health’e yazabilir. Apple Health verilerini asla okumaz."
-          }
-        }
-      }
-    },
-    "Freeband writes eligible history and may update or remove its own entries when band data changes. Re-enabling resumes pending corrections.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband writes eligible history and may update or remove its own entries when band data changes. Re-enabling resumes pending corrections."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband uygun geçmişi yazar ve bant verileri değiştiğinde kendi kayıtlarını güncelleyebilir veya silebilir. Yeniden açmak bekleyen düzeltmeleri sürdürür."
-          }
-        }
-      }
-    },
-    "Last successful sync": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last successful sync"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Son başarılı senkron"
-          }
-        }
-      }
-    },
-    "No exportable band data is available yet. Sync the band and try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No exportable band data is available yet. Sync the band and try again."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Henüz aktarılabilir bant verisi yok. Bandı senkronize edip yeniden dene."
           }
         }
       }
@@ -4314,38 +4517,6 @@
         }
       }
     },
-    "Open app settings": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open app settings"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uygulama ayarlarını aç"
-          }
-        }
-      }
-    },
-    "Ready to sync": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready to sync"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Senkrona hazır"
-          }
-        }
-      }
-    },
     "Request write access": {
       "localizations": {
         "en": {
@@ -4358,38 +4529,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yazma izni iste"
-          }
-        }
-      }
-    },
-    "Sync now": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sync now"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Şimdi senkronize et"
-          }
-        }
-      }
-    },
-    "Syncing…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syncing…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Senkronize ediliyor…"
           }
         }
       }
@@ -4442,32 +4581,6 @@
         }
       }
     },
-    "Turning on exports eligible history stored on this phone and later syncs. Corrections can update or remove entries Freeband previously wrote.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Açıldığında bu telefonda saklanan uygun geçmiş ve sonraki senkronizasyonlar aktarılır. Düzeltmeler Freeband'in daha önce yazdığı kayıtları güncelleyebilir veya kaldırabilir."
-          }
-        }
-      }
-    },
-    "Use one exporting iPhone per band. Reinstalling or using another phone can create duplicates. Health-side deletions cannot be detected.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use one exporting iPhone per band. Reinstalling or using another phone can create duplicates. Health-side deletions cannot be detected."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her bant için aktarım yapan tek bir iPhone kullan. Yeniden yükleme veya başka telefon kullanma yinelenen kayıtlar oluşturabilir. Sağlık uygulamasındaki silmeler algılanamaz."
-          }
-        }
-      }
-    },
     "Write access": {
       "localizations": {
         "en": {
@@ -4496,198 +4609,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yazma izni verilmedi"
-          }
-        }
-      }
-    },
-    "ambiguous minute or sleep data": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ambiguous minute or sleep data"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "belirsiz dakika veya uyku verileri"
-          }
-        }
-      }
-    },
-    "daily summary": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "daily summary"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "günlük özet"
-          }
-        }
-      }
-    },
-    "manual readings": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "manual readings"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "manuel ölçümler"
-          }
-        }
-      }
-    },
-    "minute data": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "minute data"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dakika verileri"
-          }
-        }
-      }
-    },
-    "sleep": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sleep"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "uyku"
-          }
-        }
-      }
-    },
-    "Apple Health sync finished: %lld records written, %lld removed.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health sync finished: %lld records written, %lld removed."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health senkronu bitti: %1$lld kayıt yazıldı, %2$lld silindi."
-          }
-        }
-      }
-    },
-    "Apple Health sync incomplete: %lld records written, %lld removed. Bands with matching identifiers need attention.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health sync incomplete: %lld records written, %lld removed. Bands with matching identifiers need attention."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health senkronu eksik: %1$lld kayıt yazıldı, %2$lld silindi. Kimlikleri eşleşen bantları kontrol et."
-          }
-        }
-      }
-    },
-    "Partial Apple Health sync: %lld records written. A Health write or removal failed; try again.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partial Apple Health sync: %lld records written. A Health write or removal failed; try again."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health kısmen senkronlandı: %lld kayıt yazıldı. Bir yazma veya silme işlemi başarısız oldu; yeniden dene."
-          }
-        }
-      }
-    },
-    "Partial Apple Health sync: %lld records written. Check %@ in Diagnostics.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partial Apple Health sync: %lld records written. Check %@ in Diagnostics."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health kısmen senkronlandı: %1$lld kayıt yazıldı. Tanılama bölümünde %2$@ kontrol et."
-          }
-        }
-      }
-    },
-    "Partial Apple Health sync: %lld records written. Some data needs attention.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partial Apple Health sync: %lld records written. Some data needs attention."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health kısmen senkronlandı: %lld kayıt yazıldı. Bazı veriler için işlem gerekiyor."
-          }
-        }
-      }
-    },
-    "Partial Apple Health sync: %lld records written. Some write permissions are missing.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partial Apple Health sync: %lld records written. Some write permissions are missing."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Health kısmen senkronlandı: %lld kayıt yazıldı. Bazı yazma izinleri eksik."
-          }
-        }
-      }
-    },
-    "Written: steps %lld, heart rate %lld, resting heart rate %lld, oxygen %lld, sleep %lld.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Written: steps %lld, heart rate %lld, resting heart rate %lld, oxygen %lld, sleep %lld."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yazılanlar: adım %1$lld, nabız %2$lld, dinlenik nabız %3$lld, oksijen %4$lld, uyku %5$lld."
           }
         }
       }

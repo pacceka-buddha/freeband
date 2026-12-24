@@ -1,21 +1,43 @@
 import Foundation
 
-/// Converts only explicitly eligible real-band inputs. Callers must establish provenance and
-/// timestamp integrity before setting `eligible`; derived UI data alone does not establish either.
+/// The band's records as Apple Health samples. The caller decides which records can be trusted
+/// (HealthExportWorker); what has no exact time is not in here.
 enum HealthExportMapping {
-    static func minutes(_ series: MinuteSeries, namespace: UUID, eligible: Bool) -> [HealthExportSample] {
-        guard eligible else { return [] }
-        let start = series.day.start(offsetMinutes: series.tzOffsetMinutes)
+    /// The day's steps: one sample a minute. Where the day's own total is higher than
+    /// what the minutes add up to, the rest is one sample over the longest stretch without any
+    /// record, so the day has its total and no minute is covered twice. Without minutes that
+    /// stretch is the whole day. `end`: when the total was read, or the day's end.
+    static func steps(_ series: MinuteSeries?, total: Int?, start: Date, end: Date, namespace: UUID) -> [HealthExportSample] {
+        let elapsed = min(max(Int((end.timeIntervalSince(start) / 60).rounded(.up)), 0), MinuteSeries.slots)
+        var samples: [HealthExportSample] = []
+        var sum = 0
+        var gap = 0 ..< 0, open = 0
+        for minute in 0 ..< MinuteSeries.slots {
+            if let series, series.hasRecord(minute) {
+                open = minute + 1
+                guard let steps = series.steps[minute], steps > 0 else { continue }
+                sum += steps
+                let time = start.addingTimeInterval(TimeInterval(minute * 60))
+                samples.append(.init(namespace: namespace, kind: .steps, start: time, end: time.addingTimeInterval(60), value: steps))
+            } else if minute < elapsed, minute + 1 - open > gap.count {
+                gap = open ..< minute + 1
+            }
+        }
+        if let total, total > sum, !gap.isEmpty {
+            let from = start.addingTimeInterval(TimeInterval(gap.lowerBound * 60))
+            let to = min(start.addingTimeInterval(TimeInterval(gap.upperBound * 60)), end)
+            if to.timeIntervalSince(from) >= 1 { samples.append(.init(namespace: namespace, kind: .steps, start: from, end: to, value: total - sum)) }
+        }
+        return samples
+    }
+
+    /// Heart rate and blood oxygen, one a minute.
+    static func readings(_ series: MinuteSeries, namespace: UUID) -> [HealthExportSample] {
         var samples: [HealthExportSample] = []
         for index in 0 ..< MinuteSeries.slots {
-            let time = start.addingTimeInterval(TimeInterval(index * 60))
-            if let steps = series.steps[index], steps > 0 {
-                samples.append(.init(namespace: namespace, kind: .steps, start: time,
-                                     end: time.addingTimeInterval(60), value: steps))
-            }
+            let time = series.time(ofMinute: index)
             if let heartRate = ValidRange.hr(series.heartRate[index]) {
-                samples.append(.init(namespace: namespace, kind: .heartRate, start: time,
-                                     end: time, value: heartRate))
+                samples.append(.init(namespace: namespace, kind: .heartRate, start: time, end: time, value: heartRate))
             }
             if let oxygen = ValidRange.spo2(series.spo2[index]) {
                 samples.append(.init(namespace: namespace, kind: .oxygen, start: time, end: time, value: oxygen))
@@ -24,9 +46,12 @@ enum HealthExportMapping {
         return samples
     }
 
-    static func sleep(_ segments: [StageSegment], bed: Date, wake: Date,
-                      namespace: UUID, eligible: Bool) -> [HealthExportSample] {
-        guard eligible, bed < wake else { return [] }
+    /// One sample a stage. A sleep the band gave no stages for (short ones) is one sample without one.
+    static func sleep(_ segments: [StageSegment], bed: Date, wake: Date, namespace: UUID) -> [HealthExportSample] {
+        guard bed < wake else { return [] }
+        guard !segments.isEmpty else {
+            return [.init(namespace: namespace, kind: .sleep, start: bed, end: wake, value: Int(StageKind.unknown.rawValue))]
+        }
         var result: [HealthExportSample] = []
         for segment in segments {
             guard segment.minutes > 0, segment.start >= bed, segment.end <= wake,
@@ -36,11 +61,11 @@ enum HealthExportMapping {
         }
         return result
     }
+
     /// SDNN in milliseconds, calculated from RR intervals rather than the nightly RMSSD.
     /// Require an independently placeable packet time; never invent a Health sample time.
-    static func variability(_ segments: [RRSegment], bed: Date, wake: Date,
-                            namespace: UUID, eligible: Bool) -> [HealthExportSample] {
-        guard eligible, bed < wake else { return [] }
+    static func variability(_ segments: [RRSegment], bed: Date, wake: Date, namespace: UUID) -> [HealthExportSample] {
+        guard bed < wake else { return [] }
         var samples: [HealthExportSample] = []
         for segment in segments {
             let candidates = [1.0, 1000.0, 1_000_000_000.0].map {
@@ -88,5 +113,4 @@ enum HealthExportMapping {
         }
         return nonoverlapping
     }
-
 }

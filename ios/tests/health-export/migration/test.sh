@@ -1,26 +1,14 @@
 #!/bin/sh
+# Opens a store made with the models from before the Apple Health export: the same ones without the
+# columns that start with healthExport.
 set -eu
-cd "$(dirname "$0")/../../../.."
+cd "$(dirname "$0")"
+F=../../../Freeband
 tmp=$(mktemp -d /tmp/freeband-migration.XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
-export FREEBAND_MIGRATION_STORE="$tmp/store.sqlite"
-common="ios/tests/ingest/store/stub.swift ios/Freeband/Band/ActivityFiles.swift"
-swiftc -parse-as-library -D OLD -module-cache-path "$tmp/cache" $common ios/Freeband/Analytics/*.swift \
-    ios/tests/health-export/migration/Models-v0.5.2.swift ios/Freeband/Data/HealthModels.swift \
-    ios/Freeband/Data/IngestMapper.swift ios/Freeband/Data/Calibration.swift \
-    ios/tests/health-export/migration/main.swift -o "$tmp/old"
-"$tmp/old"
-swiftc -parse-as-library -module-cache-path "$tmp/cache" $common ios/Freeband/Analytics/*.swift \
-    ios/Freeband/Data/Models.swift ios/Freeband/Data/HealthModels.swift ios/Freeband/Data/HealthExportModels.swift \
-    ios/Freeband/Data/IngestMapper.swift ios/Freeband/Data/Calibration.swift ios/Freeband/Integrations/HealthExportPlan.swift \
-    ios/tests/health-export/migration/main.swift -o "$tmp/new"
-"$tmp/new"
-
-# Also migrate a current upstream store, including its Workout model.
-export FREEBAND_MIGRATION_STORE="$tmp/upstream.sqlite"
-swiftc -parse-as-library -D UPSTREAM -module-cache-path "$tmp/cache" $common ios/Freeband/Analytics/*.swift \
-    ios/tests/health-export/migration/Models-v0.5.3.swift ios/Freeband/Data/HealthModels.swift \
-    ios/Freeband/Data/IngestMapper.swift ios/Freeband/Data/Calibration.swift \
-    ios/tests/health-export/migration/main.swift -o "$tmp/upstream"
-"$tmp/upstream"
-"$tmp/new"
+grep -v 'var healthExport' $F/Data/Models.swift > "$tmp/Models.swift"
+shared="../../ingest/store/stub.swift $F/Band/ActivityFiles.swift $F/Data/HealthModels.swift $F/Data/IngestMapper.swift $F/Data/Calibration.swift $F/Data/MiFitnessExport.swift"
+swiftc -parse-as-library -D OLD $shared $F/Analytics/*.swift "$tmp/Models.swift" main.swift -o "$tmp/old"
+swiftc -parse-as-library $shared $F/Analytics/*.swift $F/Data/Models.swift $F/Data/HealthExportModels.swift main.swift -o "$tmp/new"
+"$tmp/old" "$tmp/store.sqlite"
+"$tmp/new" "$tmp/store.sqlite"
