@@ -164,6 +164,60 @@ equal("cut short", read(changed(folder.appendingPathComponent("locked.zip")) { $
 equal("a byte changed in an open zip", read(changed(folder.appendingPathComponent("open.zip")) { $0[$0.count / 2] ^= 0x10 }), .failure(.damaged))
 equal("asks for a password", [zip("locked.zip"), zip("open.zip"), files("sample"), zip("other.zip")].map(MiFitnessCopy.needsPassword), [true, false, false, false])
 
+// MARK: - Mi Fitness's folder on the phone
+
+section("the folder")
+let phone = folder.appendingPathComponent("phone")
+func readFolder(_ path: String, after: DayKey? = nil) -> Result<MiFitnessImport, MiFitnessFolder.Failure> {
+    do {
+        return .success(try MiFitnessFolder.read(phone.appendingPathComponent(path), after: after, timeZone: TimeZone(secondsFromGMT: 0)!))
+    } catch let failure as MiFitnessFolder.Failure {
+        return .failure(failure)
+    } catch {
+        print("FAIL unexpected error \(error)")
+        exit(1)
+    }
+}
+func content(_ path: String) -> [String: Data] {
+    var out: [String: Data] = [:]
+    for name in (try? FileManager.default.subpathsOfDirectory(atPath: phone.appendingPathComponent(path).path)) ?? [] {
+        out[name] = (try? Data(contentsOf: phone.appendingPathComponent(path).appendingPathComponent(name))) ?? Data()
+    }
+    return out
+}
+let temporary = FileManager.default.temporaryDirectory.path
+func leftovers() -> Int { ((try? FileManager.default.contentsOfDirectory(atPath: temporary)) ?? []).filter { UUID(uuidString: $0) != nil }.count }
+let beforeReading = content("Mi Fitness"), leftBefore = leftovers()
+let fromFolder = readFolder("Mi Fitness")
+if case let .success(found) = fromFolder {
+    equal("the same days as the copy", found.days.map(\.day), sample.days.map(\.day))
+    for (a, b) in zip(found.days, sample.days) where a != b { check("day \(b.day) is as in the copy", false) }
+    equal("rows and unreadable rows", [found.rows, found.badRows, found.matchingStepDays], [sample.rows, sample.badRows, sample.matchingStepDays])
+} else {
+    check("Mi Fitness's folder", false, "\(fromFolder)")
+}
+equal("a folder further in", [readFolder("Mi Fitness/DataBase"), readFolder("Mi Fitness/DataBase/1000000001")], [fromFolder, fromFolder])
+check("nothing in the folder is changed", content("Mi Fitness") == beforeReading && beforeReading.count > 5)
+equal("no copy stays behind", leftovers(), leftBefore)
+for skipped in [3, 7] {
+    let after = sample.days[skipped].day
+    if case let .success(late) = readFolder("Mi Fitness", after: after) {
+        equal("only the days after \(after)", late.days, sample.days.filter { $0.day > after })
+    } else {
+        check("only the days after \(after)", false)
+    }
+}
+equal("nothing in the last days", (try? readFolder("Mi Fitness", after: DayKey(string: "2030-01-01")!).get())?.days.count, 0)
+equal("a new Mi Fitness", readFolder("new"), .failure(.noData))
+equal("a damaged database", readFolder("damaged"), .failure(.unreadable))
+equal("another folder", readFolder("Mi Fitness/Other"), .failure(.notTheFolder))
+equal("no folder", readFolder("nowhere"), .failure(.notTheFolder))
+let stamp = MiFitnessFolder.database(in: phone.appendingPathComponent("Mi Fitness"))?.stamp
+equal("the same database again", MiFitnessFolder.database(in: phone.appendingPathComponent("Mi Fitness/DataBase"))?.stamp, stamp)
+let wal = phone.appendingPathComponent("Mi Fitness/DataBase/1000000001/xx/1000000001.db-wal")
+try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: wal.path)
+check("a new row changes it", stamp != nil && MiFitnessFolder.database(in: phone.appendingPathComponent("Mi Fitness"))?.stamp != stamp)
+
 // MARK: - importing again
 
 section("merging days")

@@ -310,6 +310,20 @@ struct MiFitnessExport {
     /// The current file's header has been read and is one Freeband knows.
     var knowsFile: Bool { table != nil }
 
+    enum RowKind {
+        case measured, dailyReport, workout
+    }
+
+    /// One row of the database Mi Fitness keeps on the phone: the copy's keys, times and JSON
+    /// (MiFitnessFolder.swift). No file has to be started for it.
+    mutating func take(_ kind: RowKind, key: ArraySlice<UInt8>, time: Int, json: ArraySlice<UInt8>) {
+        switch kind {
+        case .measured: takeMeasured(key: key, time: time, json: json)
+        case .dailyReport: takeReport(key: key, time: time, json: json)
+        case .workout: count(takeWorkout(key: String(decoding: key, as: UTF8.self), json: json))
+        }
+    }
+
     private enum Table {
         case fitness(key: Int, time: Int, value: Int)
         case daily(tag: Int, key: Int, time: Int, value: Int)

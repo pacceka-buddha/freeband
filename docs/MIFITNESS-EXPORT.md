@@ -2,7 +2,7 @@
 
 Xiaomi lets people download a copy of what Mi Fitness stored in their account. Freeband can import it, so that history from before Freeband isn't lost: the band deletes its records once Mi Fitness has collected them.
 
-This file is the format as Freeband reads it (`ios/Freeband/Data/MiFitnessExport.swift`, `ZipArchive.swift`) and how an import is stored.
+This file is the format as Freeband reads it (`ios/Freeband/Data/MiFitnessExport.swift`, `ZipArchive.swift`) and how an import is stored. Mi Fitness keeps the same rows in its folder on the iPhone, for a shorter time: section 8 (`MiFitnessFolder.swift`).
 
 Sources:
 
@@ -133,6 +133,40 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - Today, a night and a workout say "Imported from Mi Fitness". A day the band recorded a part of says "Partly imported".
 - Today, Sleep and Trends wait with "Updating your history…" while the days go in or all files are parsed again. [MEASURED] 620 made-up days, optimised build in the simulator on a Bitrise M2 Pro, 2026-12-24: with two years of Trends open the screens were drawn again after every step, the import took 16 s instead of 1.7 s and the app stopped 38 times, for up to 1.1 s. Waiting: 2.5 s, two pauses, the longest 0.33 s. Most of the cost of a redraw is fetching the daily summaries and sleeps again (about 0.1 s) and drawing the charts, not the calculations (under 0.02 s).
 - The calendar button beside the arrows on Today and Sleep goes to any date.
+
+## 8. The folder on the iPhone
+
+Mi Fitness shows its Documents folder in the Files app (On My iPhone › Mi Fitness; Freeband reads the band's key from it). Its health data is in there too, in a plain SQLite database, so newer days need no data copy from Xiaomi.
+
+Source of the layout: the README of github.com/artyomxx/xiaomi-band-ios-export, facts only. Everything below was then [MEASURED] on one folder of 2026-12-24 (Smart Band 9, one account, Mi Fitness installed again shortly before).
+
+- **`DataBase/<account id>/<region>/<account id>.db`**, 58 MB, UTF-8, in WAL mode: the newest rows are in the `-wal` file beside it. `<region>` was `cn` for this account. There is a second database named `notlogin` for use without an account; Freeband leaves it out. Of several accounts or regions, Freeband takes the database written last.
+- **The path holds the account id.** Freeband doesn't keep, log or show it.
+- One table per kind of value. Columns Freeband reads: `key`, `time`, `value` (the JSON object of the data copy), `deleted`. Also there: `sid`, `zone_offset` (seconds), `time_zero`, `zone_name`, `isUploaded`, `endTime`.
+
+| Tables | Same as in the copy |
+|---|---|
+| `steps`, `calories`, `heart_rate`, `sleep`, `spo2`, `stress`, `intensity`, `valid_stand`, `vitality`, `training_load` | sections 3 and 4, with the same `key` names; `heart_rate` holds every key about the pulse |
+| `steps_day`, `calories_day`, `heart_rate_day`, `spo2_day`, `stress_day` | section 5; `tag` is `daily_report` |
+| `MIWDBSportTable` | section 6 |
+
+- **Every row that is in both the database and the data copy is the same**, over 280,000 of them. The database had no row from before the copy's last day that the copy lacks.
+- It goes back a year (from 2025-12-14), workouts further. The copy went back 21 months.
+- **It has gaps.** 11 days of that year are missing, and about 16 have only a part of their minutes. The day's own total is then the sum of that part. Hence the rule for incomplete days in section 7.
+- New since the copy, after monitoring was turned on: blood oxygen and stress about every 10 minutes under `spo2` and `stress`, without a `single_` row. They are stored like readings, and give the day's average, low and high. No HRV in any table.
+
+How Freeband reads it:
+
+- The user picks the folder once. Freeband keeps a bookmark of it (iOS's lasting permission), and looks at the database's size and date each time the app comes to the front, at most every 15 minutes. When it changed, the last 30 days are read again; the first time and by hand, everything.
+- The database and its `-wal` are copied to a temporary folder first and only the copy is opened. Mi Fitness may be writing: when size or date changed during the copying, it is copied again. The copy is deleted at once.
+- Nothing is ever written to Mi Fitness's folder.
+- "Remove imported history" and "Delete data on this phone" also forget the folder, or the days would come back.
+
+To check on a device:
+
+- [UNVERIFIED] That the bookmark still opens the folder after the app, and the iPhone, were restarted, and after Mi Fitness updated.
+- Time to read 58 MB on an iPhone.
+- How soon Mi Fitness writes a synced night into the database.
 
 ## 9. Tried on a device
 
