@@ -270,9 +270,7 @@ Dosyada **olmayanlar:** bandın anahtarı ve Bluetooth adresi, webhook'lar, prof
 - Dosyalarda bandın Bluetooth adresi ve anahtarı yok.
 - Bu sürümde dosya adındaki `<tarih>` UTC günüydü: gece 3'te yapılan dosyanın adında bir önceki gün yazıyordu. Sonraki sürümlerde telefonun saat dilimindeki gündür.
 
-Bakılacak:
-
-- Birkaç günün adım, uyku ve skor değerleri uygulamanın ekranındakilerle aynı mı.
+[ÖLÇÜM] Aynı iPhone, deneme sürümü 0.5.3 (198), 2026-12-25: dört gün (2025-08-20, 2026-06-15, 2026-12-10, 2026-12-24) uygulamanın ekranında `days.csv` ile karşılaştırıldı. Adım, aktif kalori, hareket, uyku süresi, dinlenme nabzı, nabız aralığı ve üç skor hepsinde aynı; son günde stres, kan oksijeni ve uyku evreleri de. Yerel saatle 03:34'te (UTC'de bir önceki gün) yapılan CSV'nin adında `2026-12-25` yazıyor.
 
 ## Webhook imzası
 
