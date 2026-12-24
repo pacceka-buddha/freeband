@@ -148,7 +148,7 @@ def sleep(s, scores):
                 cursor = at + m
     out = {
         "type": "sleep", "ts": iso(bed), "end": iso(wake), "date": s["day"], "tz_offset_min": s["tz"], "source": source(s["file"]), "is_nap": s["nap"],
-        "asleep_min": half_up(total), "minutes": {k: parts[k] or 0 for k in ("deep", "light", "rem", "awake")}, "wake_count": wakes or 0,
+        "asleep_min": half_up(total), "minutes": parts, "wake_count": wakes,
         "efficiency": half_up(min(total / minutes, 1) * 100), "stages": stages, "hr_min": half_up(min(means)) if means else None,
         "spo2_avg": half_up(sum(oxygen) / len(oxygen), 1) if oxygen else None, "spo2_min": min(oxygen) if oxygen else None,
     }
@@ -431,7 +431,11 @@ BY_HAND = [
         ts="2025-10-09T17:40:00Z", end="2025-10-10T01:10:00Z", asleep_min=410, efficiency=91, wake_count=1, spo2_avg=95.0, spo2_min=92, source="band",
         minutes=dict(deep=90, light=240, rem=80, awake=40),
         stages=[[0, "light", 100], [100, "deep", 90], [190, "awake", 25], [215, "light", 140], [355, "rem", 80], [435, "awake", 15]])),
-    ("sleep", dict(device_id=INDIA, date="2025-10-10", is_nap=True), dict(asleep_min=30, minutes=dict(deep=0, light=0, rem=0, awake=5), stages=[])),
+    ("sleep", dict(device_id=INDIA, date="2025-10-10", is_nap=True), dict(
+        asleep_min=30, minutes=dict(deep=None, light=None, rem=None, awake=5), wake_count=None, stages=[])),
+    # Stages without REM, and no stages: what was not measured is empty, not 0.
+    ("sleep", dict(device_id=LEFT, date="2024-12-31"), dict(asleep_min=440, minutes=dict(deep=80, light=360, rem=None, awake=10), wake_count=1)),
+    ("sleep", dict(device_id=INDIA, date="2025-10-12"), dict(asleep_min=310, minutes=dict(deep=None, light=None, rem=None, awake=20), wake_count=None)),
     ("workouts", dict(device_id=INDIA, sport="outdoor_running"), dict(
         speed_avg=9.61, speed_max=11.01, anaerobic_effect=0.45, aerobic_effect=3.1, active_s=1200, date="2025-10-10", end="2025-10-10T18:40:00Z")),
     # Band and import on one day: marked as mixed, with the import's total.
@@ -490,6 +494,11 @@ def noticed(tables, flat):
             missed.append("a wrong %s in %s is not noticed" % (column, name))
         if not differences(flat[name], tables[name][1:]):
             missed.append("a lost row of %s is not noticed" % name)
+    for column in ("rem_min", "wake_count"):
+        broken = copy.deepcopy(tables["sleep"])
+        next(r for r in broken if r[column] is None)[column] = 0
+        if len(differences(flat["sleep"], broken)) != 1:
+            missed.append("a 0 for an unknown %s is not noticed" % column)
     return missed
 
 
