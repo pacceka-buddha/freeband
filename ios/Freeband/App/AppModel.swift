@@ -52,6 +52,9 @@ final class AppModel: ObservableObject {
     /// The whole history is going into the store in many small steps. The screens that read all of
     /// it wait (`BandHealthReader`): drawing them again after every step would stop the app each time.
     @Published private(set) var isFillingHistory = false
+    private var historyJobs = 0 {
+        didSet { if isFillingHistory != (historyJobs > 0) { isFillingHistory = historyJobs > 0 } }
+    }
     /// The running or latest Mi Fitness import (Settings).
     let historyImport = FileJob<ImportOutcome>()
 
@@ -66,6 +69,9 @@ final class AppModel: ObservableObject {
     private var ingestTask: Task<Void, Never>?
     private var ingestAgain = false
     private var dayObservers: [NSObjectProtocol] = []
+    /// Scoring more days than fit in one go.
+    private var historyRollup: Task<Void, Never>?
+    private var historyRollupProgress: (Double) -> Void = { _ in }
 
     /// The project's site (privacy page, guide).
     static let siteURL = URL(string: "https://freeband.cobanov.dev")!
@@ -424,7 +430,7 @@ final class AppModel: ObservableObject {
             await waitForIngest()
             let parsed = sessionIngest
             sessionIngest = IngestSummary()
-            runPendingRollups()
+            await scoresSettled()
             if completedSync {
                 writeBackSleep(id)
                 await notifyMorningSummary(id)
@@ -519,7 +525,7 @@ final class AppModel: ObservableObject {
             }
         }
         ActivityIngest.deleteDerived(context: context, bandID: to, includingScores: true)
-        pendingRollup[to] = DayKey.current().adding(days: -(DailyRollup.maxDays - 1))
+        // Launch finds the days without scores and computes them (launchMaintenance).
         try? context.save()
     }
 
@@ -577,14 +583,39 @@ final class AppModel: ObservableObject {
     }
 
     /// Recomputes scores from the earliest touched day of each band; deferred while a session runs.
+    /// Older days than the last 90 take a while: they are done in steps, and `scoresSettled` waits.
     func runPendingRollups() {
-        guard !link.phase.isBusy, !pendingRollup.isEmpty else { return }
+        guard !link.phase.isBusy, !pendingRollup.isEmpty, historyRollup == nil else { return }
         let profile = Profile.load()
-        let work = pendingRollup
+        let work = pendingRollup.filter { self.band($0.key) != nil }
         pendingRollup = [:]
-        for (band, day) in work where self.band(band) != nil {
-            DailyRollup.recompute(context: context, bandID: band, from: day, profile: profile)
+        let recent = DayKey.current().adding(days: -(DailyRollup.maxDays - 1))
+        guard work.values.contains(where: { $0 < recent }) else {
+            for (band, day) in work { DailyRollup.recompute(context: context, bandID: band, from: day, profile: profile) }
+            return
         }
+        historyJobs += 1
+        historyRollup = Task {
+            let started = Date()
+            for (n, (band, day)) in work.enumerated() {
+                await DailyRollup.recomputeHistory(context: context, bandID: band, from: day, profile: profile, goOn: { self.band(band) != nil }) {
+                    self.historyRollupProgress((Double(n) + $0) / Double(work.count))
+                }
+            }
+            link.note(String(format: "scores: all days computed in %.1f s", Date().timeIntervalSince(started)))
+            historyJobs -= 1
+            historyRollup = nil
+            // What came in meanwhile.
+            runPendingRollups()
+        }
+    }
+
+    /// Runs the pending rollups and waits for the long ones.
+    func scoresSettled(progress: @escaping (Double) -> Void = { _ in }) async {
+        historyRollupProgress = progress
+        defer { historyRollupProgress = { _ in } }
+        runPendingRollups()
+        while let task = historyRollup { await task.value }
     }
 
     /// At launch: files below the current parser version, scores below the current algorithm.
@@ -604,15 +635,19 @@ final class AppModel: ObservableObject {
         let quiet = !link.phase.isBusy
         let summary = sessionIngest
         if quiet { sessionIngest = IngestSummary() }
+        for band in (try? context.fetch(FetchDescriptor<Band>())) ?? [] {
+            if let day = DailyRollup.firstUnscored(context: context, bandID: band.id) { pendingRollup[band.id] = min(pendingRollup[band.id] ?? day, day) }
+        }
         if DailyRollup.isStale(context: context) { rescoreAll() }
         runPendingRollups()
         if quiet, !summary.isEmpty { setCalibration(makeReport(summary, bandID: nil, outcome: "launch reparse")) }
     }
 
-    /// Every band, the last 90 days (algorithm or profile changed).
+    /// Every band, every day (algorithm or profile changed).
     func rescoreAll() {
-        let from = DayKey.current().adding(days: -(DailyRollup.maxDays - 1))
-        for band in (try? context.fetch(FetchDescriptor<Band>())) ?? [] { pendingRollup[band.id] = from }
+        for band in (try? context.fetch(FetchDescriptor<Band>())) ?? [] {
+            if let first = DailyRollup.recordedDays(context: context, bandID: band.id).min() { pendingRollup[band.id] = DayKey(index: first) }
+        }
         runPendingRollups()
     }
 
@@ -622,14 +657,15 @@ final class AppModel: ObservableObject {
         ingestBusy = true
         defer { ingestBusy = false }
         await waitForIngest()
-        isFillingHistory = true
-        defer { isFillingHistory = false }
+        historyJobs += 1
+        defer { historyJobs -= 1 }
         // Holds the ingest slot so files stored meanwhile wait for the next pass.
         let job = Task { await self.ingest.reparseAll() }
         ingestTask = Task { _ = await job.value }
         let summary = await job.value
         ingestTask = nil
         rescoreAll()
+        await scoresSettled()
         setCalibration(makeReport(summary, bandID: nil, outcome: "reparse all"))
         if ingestAgain {
             ingestAgain = false
@@ -654,21 +690,21 @@ final class AppModel: ObservableObject {
             }
         }.value
         let read = Date()
-        isFillingHistory = true
-        defer { isFillingHistory = false }
+        historyJobs += 1
+        defer { historyJobs -= 1 }
         await waitForIngest()
         guard band(bandID) != nil else { throw CancellationError() }
         // Holds the ingest slot, as reparseAll does.
         let job = Task { () -> Int in
             let changed = await self.ingest.store(imported: found.days, bandID: bandID) { progress(0.6 + $0 * 0.2) }
-            let earliest = await self.ingest.applyImports { progress(0.8 + $0 * 0.2) }
+            let earliest = await self.ingest.applyImports { progress(0.8 + $0 * 0.1) }
             for (band, day) in earliest { self.pendingRollup[band] = min(self.pendingRollup[band] ?? day, day) }
             return changed
         }
         ingestTask = Task { _ = await job.value }
         let changed = await job.value
         ingestTask = nil
-        runPendingRollups()
+        await scoresSettled { progress(0.9 + $0 * 0.1) }
         if ingestAgain {
             ingestAgain = false
             scheduleIngest()

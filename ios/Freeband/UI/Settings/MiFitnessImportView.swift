@@ -174,7 +174,7 @@ private struct MiFitnessImportContent: View {
             if outcome.reportedStepDays > 0 {
                 Footnote(String(localized: "The minutes add up to Xiaomi's own daily steps on \(outcome.matchingStepDays) of \(outcome.reportedStepDays) days. Every day shows Xiaomi's total."))
             }
-            Footnote(String(localized: "Imported days are marked on Today and Sleep. They have no HRV, blood oxygen or stress, and scores cover only the last 90 days."))
+            Footnote(String(localized: "Imported days are marked on Today and Sleep. They have no HRV, blood oxygen or stress."))
         }
         Button(String(localized: "Import another file")) { job.state = .idle }
             .buttonStyle(.fbTertiary)

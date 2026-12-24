@@ -3195,12 +3195,12 @@
         }
       }
     },
-    "Imported days are marked on Today and Sleep. They have no HRV, blood oxygen or stress, and scores cover only the last 90 days.": {
+    "Imported days are marked on Today and Sleep. They have no HRV, blood oxygen or stress.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İçe aktarılan günler Bugün ve Uyku ekranlarında işaretlidir. Bu günlerde HRV, kan oksijeni ve stres yoktur; skorlar yalnızca son 90 günü kapsar."
+            "value": "İçe aktarılan günler Bugün ve Uyku ekranlarında işaretlidir. Bu günlerde HRV, kan oksijeni ve stres yoktur."
           }
         }
       }

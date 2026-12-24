@@ -404,10 +404,8 @@ final class ActivityIngest {
         _ = rebuildMinuteDays(bandID: bandID, newParts: [:], batch: [], also: days)
         reconcileSleeps(bandID: bandID, days: days)
         try? context.save()
-        // A rollup covers 90 days: older scores of days that have nothing left would stay.
-        var left = Set(((try? context.fetch(FetchDescriptor<DaySummary>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
-        left.formUnion(((try? context.fetch(FetchDescriptor<SleepRecord>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
-        left.formUnion(((try? context.fetch(FetchDescriptor<MinuteDay>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
+        // Gone at once; the rollup that follows would only get to them in time.
+        let left = DailyRollup.recordedDays(context: context, bandID: bandID)
         for row in (try? context.fetch(FetchDescriptor<DailyScore>(predicate: #Predicate { $0.bandID == bandID }))) ?? []
         where days.contains(row.dayKey) && !left.contains(row.dayIndex) { context.delete(row) }
         try? context.save()

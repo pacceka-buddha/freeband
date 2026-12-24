@@ -105,7 +105,9 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - **The band's own data wins.** A minute the band has a record for is the band's, whole. The band's daily summary replaces the imported one. An imported sleep or workout that overlaps one of the band's isn't used.
 - Importing the same copy again changes nothing. Another copy adds to what is there.
 - "Remove band" and "Delete data on this phone" delete the import too; the app says so first.
-- Scores are computed for the last 90 days, as for the band's own data. HRV, blood oxygen and stress stay empty.
+- **Every imported day is scored**, oldest first, 15 days at a time with a pause between, since each day is compared with the ones before it. Days left without a score (the app was closed in the middle, or an earlier version only did the last 90 days) are found at launch and done then. HRV stays empty, so recovery comes from resting heart rate, sleep and the day before's strain, with medium confidence at most.
+- The first three days have no recovery: there is nothing to compare them with yet.
+- [MEASURED] 620 made-up days, not optimised, on a Mac (M4), 2026-12-24: scored in 3.3 s, never more than 0.2 s without a pause; looking for days without a score at launch 0.1 s. Not measured on an iPhone.
 
 ### On the screens
 

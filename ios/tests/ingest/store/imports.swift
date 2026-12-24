@@ -218,6 +218,20 @@ func runImports(files: [Data]) async {
         await later.applyImports()
         same("and takes an import", snapshot(new.mainContext, band), both)
     } catch {
+    // Days years apart, and a score left over from a day without records.
+    if var orphan = scored {
+        orphan.day = DayKey(string: "2024-06-01")!
+        ctx.insert(DailyScore(bandID: band, result: orphan))
+        try? ctx.save()
+    }
+    let due = DailyRollup.recordedDays(context: ctx, bandID: band).filter { $0 <= oldDay.index }
+    equal("the first day without a score", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), firstDay)
+    await DailyRollup.recomputeHistory(context: ctx, bandID: band, from: firstDay, now: then, profile: .unknown, goOn: { false })
+    equal("a removed band is left alone", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), firstDay)
+    await DailyRollup.recomputeHistory(context: ctx, bandID: band, from: firstDay, now: then, profile: .unknown)
+    equal("every day with records up to now has one score", ((try? ctx.fetch(FetchDescriptor<DailyScore>())) ?? []).map(\.dayIndex).sorted(), due.sorted())
+    equal("none left to do", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), nil)
+
         check("opens", false, "\(error)")
     }
 
@@ -226,7 +240,7 @@ func runImports(files: [Data]) async {
     guard let disk = try? ModelContainer(for: Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self, DaySummary.self,
                                          SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self, Workout.self, ImportedDay.self,
                                          configurations: ModelConfiguration(url: diskURL)) else { return check("large store", false) }
-    let full = Dictionary(uniqueKeysWithValues: (0 ..< 1440).filter { $0 % 3 != 0 }.map { ($0, (steps: $0 % 90, hr: 60 + $0 % 60)) })
+    let full = (0 ..< 7).map { v in Dictionary(uniqueKeysWithValues: (0 ..< 1440).filter { $0 % 3 != 0 }.map { ($0, (steps: $0 % 90, hr: 60 + v * 2 + $0 % 60)) }) }
     let many = (0 ..< 620).map { n -> ImportedDayDraft in
         let day = DayKey(string: "2024-01-01")!.adding(days: n), start = day.start(offsetMinutes: tz)
         return importedDay(day.string, minutes: full, steps: 8000 + n, sleep: (start.addingTimeInterval(-3600), start.addingTimeInterval(25_200)))
@@ -264,3 +278,28 @@ func runImports(files: [Data]) async {
     check("still there", count(MinuteDay.self, disk.mainContext) >= 620)
     for u in [url, diskURL] { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: u.path + end) } }
 }
+    // Scores for all of it, in steps and in one go.
+    let firstOfMany = DayKey(string: "2024-01-01")!
+    let atEnd = firstOfMany.adding(days: 619).start(offsetMinutes: tz).addingTimeInterval(20 * 3600)
+    func scoreLines() -> [String] {
+        ((try? disk.mainContext.fetch(FetchDescriptor<DailyScore>(sortBy: [SortDescriptor(\.dayIndex)]))) ?? []).map {
+            "\($0.day) \($0.sleepScore ?? -1) \($0.recoveryScore ?? -1) \($0.recoveryConfidence) \($0.strain ?? -1) \($0.rhr ?? -1)"
+        }
+    }
+    let scoring = Date()
+    (longest, last) = (0, scoring)
+    await DailyRollup.recomputeHistory(context: disk.mainContext, bandID: band, from: firstOfMany, now: atEnd, profile: .unknown, progress: pause)
+    print(String(format: "   scores for 620 days in %.2f s, longest stretch %.3f s", Date().timeIntervalSince(scoring), longest))
+    let scoredRows = (try? disk.mainContext.fetch(FetchDescriptor<DailyScore>(sortBy: [SortDescriptor(\.dayIndex)]))) ?? []
+    equal("a score for every day", scoredRows.count, 620)
+    check("every night", scoredRows.allSatisfy { $0.sleepScore != nil })
+    check("strain every day", scoredRows.allSatisfy { $0.strain != nil })
+    check("recovery once there is something to compare with", scoredRows.dropFirst(3).allSatisfy { $0.recoveryScore != nil },
+          "\(scoredRows.filter { $0.recoveryScore == nil }.map(\.day).prefix(8))")
+    let looking = Date()
+    equal("nothing left to score", DailyRollup.firstUnscored(context: disk.mainContext, bandID: band, now: atEnd), nil)
+    print(String(format: "   looking for days without a score: %.3f s", Date().timeIntervalSince(looking)))
+    let inSteps = scoreLines()
+    DailyRollup.recompute(context: disk.mainContext, bandID: band, from: firstOfMany, now: atEnd, profile: .unknown)
+    same("in one go", scoreLines(), inSteps)
+    check("they differ from day to day", Set(scoredRows.compactMap(\.recoveryScore)).count > 3)
