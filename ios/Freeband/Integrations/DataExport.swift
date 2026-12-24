@@ -383,7 +383,17 @@ struct DataExport {
             try add(nights.compactMap { night in
                 let d = night.sleep
                 guard var record = Payload.sleepRecord(d) else { return nil }
-                record["asleep_min"] = Int(SleepMetricsCalc.compute(d.input, minutes: [], awakeHRMean: nil).totalSleepMinutes.rounded())
+                let m = SleepMetricsCalc.compute(d.input, minutes: [], awakeHRMean: nil)
+                record["asleep_min"] = Int(m.totalSleepMinutes.rounded())
+                // A webhook's record has a number for everything. Here what the band didn't tell apart stays
+                // empty, as in the app: a 0 would count as "no REM" in an average.
+                var parts = record["minutes"] as? [String: Any] ?? [:]
+                for (name, value) in [("deep", m.deepMinutes), ("light", m.lightMinutes), ("rem", m.remMinutes), ("awake", m.awakeMinutes)]
+                where value == nil {
+                    parts[name] = NSNull()
+                }
+                record["minutes"] = parts
+                if m.wakeCount == nil { record["wake_count"] = NSNull() }
                 return marks.mark(record, night.band, d.day, d.tzOffsetMinutes, Source(d.sourceFileID), from: d.bedTime, to: d.wakeTime)
             })
         }

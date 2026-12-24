@@ -231,6 +231,7 @@ Dosyada **olmayanlar:** bandın anahtarı ve Bluetooth adresi, webhook'lar, prof
 | `source` | `minute`, `sleep`, `workout`, `reading`, `day` | `band`: bandın kendi kaydı. `mifitness`: içe aktarılmış. `mixed`: ikisi birden; uygulama "Bir kısmı Mi Fitness'tan içe aktarıldı" der |
 | `asleep_min` | `sleep` | uykuda geçen dakika: derin + hafif + REM; band evreleri ayırmadıysa yataktaki süre eksi uyanık |
 
+- **Ölçülmeyen evre 0 değildir.** Dışa aktarmada bandın ayırmadığı evre (`minutes` içindeki `deep`, `light`, `rem`, `awake`) ve bilinmeyen `wake_count` `null`'dur, CSV'de boş hücre; 0 "ölçüldü, yoktu" demektir. REM'siz evreler olabilir. Webhook'ta bu alanlar her zaman sayıdır, orada bilinmeyen de 0 gelir.
 - Bir dakikanın `source` değeri gününkidir: karışık bir günde dakikanın hangisinden geldiği saklanmaz.
 - `score`'un `source`'u yoktur, onu hep Freeband hesaplar; neye dayandığı `day` kaydında yazar. `live` ve `battery` hep banttandır.
 - `live`, `battery` ve `score` için `date` ve `tz_offset_min` telefonun o andaki saat dilimindendir. Öbürlerinde bandın (ya da Mi Fitness kaydının) saat dilimidir. `reading` kendi saat dilimini saklamaz: gününün öbür kayıtlarınınkini taşır, yoksa telefonunkini.

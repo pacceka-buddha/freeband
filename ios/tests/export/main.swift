@@ -65,9 +65,11 @@ func night(_ id: String, _ day: String, tz: Int, from: String, to: String, stage
     }
     func total(_ kind: StageKind) -> Int? { stages.isEmpty ? nil : stages.filter { $0.0 == kind }.reduce(0) { $0 + $1.1 } }
     let minutes = Int(wake.timeIntervalSince(bed) / 60)
+    // Stages without REM: the band didn't measure it, as on many nights of a Mi Fitness history.
+    let rem = stages.contains { $0.0 == .rem } ? total(.rem) : nil
     return SleepDraft(
         sourceFileID: id, kind: ImportSource.isImported(id) ? .imported : .details, fileVersion: 5, day: DayKey(string: day)!, tzOffsetMinutes: tz,
-        bedTime: bed, wakeTime: wake, deepMinutes: total(.deep), lightMinutes: total(.light), remMinutes: total(.rem),
+        bedTime: bed, wakeTime: wake, deepMinutes: total(.deep), lightMinutes: total(.light), remMinutes: rem,
         awakeMinutes: stages.isEmpty ? awake : total(.awake), segments: segments, hrStart: bed, hrIntervalSeconds: 60,
         hrValues: (0 ..< minutes).map { [0, 255].contains($0 % 97) ? 0 : 48 + $0 * 7 % 23 }, spo2Start: spo2.isEmpty ? nil : bed.addingTimeInterval(600),
         spo2IntervalSeconds: 60, spo2Values: spo2, wakeCount: nil, sleepQuality: nil, isNap: isNap,
