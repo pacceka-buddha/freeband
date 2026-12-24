@@ -50,17 +50,23 @@ extension AppModel {
                 }
             }.value
             let read = Date()
+            // Until the scores are there too.
+            self.historyJobs += 1
+            defer { self.historyJobs -= 1 }
             var outcome = try await self.holdingIngest {
                 let outcome = try await BackupStore(context: self.context).restore(backup, ingest: self.ingest) { progress(0.3 + $0 * 0.3) }
-                _ = await self.ingest.ingestPendingInBatches { progress(0.6 + $0 * 0.3) }
-                _ = await self.ingest.applyImports { progress(0.9 + $0 * 0.1) }
+                _ = await self.ingest.ingestPendingInBatches { progress(0.6 + $0 * 0.2) }
+                _ = await self.ingest.applyImports { progress(0.8 + $0 * 0.1) }
                 return outcome
             }
             if let profile = backup.profile, Profile.load() == .unknown {
                 profile.save()
                 outcome.profile = true
             }
-            if outcome.changedAnything { self.rescoreAll() }
+            if outcome.changedAnything {
+                self.rescoreAll()
+                await self.scoresSettled { progress(0.9 + $0 * 0.1) }
+            }
             self.link.note(String(format: "restore: %d new bands, %d files, %d imported days, %d readings, %d scores, read %.1f s, stored %.1f s",
                                   outcome.newBands, outcome.files, outcome.importedDays, outcome.readings + outcome.samples, outcome.scores,
                                   read.timeIntervalSince(started), Date().timeIntervalSince(read)))

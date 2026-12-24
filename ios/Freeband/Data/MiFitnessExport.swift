@@ -13,6 +13,7 @@ enum ImportSource {
     static func summaryID(_ day: DayKey) -> String { "\(miFitness)-day-\(day.string)" }
     static func sleepID(_ bedTime: Date) -> String { "\(miFitness)-sleep-\(Int(bedTime.timeIntervalSince1970))" }
     static func workoutID(_ start: Date) -> String { "\(miFitness)-workout-\(Int(start.timeIntervalSince1970))" }
+    static func readingID(_ kind: String, _ ts: Date) -> String { "\(miFitness)-\(kind)-\(Int(ts.timeIntervalSince1970))" }
 }
 
 /// What an import has for one local day besides its minutes.
@@ -20,6 +21,18 @@ struct ImportedRecords: Codable, Equatable, Sendable {
     var summary: DaySummaryDraft?
     var sleeps: [SleepDraft] = []
     var workouts: [WorkoutDraft] = []
+    // Optional, so that days stored before these were read still open.
+    /// Measurements started by hand.
+    var readings: [ManualReadingDraft]?
+    /// Minutes of the local day that count as Moving.
+    var moving: [Int]?
+
+    /// Activity levels of the day: Mi Fitness only says which minutes were 3 (medium) or more.
+    var activityLevels: [Int?] {
+        var out = [Int?](repeating: nil, count: MinuteSeries.slots)
+        for m in moving ?? [] where out.indices.contains(m) { out[m] = 3 }
+        return out
+    }
 }
 
 /// One local day of an import. The minutes stay packed (see `Packed`): two years of unpacked
@@ -49,6 +62,12 @@ struct ImportedDayDraft: Equatable, Sendable {
         let workoutIDs = Set(newer.records.workouts.map(\.sourceFileID))
         out.records.workouts = (newer.records.workouts + records.workouts.filter { !workoutIDs.contains($0.sourceFileID) })
             .sorted { $0.start < $1.start }
+        let readingIDs = Set((newer.records.readings ?? []).map(\.sourceFileID))
+        let readings = ((newer.records.readings ?? []) + (records.readings ?? []).filter { !readingIDs.contains($0.sourceFileID) })
+            .sorted { ($0.ts, $0.kind) < ($1.ts, $1.kind) }
+        out.records.readings = readings.isEmpty ? nil : readings
+        let moving = Set(newer.records.moving ?? []).union(records.moving ?? [])
+        out.records.moving = moving.isEmpty ? nil : moving.sorted()
         return out
     }
 
@@ -72,6 +91,7 @@ struct ImportedDayDraft: Equatable, Sendable {
         s.distance = Packed.unpack16(distance, count: MinuteSeries.slots)
         s.kcal = Packed.unpack8(kcal, count: MinuteSeries.slots)
         s.heartRate = Packed.unpack8(heartRate, count: MinuteSeries.slots)
+        s.activityLevel = records.activityLevels
         return MinuteDayDraft(series: s, sourceFileIDs: [ImportSource.miFitness])
     }
 
@@ -134,6 +154,47 @@ struct MiFitnessExport {
         var hrMax: Int?
         var hrMin: Int?
         var hrResting: Int?
+        var spo2: Spread?
+        var stress: Spread?
+    }
+
+    private struct Spread {
+        var average: Int
+        var low: Int
+        var high: Int
+
+        init?(_ values: [Int?]) {
+            let all = values.compactMap { $0 }
+            guard all.count == 3 else { return nil }
+            average = all[0]
+            low = all[1]
+            high = all[2]
+        }
+
+        init?(of readings: [Int]) {
+            guard let low = readings.min(), let high = readings.max() else { return nil }
+            average = Int((Double(readings.reduce(0, +)) / Double(readings.count)).rounded())
+            self.low = low
+            self.high = high
+        }
+    }
+
+    /// The score and the load Mi Fitness keeps for a day.
+    private struct Extras {
+        var vitality: (current: Int?, light: Int?, moderate: Int?, high: Int?)?
+        var load: (day: Int?, week: Int?, level: Int?)?
+    }
+
+    private enum ReadingKind: String, CaseIterable {
+        case heartRate = "heart_rate", spo2, stress
+
+        func valid(_ v: Int?) -> Int? {
+            switch self {
+            case .heartRate: ValidRange.hr(v)
+            case .spo2: ValidRange.spo2(v)
+            case .stress: ValidRange.stress(v)
+            }
+        }
     }
 
     private struct Night {
@@ -156,6 +217,14 @@ struct MiFitnessExport {
     private var nights: [Int: Night] = [:]
     /// By start.
     private var workouts: [Int: WorkoutDraft] = [:]
+    /// By time: the measurements as they were started, and the copy's second row of some by minute.
+    private var readings: [ReadingKind: [Int: Int]] = [:]
+    private var minuteReadings: [ReadingKind: [Int: Int]] = [:]
+    /// Unix minutes of medium intensity or more.
+    private var moving: Set<Int> = []
+    /// Starts of the hours stood in.
+    private var standing: Set<Int> = []
+    private var extras: [Int: Extras] = [:]
     /// UTC offset in minutes by the time it was seen.
     private var offsets: [Int: Int] = [:]
     private var rows = 0
@@ -256,8 +325,10 @@ struct MiFitnessExport {
         static let steps = Array("steps".utf8), distance = Array("distance".utf8), calories = Array("calories".utf8)
         static let heartRate = Array("heart_rate".utf8), resting = Array("resting_heart_rate".utf8)
         static let maxHR = Array("max_heart_rate".utf8), minHR = Array("min_heart_rate".utf8)
+        static let spo2 = Array("spo2".utf8), stress = Array("stress".utf8)
         static let sleep = Array("sleep".utf8), dailyReport = Array("daily_report".utf8)
         static let bpm = Array("bpm".utf8), time = Array("time".utf8), dateTime = Array("date_time".utf8), timezone = Array("timezone".utf8)
+        static let start = Array("start_time".utf8)
         static let hrAvg = Array("avg_hr".utf8), hrMax = Array("max_hr".utf8), hrMin = Array("min_hr".utf8), hrRest = Array("avg_rhr".utf8)
     }
 
@@ -299,7 +370,45 @@ struct MiFitnessExport {
             // Only for the offset the band was in.
             guard let t = Self.number(Name.time, in: json) else { return }
             _ = noteOffset(Self.number(Name.timezone, in: json), at: t)
+        } else {
+            takeRare(key: String(decoding: key, as: UTF8.self), time: time, json: json)
         }
+    }
+
+    /// The keys with few rows.
+    private mutating func takeRare(key: String, time: Int?, json: ArraySlice<UInt8>) {
+        func value(_ name: String) -> Int? { Self.number(Array(name.utf8), in: json) }
+        func label() -> Int? { value("date_time").flatMap { Self.validTime.contains($0) ? $0 / 86_400 : nil } }
+        func reading(_ kind: ReadingKind, _ name: String) -> (Int, Int)? {
+            guard let time, Self.validTime.contains(time), let v = kind.valid(value(name)) else { return nil }
+            return (time, v)
+        }
+        switch key {
+        case "single_heart_rate", "single_spo2", "single_stress":
+            let kind: ReadingKind = key == "single_heart_rate" ? .heartRate : key == "single_spo2" ? .spo2 : .stress
+            guard let (t, v) = reading(kind, kind == .heartRate ? "bpm" : kind.rawValue) else { return count(false) }
+            readings[kind, default: [:]][t] = max(v, readings[kind]?[t] ?? 0)
+        case "spo2", "stress":
+            let kind: ReadingKind = key == "spo2" ? .spo2 : .stress
+            guard let (t, v) = reading(kind, key) else { return count(false) }
+            minuteReadings[kind, default: [:]][t] = max(v, minuteReadings[kind]?[t] ?? 0)
+        case "intensity":
+            guard let time, Self.validTime.contains(time) else { return count(false) }
+            moving.insert(time / 60)
+        case "valid_stand":
+            guard let start = Self.number(Name.start, in: json), Self.validTime.contains(start) else { return count(false) }
+            standing.insert(start)
+        case "vitality":
+            guard let day = label() else { return count(false) }
+            extras[day, default: Extras()].vitality = (value("latest_accumulated_vitality"), value("daily_low_intensity_vitality"),
+                                                       value("daily_medium_intensity_vitality"), value("daily_high_intensity_vitality"))
+        case "training_load":
+            guard let day = label() else { return count(false) }
+            extras[day, default: Extras()].load = (value("current_day_train_load"), value("wtl_sum"), value("current_train_load_level"))
+        default:
+            return
+        }
+        count(true)
     }
 
     /// Two rows for one minute (two devices) don't add up: the larger value stands.
@@ -374,7 +483,8 @@ struct MiFitnessExport {
 
     private mutating func takeReport(key: ArraySlice<UInt8>, time: Int?, json: ArraySlice<UInt8>) {
         let isSteps = key.elementsEqual(Name.steps), isCalories = key.elementsEqual(Name.calories), isHeart = key.elementsEqual(Name.heartRate)
-        guard isSteps || isCalories || isHeart else { return }
+        let isOxygen = key.elementsEqual(Name.spo2), isStress = key.elementsEqual(Name.stress)
+        guard isSteps || isCalories || isHeart || isOxygen || isStress else { return }
         guard let time, Self.validTime.contains(time) else { return count(false) }
         // The label is local midnight written as UTC.
         let day = time / 86_400
@@ -385,6 +495,11 @@ struct MiFitnessExport {
         } else if isCalories {
             guard let v = Self.number(Name.calories, in: json), v >= 0 else { return count(false) }
             report.activeCalories = v
+        } else if isOxygen || isStress {
+            let kind = isOxygen ? ReadingKind.spo2 : .stress
+            guard let spread = Spread(["avg_", "min_", "max_"].map { kind.valid(Self.number(Array("\($0)\(kind.rawValue)".utf8), in: json)) })
+            else { return count(false) }
+            if isOxygen { report.spo2 = spread } else { report.stress = spread }
         } else {
             report.hrAvg = ValidRange.hr(Self.number(Name.hrAvg, in: json))
             report.hrMax = ValidRange.hr(Self.number(Name.hrMax, in: json))
@@ -537,15 +652,42 @@ struct MiFitnessExport {
             records[workout.day.index, default: ImportedRecords()].workouts.append(workout)
         }
 
+        for kind in ReadingKind.allCases {
+            var all = readings[kind] ?? [:]
+            // The second row of a reading has the start of its minute as its time.
+            let taken = Set(all.keys.map { $0 / 60 })
+            for (t, v) in minuteReadings[kind] ?? [:] where !taken.contains(t / 60) { all[t] = v }
+            for (t, v) in all {
+                let ts = Date(timeIntervalSince1970: TimeInterval(t)), day = DayKey(date: ts, offsetMinutes: offset(at: t))
+                records[day.index, default: ImportedRecords()].readings = (records[day.index]?.readings ?? []) + [
+                    ManualReadingDraft(sourceFileID: ImportSource.readingID(kind.rawValue, ts), ts: ts, day: day, kind: kind.rawValue, value: v)]
+            }
+        }
+        for index in records.keys { records[index]?.readings?.sort { ($0.ts, $0.kind) < ($1.ts, $1.kind) } }
+        var movingMinutes: [Int: [Int]] = [:]
+        for minute in moving {
+            let at = minute + offset(at: minute / 15 * 900)
+            movingMinutes[at / 1440, default: []].append(at % 1440)
+        }
+        var standingMask: [Int: Int] = [:]
+        for start in standing {
+            let at = start / 60 + offset(at: start)
+            standingMask[at / 1440, default: 0] |= 1 << (at % 1440 / 60)
+        }
+
         var out = MiFitnessImport(rows: rows, badRows: badRows)
-        let reported = reports.filter { $0.value.steps != nil || $0.value.activeCalories != nil || $0.value.hrAvg != nil }
+        let reported = reports.filter {
+            $0.value.steps != nil || $0.value.activeCalories != nil || $0.value.hrAvg != nil || $0.value.spo2 != nil || $0.value.stress != nil
+        }
         for index in Set(local.keys).union(records.keys).union(reported.keys).union(restingRows.keys).sorted() {
             let day = DayKey(index: index)
             let shift = dayOffset[index] ?? records[index]?.sleeps.first?.tzOffsetMinutes ?? records[index]?.workouts.first?.tzOffsetMinutes
                 ?? offset(at: index * 86_400)
             let values = local[index]
             var dayRecords = records[index] ?? ImportedRecords()
-            dayRecords.summary = summary(day, offset: shift, minutes: values)
+            dayRecords.summary = summary(day, offset: shift, minutes: values, readings: dayRecords.readings ?? [], standing: standingMask[index])
+            // Only beside other minutes; two of them share a clock minute where a clock went back.
+            if values != nil, let found = movingMinutes[index] { dayRecords.moving = Set(found).sorted() }
             if let total = reports[index]?.steps {
                 out.reportedStepDays += 1
                 if total == values.flatMap({ Self.sum($0.steps) }) ?? 0 { out.matchingStepDays += 1 }
@@ -559,8 +701,10 @@ struct MiFitnessExport {
     }
 
     /// The day's totals: Xiaomi's daily report, else what the minutes add up to.
-    private func summary(_ day: DayKey, offset: Int, minutes: UTCDay?) -> DaySummaryDraft? {
-        let report = reports[day.index]
+    private func summary(_ day: DayKey, offset: Int, minutes: UTCDay?, readings: [ManualReadingDraft], standing: Int?) -> DaySummaryDraft? {
+        let report = reports[day.index], extra = extras[day.index]
+        func spread(_ kind: ReadingKind) -> Spread? { Spread(of: readings.filter { $0.kind == kind.rawValue }.map(\.value)) }
+        let spo2 = report?.spo2 ?? spread(.spo2), stress = report?.stress ?? spread(.stress)
         let pulse = (minutes?.heartRate ?? []).filter { $0 != Packed.none8 }.compactMap { ValidRange.hr(Int($0)) }
         let average = pulse.isEmpty ? nil : Int((Double(pulse.reduce(0, +)) / Double(pulse.count)).rounded())
         let draft = DaySummaryDraft(
@@ -568,8 +712,15 @@ struct MiFitnessExport {
             steps: report?.steps ?? minutes.flatMap { Self.sum($0.steps) },
             activeCalories: report?.activeCalories ?? minutes.flatMap { Self.sum($0.kcal) },
             hrResting: restingRows[day.index] ?? report?.hrResting, hrMin: report?.hrMin ?? pulse.min(),
-            hrMax: report?.hrMax ?? pulse.max(), hrAvg: report?.hrAvg ?? average)
+            hrMax: report?.hrMax ?? pulse.max(), hrAvg: report?.hrAvg ?? average,
+            stressAvg: stress?.average, stressMin: stress?.low, stressMax: stress?.high, standingMask: standing,
+            spo2Avg: spo2?.average, spo2Min: spo2?.low, spo2Max: spo2?.high,
+            trainingLoadDay: extra?.load?.day, trainingLoadWeek: extra?.load?.week, trainingLoadLevel: extra?.load?.level,
+            vitalityCurrent: extra?.vitality?.current, vitalityLight: extra?.vitality?.light,
+            vitalityModerate: extra?.vitality?.moderate, vitalityHigh: extra?.vitality?.high)
+        // Hours stood, vitality and load are there on days the band wasn't worn too.
         let empty = draft.steps == nil && draft.activeCalories == nil && draft.hrResting == nil && draft.hrAvg == nil
+            && draft.spo2Avg == nil && draft.stressAvg == nil
         return empty ? nil : draft
     }
 

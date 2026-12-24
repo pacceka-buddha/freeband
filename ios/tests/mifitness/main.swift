@@ -176,8 +176,15 @@ var partial = sample.days[0]
 partial.heartRate = Data()
 partial.records.sleeps = []
 partial.records.summary = nil
+partial.records.readings = nil
+partial.records.moving = nil
 equal("a poorer copy takes nothing away", sample.days[0].merged(with: partial), sample.days[0])
 equal("records survive storing", try JSONDecoder().decode(ImportedRecords.self, from: JSONEncoder().encode(sample.days[0].records)), sample.days[0].records)
+
+let before = #"{"sleeps":[],"workouts":[]}"#
+check("records stored before readings were read", (try? JSONDecoder().decode(ImportedRecords.self, from: Data(before.utf8))) == ImportedRecords())
+check("the first day has readings to lose", sample.days[0].records.readings?.isEmpty == false && sample.days[0].records.moving?.isEmpty == false)
+equal("minutes that count as Moving", sample.days[0].minutePart.series.movingMinutes, 25)
 
 // MARK: - as large as a real copy
 
@@ -220,8 +227,14 @@ for d in sample.days {
     }
     let t = d.records.summary
     let summary: [String: Any] = ["steps": json(t?.steps), "kcal": json(t?.activeCalories), "resting": json(t?.hrResting),
-                                  "hr": [json(t?.hrAvg), json(t?.hrMax), json(t?.hrMin)]]
-    days[String(d.day.index)] = ["tz": d.tzOffsetMinutes, "minutes": minutes, "sleeps": sleeps, "workouts": workouts, "summary": summary] as [String: Any]
+                                  "hr": [json(t?.hrAvg), json(t?.hrMax), json(t?.hrMin)],
+                                  "spo2": [json(t?.spo2Avg), json(t?.spo2Min), json(t?.spo2Max)],
+                                  "stress": [json(t?.stressAvg), json(t?.stressMin), json(t?.stressMax)], "stood": json(t?.standingMask),
+                                  "vitality": [json(t?.vitalityCurrent), json(t?.vitalityLight), json(t?.vitalityModerate), json(t?.vitalityHigh)],
+                                  "load": [json(t?.trainingLoadDay), json(t?.trainingLoadWeek), json(t?.trainingLoadLevel)]]
+    let readings = (d.records.readings ?? []).map { [seconds($0.ts), $0.kind, $0.value] as [Any] }
+    days[String(d.day.index)] = ["tz": d.tzOffsetMinutes, "minutes": minutes, "sleeps": sleeps, "workouts": workouts, "summary": summary,
+                                  "readings": readings, "moving": d.records.moving ?? []] as [String: Any]
 }
 let result: [String: Any] = ["days": days, "bad": sample.badRows, "reported": sample.reportedStepDays, "matching": sample.matchingStepDays]
 print("\(passed) passed, \(failed) failed")

@@ -45,10 +45,23 @@ UTF-8 without a BOM, lines end in LF, first line is the header, fields with a co
 | `resting_heart_rate` | `bpm`, `date_time` | 608 | `date_time` is a day label, see below |
 | `max_heart_rate`, `min_heart_rate` | `bpm`, `time`, `date_time`, `timezone` | 616 each | used for `timezone` |
 | `sleep` | section 4 | 673 | `Time` is the wake time |
+| `single_heart_rate` | `bpm`, `time` | 609 on 68 days | started by hand, to the second, several a minute; 600 are in minutes `heart_rate` has too |
+| `single_spo2`, `spo2` | `spo2`, `time` | 10, 13 | `single_` is to the second. 9 of the 10 are also under `spo2`, with the start of the minute as their time |
+| `single_stress`, `stress` | `stress`, `time` | 8, 9 | the same; all 8 are in both |
+| `intensity` | `time` | 4,436 on 502 days | one row for a minute of medium intensity or more, see below |
+| `valid_stand` | `start_time`, `end_time` | 6,982 on 612 days | one row for an hour stood in, always a whole local hour |
+| `vitality` | `latest_accumulated_vitality`, `daily_low_intensity_vitality`, `daily_medium_intensity_vitality`, `daily_high_intensity_vitality`, `date_time` | 627 | one a day, also on days the band wasn't worn |
+| `training_load` | `current_day_train_load`, `wtl_sum`, `current_train_load_level`, `date_time` | 183 | the first is missing on some |
 
 All [MEASURED]. No key has two rows for one time. **No row means nothing was measured**, not zero.
 
-Not read: `single_heart_rate`, `spo2`, `single_spo2`, `stress`, `single_stress` (a few manual readings), `valid_stand`, `intensity`, `vitality`, `training_load`, `grade_prediction`, `weight`, `low_heart_rate`. There is no HRV in the copy.
+**Blood oxygen and stress** are a few readings by hand here: all-day measuring was off on this band. How a copy with it on looks is [UNVERIFIED]; every row of `spo2` and `stress` would be read as a reading.
+
+**Intensity.** Mi Fitness writes such a row for every minute whose activity level is 3 (medium), 4 or 5 in the band's minute file (`docs/MIFITNESS-2026-11-13.md` Q2). That is what Freeband counts as Moving (`MinuteSeries.movingMinutes`), so those minutes get level 3; the exact level isn't in the copy.
+
+**Vitality and load** go to the fields the band's own daily summary has for them (`docs/ACTIVITY.md`, slots 24 to 27 and the training load). That they are the same numbers is [UNVERIFIED].
+
+Not read, because Freeband has no place for them: `weight` (6 rows), `low_heart_rate` (9 alerts), `grade_prediction` (all 0), the breathing rate of a night, Mi Fitness's own sleep score, and GPS tracks (3). **There is no HRV in the copy.**
 
 **Days.** `timezone` is the UTC offset in quarter hours (22 = +5:30). A minute belongs to the local day in the offset that was in use then: the newest `timezone` seen at or before it. [MEASURED] with one offset; a trip is [UNVERIFIED]. In day labels (`date_time`, and `Time` in the daily file) local midnight is written as if it were UTC, so `Time / 86400` is the local day number.
 
@@ -69,11 +82,14 @@ Not read: `single_heart_rate`, `spo2`, `single_spo2`, `stress`, `single_stress` 
 | `steps` | `steps`, `distance`, `calories` |
 | `calories` | `calories`: active calories, the number on the band's Calories screen |
 | `heart_rate` | `avg_hr`, `max_hr`, `min_hr`, `avg_rhr` (resting) |
+| `spo2`, `stress` | `avg_…`, `min_…`, `max_…` |
 
 Against the minutes [MEASURED]:
 
 - steps: the same on 602 of 616 days; on 11 the minutes add up to less, on 3 to more (at most 22% off)
 - active calories: the same on 588 of 619 days
+- blood oxygen and stress: lowest and highest are those of the readings on 11 of 11 and 9 of 9 days
+- hours stood: the report's `count` equals the hours on 615 of 616 days
 - resting heart rate: `avg_rhr` equals the `resting_heart_rate` row on 607 of 608 days
 
 The day's total in Freeband is the report's; the minutes are what the copy has.
@@ -102,10 +118,12 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 
 - **`ImportedDay`** is to an import what a raw file is to the band's records: one row per local day with that day's minutes, totals, sleeps and workouts. The rows the screens read (`MinuteDay`, `DaySummary`, `SleepRecord`, `Workout`) are made from it, so "Parse all files again" and a new parser version rebuild them.
 - Imported rows are marked by their source id, which starts with `mifitness` (`ImportSource.isImported`). A minute day made from both lists it next to the band's file ids.
-- **The band's own data wins.** A minute the band has a record for is the band's, whole. The band's daily summary replaces the imported one. An imported sleep or workout that overlaps one of the band's isn't used.
+- **The band's own data wins.** A minute the band has a record for is the band's, whole. A reading the band has for the same second and kind is the band's. The band's daily summary replaces the imported one. An imported sleep or workout that overlaps one of the band's isn't used.
 - Importing the same copy again changes nothing. Another copy adds to what is there.
 - "Remove band" and "Delete data on this phone" delete the import too; the app says so first.
-- Scores are computed for the last 90 days, as for the band's own data. HRV, blood oxygen and stress stay empty.
+- **Every imported day is scored**, oldest first, 15 days at a time with a pause between, since each day is compared with the ones before it. Days left without a score (the app was closed in the middle, or an earlier version only did the last 90 days) are found at launch and done then. HRV stays empty, so recovery comes from resting heart rate, sleep and the day before's strain, with medium confidence at most.
+- The first three days have no recovery: there is nothing to compare them with yet.
+- [MEASURED] 620 made-up days, not optimised, on a Mac (M4), 2026-12-24: scored in 3.3 s, never more than 0.2 s without a pause; looking for days without a score at launch 0.1 s. Not measured on an iPhone.
 
 ### On the screens
 

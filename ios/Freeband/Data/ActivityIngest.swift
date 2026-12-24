@@ -216,7 +216,11 @@ final class ActivityIngest {
             // A manual samples file keeps its id while its content changes: a Band 10 Pro hands
             // over only the readings taken since the last fetch. So readings are added, never
             // replaced, and one already stored (same time and kind) is not added twice.
-            for m in out.manual where !hasManualReading(job.bandID, m) {
+            // One that came with an import makes room for the band's own.
+            for m in out.manual {
+                let same = manualReadings(job.bandID, m)
+                guard same.allSatisfy({ ImportSource.isImported($0.sourceFileID) }) else { continue }
+                for row in same { context.delete(row) }
                 context.insert(ManualReading(bandID: job.bandID, draft: m))
             }
             for w in out.workouts { context.insert(Workout(bandID: job.bandID, draft: w)) }
@@ -362,6 +366,8 @@ final class ActivityIngest {
         let workouts = (try? context.fetch(FetchDescriptor<Workout>(
             predicate: #Predicate { $0.bandID == bandID && $0.dayIndex >= lo && $0.dayIndex <= hi }))) ?? []
         let bandWorkouts = workouts.filter { !ImportSource.isImported($0.sourceFileID) }
+        let readings = Dictionary(grouping: (try? context.fetch(FetchDescriptor<ManualReading>(
+            predicate: #Predicate { $0.bandID == bandID && $0.dayIndex >= lo && $0.dayIndex <= hi }))) ?? [], by: \.dayIndex)
 
         var mixed = Set<DayKey>()
         var newSleeps = false
@@ -402,6 +408,17 @@ final class ActivityIngest {
             for workout in imported.records.workouts where !bandWorkouts.contains(where: { $0.start < workout.end && workout.start < $0.end }) {
                 context.insert(Workout(bandID: bandID, draft: workout))
             }
+
+            let there = readings[index] ?? []
+            var missing: [String: ManualReadingDraft] = [:]
+            for reading in imported.records.readings ?? []
+            where !there.contains(where: { $0.ts == reading.ts && $0.kind == reading.kind && !ImportSource.isImported($0.sourceFileID) }) {
+                missing[reading.sourceFileID] = reading
+            }
+            for row in there where ImportSource.isImported(row.sourceFileID) {
+                if missing[row.sourceFileID]?.value == row.value { missing[row.sourceFileID] = nil } else { context.delete(row) }
+            }
+            for reading in missing.values { context.insert(ManualReading(bandID: bandID, draft: reading)) }
         }
         try? context.save()
         if !mixed.isEmpty { _ = rebuildMinuteDays(bandID: bandID, newParts: [:], batch: [], also: mixed) }
@@ -421,13 +438,13 @@ final class ActivityIngest {
         where ImportSource.isImported(row.sourceFileID) { context.delete(row) }
         for row in (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.bandID == bandID }))) ?? []
         where ImportSource.isImported(row.sourceFileID) { context.delete(row) }
+        for row in (try? context.fetch(FetchDescriptor<ManualReading>(predicate: #Predicate { $0.bandID == bandID }))) ?? []
+        where ImportSource.isImported(row.sourceFileID) { context.delete(row) }
         _ = rebuildMinuteDays(bandID: bandID, newParts: [:], batch: [], also: days)
         reconcileSleeps(bandID: bandID, days: days)
         try? context.save()
-        // A rollup covers 90 days: older scores of days that have nothing left would stay.
-        var left = Set(((try? context.fetch(FetchDescriptor<DaySummary>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
-        left.formUnion(((try? context.fetch(FetchDescriptor<SleepRecord>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
-        left.formUnion(((try? context.fetch(FetchDescriptor<MinuteDay>(predicate: #Predicate { $0.bandID == bandID }))) ?? []).map(\.dayIndex))
+        // Gone at once; the rollup that follows would only get to them in time.
+        let left = DailyRollup.recordedDays(context: context, bandID: bandID)
         for row in (try? context.fetch(FetchDescriptor<DailyScore>(predicate: #Predicate { $0.bandID == bandID }))) ?? []
         where days.contains(row.dayKey) && !left.contains(row.dayIndex) { context.delete(row) }
         try? context.save()
@@ -454,11 +471,10 @@ final class ActivityIngest {
         try? context.fetch(FetchDescriptor<ActivityBlob>(predicate: #Predicate { $0.bandID == bandID && $0.fileID == hex })).first
     }
 
-    private func hasManualReading(_ bandID: UUID, _ m: ManualReadingDraft) -> Bool {
+    private func manualReadings(_ bandID: UUID, _ m: ManualReadingDraft) -> [ManualReading] {
         let ts = m.ts
         let kind = m.kind
-        let found = try? context.fetchCount(FetchDescriptor<ManualReading>(predicate: #Predicate { $0.bandID == bandID && $0.ts == ts && $0.kind == kind }))
-        return (found ?? 0) > 0
+        return (try? context.fetch(FetchDescriptor<ManualReading>(predicate: #Predicate { $0.bandID == bandID && $0.ts == ts && $0.kind == kind }))) ?? []
     }
 
     /// Rows that come from exactly one file. Manual readings are not among them (see ingest).
