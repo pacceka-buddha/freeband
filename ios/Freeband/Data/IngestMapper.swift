@@ -112,7 +112,7 @@ struct SleepDraft: Codable, Equatable, Sendable {
     }
 }
 
-struct ManualReadingDraft: Equatable, Sendable {
+struct ManualReadingDraft: Codable, Equatable, Sendable {
     var sourceFileID: String
     var ts: Date
     var day: DayKey
@@ -275,6 +275,7 @@ enum IngestMapper {
             merged.series.heartRate[i] = s.heartRate[i]
             merged.series.kcal[i] = s.kcal[i]
             merged.series.distance[i] = s.distance[i]
+            merged.series.activityLevel[i] = s.activityLevel[i]
         }
         merged.sourceFileIDs += imported.sourceFileIDs
         return merged

@@ -3195,12 +3195,12 @@
         }
       }
     },
-    "Imported days are marked on Today and Sleep. They have no HRV, blood oxygen or stress.": {
+    "Imported days are marked on Today and Sleep. Xiaomi's copy has no HRV, and blood oxygen and stress only for days they were measured.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İçe aktarılan günler Bugün ve Uyku ekranlarında işaretlidir. Bu günlerde HRV, kan oksijeni ve stres yoktur."
+            "value": "İçe aktarılan günler Bugün ve Uyku ekranlarında işaretlidir. Xiaomi'nin kopyasında HRV yoktur; kan oksijeni ve stres yalnızca ölçüldükleri günler için vardır."
           }
         }
       }

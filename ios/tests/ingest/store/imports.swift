@@ -8,7 +8,8 @@ import SwiftData
 private let tz = 180
 
 private func importedDay(_ day: String, minutes: [Int: (steps: Int, hr: Int)] = [:], steps: Int? = nil,
-                         sleep: (from: Date, to: Date)? = nil, workouts: [(Date, Date)] = []) -> ImportedDayDraft {
+                         sleep: (from: Date, to: Date)? = nil, workouts: [(Date, Date)] = [],
+                         readings: [(ts: Date, kind: String, value: Int)] = [], moving: [Int] = []) -> ImportedDayDraft {
     let key = DayKey(string: day)!
     var s = MinuteSeries(day: key, tzOffsetMinutes: tz)
     for (m, v) in minutes {
@@ -34,6 +35,12 @@ private func importedDay(_ day: String, minutes: [Int: (steps: Int, hr: Int)] = 
         WorkoutDraft(sourceFileID: ImportSource.workoutID(start), sport: "outdoor_walking", start: start, end: end,
                      day: DayKey(date: start, offsetMinutes: tz), tzOffsetMinutes: tz, activeSeconds: Int(end.timeIntervalSince(start)))
     }
+    if !readings.isEmpty {
+        records.readings = readings.map {
+            ManualReadingDraft(sourceFileID: ImportSource.readingID($0.kind, $0.ts), ts: $0.ts, day: key, kind: $0.kind, value: $0.value)
+        }
+    }
+    if !moving.isEmpty { records.moving = moving }
     let has = !minutes.isEmpty
     return ImportedDayDraft(day: key, tzOffsetMinutes: tz, steps: has ? Packed.pack16(s.steps) : Data(), distance: Data(), kcal: Data(),
                             heartRate: has ? Packed.pack8(s.heartRate) : Data(), records: records)
@@ -44,7 +51,10 @@ private func importedDay(_ day: String, minutes: [Int: (steps: Int, hr: Int)] = 
 private func snapshot(_ context: ModelContext, _ band: UUID) -> [String] {
     var out: [String] = []
     for r in (try? context.fetch(FetchDescriptor<MinuteDay>())) ?? [] where r.bandID == band {
-        out.append("minutes \(r.day) \(r.recordCount) \(r.sourceFileIDs) \(r.series.steps.compactMap { $0 }) \(r.series.heartRate.compactMap { $0 })")
+        out.append("minutes \(r.day) \(r.recordCount) \(r.sourceFileIDs) \(r.series.steps.compactMap { $0 }) \(r.series.heartRate.compactMap { $0 }) \(r.series.movingMinutes ?? -1)")
+    }
+    for r in (try? context.fetch(FetchDescriptor<ManualReading>())) ?? [] where r.bandID == band {
+        out.append("reading \(r.day) \(r.sourceFileID) \(r.kind) \(r.value) \(r.ts.timeIntervalSince1970)")
     }
     for r in (try? context.fetch(FetchDescriptor<DaySummary>())) ?? [] where r.bandID == band {
         out.append("summary \(r.day) \(r.sourceFileID) \(r.steps ?? -1) \(r.hrResting ?? -1)")
@@ -86,8 +96,9 @@ func runImports(files: [Data]) async {
     let oldNight = (oldDay.start(offsetMinutes: tz).addingTimeInterval(-3600), oldDay.start(offsetMinutes: tz).addingTimeInterval(6 * 3600))
     let days = [
         importedDay("2025-09-01", minutes: [600: (50, 90), 601: (60, 95)], steps: 4321, sleep: oldNight,
-                    workouts: [(oldDay.start(offsetMinutes: tz).addingTimeInterval(36_000), oldDay.start(offsetMinutes: tz).addingTimeInterval(37_800))]),
-        importedDay(ownMinutes.day, minutes: [taken: (111, 199), free: (33, 77)], steps: 9999),
+                    workouts: [(oldDay.start(offsetMinutes: tz).addingTimeInterval(36_000), oldDay.start(offsetMinutes: tz).addingTimeInterval(37_800))],
+                    readings: [(oldDay.start(offsetMinutes: tz).addingTimeInterval(30_007), "spo2", 97)], moving: [600, 601]),
+        importedDay(ownMinutes.day, minutes: [taken: (111, 199), free: (33, 77)], steps: 9999, moving: [taken, free]),
         // Half an hour off the band's night.
         importedDay(ownNight.day, sleep: (ownNight.bedTime.addingTimeInterval(1800), ownNight.wakeTime.addingTimeInterval(1800))),
         importedDay(ownSummary.day, steps: 5555),
@@ -118,6 +129,7 @@ func runImports(files: [Data]) async {
     equal("the band's minute stays the band's", mixed.series.steps[taken], ownMinutes.series.steps[taken])
     equal("its pulse too", mixed.series.heartRate[taken], ownMinutes.series.heartRate[taken])
     equal("a minute the band has nothing for", [mixed.series.steps[free], mixed.series.heartRate[free]], [33, 77])
+    equal("how active each was", [mixed.series.activityLevel[taken], mixed.series.activityLevel[free]], [ownMinutes.series.activityLevel[taken], 3])
     equal("one minute more than the band's", mixed.recordCount, ownMinutes.recordCount + 1)
     check("marked as both", mixed.hasImported && !mixed.isImported)
     check("reports get the band's own minutes", summary.minuteDays[band]?.allSatisfy { $0.sourceFileIDs.allSatisfy { !ImportSource.isImported($0) } } == true)
@@ -154,6 +166,31 @@ func runImports(files: [Data]) async {
     _ = await other.ingestPending()
     same("and back", snapshot(dctx, band), both)
 
+    section("import and readings started by hand")
+    let ownReadings = (try? bandOnly.mainContext.fetch(FetchDescriptor<ManualReading>())) ?? []
+    let e = container()
+    let ectx = e.mainContext
+    let hand = ActivityIngest(context: ectx)
+    if let mine = ownReadings.first {
+        // One the band's own files have too, with another value, and one they don't.
+        let later = mine.ts.addingTimeInterval(61)
+        _ = await hand.store(imported: [importedDay(mine.day, readings: [(mine.ts, mine.kind, mine.value + 1), (later, mine.kind, mine.value + 2)])], bandID: band)
+        await hand.applyImports()
+        func readings() -> [ManualReading] { (try? ectx.fetch(FetchDescriptor<ManualReading>(sortBy: [SortDescriptor(\.ts)]))) ?? [] }
+        equal("both of the import's", readings().map(\.value), [mine.value + 1, mine.value + 2])
+        for f in files { store(ectx, band: band, f) }
+        _ = await hand.ingestPending()
+        equal("the band's reading replaces the import's", readings().filter { $0.ts == mine.ts && $0.kind == mine.kind }.map(\.value), [mine.value])
+        equal("one more than the band's", readings().count, ownReadings.count + 1)
+        _ = await hand.reparseAll()
+        equal("the same after parsing again", readings().count, ownReadings.count + 1)
+        _ = hand.removeImports(bandID: band)
+        equal("the band's own stay when the import goes", Set(readings().map(\.sourceFileID)), Set(ownReadings.map(\.sourceFileID)))
+        equal("all of them", readings().count, ownReadings.count)
+    } else {
+        check("a fixture with readings", false)
+    }
+
     section("import and parsing again")
     _ = await ingest.reparseAll()
     same("parse all files again", snapshot(ctx, band), both)
@@ -180,6 +217,20 @@ func runImports(files: [Data]) async {
     check("REM is missing, not zero", !rows.isEmpty && rows.filter { $0.name == .rem }.allSatisfy { $0.value == nil && $0.subscore == nil }, "\(rows)")
     check("no HRV", scored?.hrv == nil && scored?.hasRR == false)
     check("no recovery out of nothing", scored?.recovery.usesHRV != true)
+
+    // Days years apart, and a score left over from a day without records.
+    if var orphan = scored {
+        orphan.day = DayKey(string: "2024-06-01")!
+        ctx.insert(DailyScore(bandID: band, result: orphan))
+        try? ctx.save()
+    }
+    let due = DailyRollup.recordedDays(context: ctx, bandID: band).filter { $0 <= oldDay.index }
+    equal("the first day without a score", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), firstDay)
+    await DailyRollup.recomputeHistory(context: ctx, bandID: band, from: firstDay, now: then, profile: .unknown, goOn: { false })
+    equal("a removed band is left alone", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), firstDay)
+    await DailyRollup.recomputeHistory(context: ctx, bandID: band, from: firstDay, now: then, profile: .unknown)
+    equal("every day with records up to now has one score", ((try? ctx.fetch(FetchDescriptor<DailyScore>())) ?? []).map(\.dayIndex).sorted(), due.sorted())
+    equal("none left to do", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), nil)
 
     section("import and two bands")
     let second = UUID()
@@ -218,20 +269,6 @@ func runImports(files: [Data]) async {
         await later.applyImports()
         same("and takes an import", snapshot(new.mainContext, band), both)
     } catch {
-    // Days years apart, and a score left over from a day without records.
-    if var orphan = scored {
-        orphan.day = DayKey(string: "2024-06-01")!
-        ctx.insert(DailyScore(bandID: band, result: orphan))
-        try? ctx.save()
-    }
-    let due = DailyRollup.recordedDays(context: ctx, bandID: band).filter { $0 <= oldDay.index }
-    equal("the first day without a score", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), firstDay)
-    await DailyRollup.recomputeHistory(context: ctx, bandID: band, from: firstDay, now: then, profile: .unknown, goOn: { false })
-    equal("a removed band is left alone", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), firstDay)
-    await DailyRollup.recomputeHistory(context: ctx, bandID: band, from: firstDay, now: then, profile: .unknown)
-    equal("every day with records up to now has one score", ((try? ctx.fetch(FetchDescriptor<DailyScore>())) ?? []).map(\.dayIndex).sorted(), due.sorted())
-    equal("none left to do", DailyRollup.firstUnscored(context: ctx, bandID: band, now: then), nil)
-
         check("opens", false, "\(error)")
     }
 
@@ -243,7 +280,7 @@ func runImports(files: [Data]) async {
     let full = (0 ..< 7).map { v in Dictionary(uniqueKeysWithValues: (0 ..< 1440).filter { $0 % 3 != 0 }.map { ($0, (steps: $0 % 90, hr: 60 + v * 2 + $0 % 60)) }) }
     let many = (0 ..< 620).map { n -> ImportedDayDraft in
         let day = DayKey(string: "2024-01-01")!.adding(days: n), start = day.start(offsetMinutes: tz)
-        return importedDay(day.string, minutes: full, steps: 8000 + n, sleep: (start.addingTimeInterval(-3600), start.addingTimeInterval(25_200)))
+        return importedDay(day.string, minutes: full[n % 7], steps: 8000 + n, sleep: (start.addingTimeInterval(-3600 - Double(n % 5) * 1200), start.addingTimeInterval(25_200)))
     }
     let large = ActivityIngest(context: disk.mainContext)
     var longest = 0.0, last = Date()
@@ -259,25 +296,6 @@ func runImports(files: [Data]) async {
     print(String(format: "   620 days: stored in %.2f s, applied in %.2f s, longest stretch without a pause %.3f s",
                  stored.timeIntervalSince(started), applied.timeIntervalSince(stored), longest))
     equal("a row for every day", [count(MinuteDay.self, disk.mainContext), count(SleepRecord.self, disk.mainContext), count(DaySummary.self, disk.mainContext)], [620, 620, 620])
-    let again = Date()
-    equal("again", await large.store(imported: many, bandID: band), 0)
-    print(String(format: "   the same again: %.2f s", Date().timeIntervalSince(again)))
-    // The band's files arriving with all that in the store, and in an empty one.
-    let nothing = container()
-    for f in files { store(nothing.mainContext, band: band, f) }
-    let small = Date()
-    _ = await ActivityIngest(context: nothing.mainContext).ingestPending()
-    print(String(format: "   a sync into an empty store: %.2f s", Date().timeIntervalSince(small)))
-    for f in files { store(disk.mainContext, band: band, f) }
-    let sync = Date()
-    _ = await large.ingestPending()
-    print(String(format: "   a sync afterwards: %.2f s", Date().timeIntervalSince(sync)))
-    let reparse = Date()
-    _ = await large.reparseAll()
-    print(String(format: "   parse all files again: %.2f s", Date().timeIntervalSince(reparse)))
-    check("still there", count(MinuteDay.self, disk.mainContext) >= 620)
-    for u in [url, diskURL] { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: u.path + end) } }
-}
     // Scores for all of it, in steps and in one go.
     let firstOfMany = DayKey(string: "2024-01-01")!
     let atEnd = firstOfMany.adding(days: 619).start(offsetMinutes: tz).addingTimeInterval(20 * 3600)
@@ -303,3 +321,22 @@ func runImports(files: [Data]) async {
     DailyRollup.recompute(context: disk.mainContext, bandID: band, from: firstOfMany, now: atEnd, profile: .unknown)
     same("in one go", scoreLines(), inSteps)
     check("they differ from day to day", Set(scoredRows.compactMap(\.recoveryScore)).count > 3)
+    let again = Date()
+    equal("again", await large.store(imported: many, bandID: band), 0)
+    print(String(format: "   the same again: %.2f s", Date().timeIntervalSince(again)))
+    // The band's files arriving with all that in the store, and in an empty one.
+    let nothing = container()
+    for f in files { store(nothing.mainContext, band: band, f) }
+    let small = Date()
+    _ = await ActivityIngest(context: nothing.mainContext).ingestPending()
+    print(String(format: "   a sync into an empty store: %.2f s", Date().timeIntervalSince(small)))
+    for f in files { store(disk.mainContext, band: band, f) }
+    let sync = Date()
+    _ = await large.ingestPending()
+    print(String(format: "   a sync afterwards: %.2f s", Date().timeIntervalSince(sync)))
+    let reparse = Date()
+    _ = await large.reparseAll()
+    print(String(format: "   parse all files again: %.2f s", Date().timeIntervalSince(reparse)))
+    check("still there", count(MinuteDay.self, disk.mainContext) >= 620)
+    for u in [url, diskURL] { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: u.path + end) } }
+}

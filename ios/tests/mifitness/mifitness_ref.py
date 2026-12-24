@@ -44,6 +44,16 @@ def whole(value):
     return int(value + 0.5) if value else None
 
 
+LIMITS = {"heart_rate": (30, 220), "spo2": (70, 100), "stress": (1, 100)}
+
+
+def within(kind, value):
+    low, high = LIMITS[kind]
+    if not low <= value <= high:
+        raise ValueError
+    return value
+
+
 def pulse(value):
     return value if value is not None and 30 <= value <= 220 else None
 
@@ -59,6 +69,8 @@ def read(folder):
     offsets, nights, resting, reports = {}, {}, {}, collections.defaultdict(dict)
     minutes = {"steps": {}, "distance": {}, "kcal": {}, "hr": {}}
     workouts = {}
+    single, by_minute = collections.defaultdict(dict), collections.defaultdict(dict)
+    moving, standing, vitality, load = set(), set(), {}, {}
     bad = 0
 
     def keep(name, minute, value):
@@ -69,7 +81,8 @@ def read(folder):
 
     for row in table(folder, FITNESS):
         key = row["Key"]
-        if key not in ("steps", "calories", "heart_rate", "sleep", "resting_heart_rate", "max_heart_rate", "min_heart_rate"):
+        if key not in ("steps", "calories", "heart_rate", "sleep", "resting_heart_rate", "max_heart_rate", "min_heart_rate", "single_heart_rate",
+                       "spo2", "single_spo2", "stress", "single_stress", "intensity", "valid_stand", "vitality", "training_load"):
             continue
         try:
             v = json.loads(row["Value"])
@@ -86,6 +99,20 @@ def read(folder):
                 keep("kcal", t // 60, v["calories"])
             elif key == "heart_rate":
                 keep("hr", t // 60, v["bpm"])
+            elif key.startswith("single_"):
+                kind = key[7:]
+                single[kind][t] = within(kind, v["bpm" if kind == "heart_rate" else kind])
+            elif key in ("spo2", "stress"):
+                by_minute[key][t] = within(key, v[key])
+            elif key == "intensity":
+                moving.add(t // 60)
+            elif key == "valid_stand":
+                standing.add(v["start_time"])
+            elif key == "vitality":
+                vitality[v["date_time"] // DAY] = [v.get(k) for k in (
+                    "latest_accumulated_vitality", "daily_low_intensity_vitality", "daily_medium_intensity_vitality", "daily_high_intensity_vitality")]
+            elif key == "training_load":
+                load[v["date_time"] // DAY] = [v.get(k) for k in ("current_day_train_load", "wtl_sum", "current_train_load_level")]
             elif key == "resting_heart_rate":
                 resting[v["date_time"] // DAY] = v["bpm"]
             else:
@@ -95,7 +122,7 @@ def read(folder):
         except (ValueError, KeyError, TypeError):
             bad += 1
     for row in table(folder, DAILY):
-        if row["Tag"] == "daily_report" and row["Key"] in ("steps", "calories", "heart_rate"):
+        if row["Tag"] == "daily_report" and row["Key"] in ("steps", "calories", "heart_rate", "spo2", "stress"):
             reports[int(row["Time"]) // DAY][row["Key"]] = json.loads(row["Value"])
     for row in table(folder, SPORT):
         v = json.loads(row["Value"])
@@ -108,7 +135,7 @@ def read(folder):
         return offsets[times[max(bisect.bisect_right(times, t) - 1, 0)]]
 
     # The offset of a minute is the one in use at the start of its quarter hour.
-    days = collections.defaultdict(lambda: {"tz": None, "minutes": {}, "summary": None, "sleeps": [], "workouts": []})
+    days = collections.defaultdict(lambda: {"tz": None, "minutes": {}, "summary": None, "sleeps": [], "workouts": [], "readings": [], "moving": []})
     for i, name in enumerate(("steps", "distance", "kcal", "hr")):
         for minute, value in sorted(minutes[name].items()):
             local = minute + offset(minute // 15 * 900)
@@ -142,6 +169,28 @@ def read(folder):
             "speed": [positive(v.get(k)) for k in ("avg_speed", "max_speed")], "effect": [positive(v.get(k)) for k in ("train_effect", "anaerobic_train_effect")],
             "vo2": whole(v.get("vo2_max")), "recovery": whole(v.get("recover_time")), "load": whole(v.get("train_load"))})
 
+    for kind in LIMITS:
+        found = dict(single[kind])
+        for t, value in by_minute[kind].items():
+            if not any(s // 60 == t // 60 for s in single[kind]):
+                found[t] = value
+        for t, value in found.items():
+            days[(t + offset(t) * 60) // DAY]["readings"].append([t, kind, value])
+    stood = collections.defaultdict(int)
+    for t in standing:
+        local = t + offset(t) * 60
+        stood[local // DAY] |= 1 << (local % DAY // 3600)
+    moved = collections.defaultdict(set)
+    for minute in moving:
+        local = minute + offset(minute // 15 * 900)
+        moved[local // 1440].add(local % 1440)
+
+    def spread(day, report, kind):
+        if kind in report:
+            return [report[kind][f"{k}_{kind}"] for k in ("avg", "min", "max")]
+        values = [r[2] for r in day["readings"] if r[1] == kind]
+        return [int(sum(values) / len(values) + 0.5), min(values), max(values)] if values else [None] * 3
+
     matching = 0
     for index in set(days) | set(reports) | set(resting):
         day, report = days[index], reports.get(index, {})
@@ -156,7 +205,11 @@ def read(folder):
             "kcal": report["calories"]["calories"] if "calories" in report else total[2],
             "resting": resting.get(index, pulse(heart.get("avg_rhr"))),
             "hr": [pulse(heart.get("avg_hr")) or (int(sum(beats) / len(beats) + 0.5) if beats else None),
-                   pulse(heart.get("max_hr")) or max(beats, default=None), pulse(heart.get("min_hr")) or min(beats, default=None)]}
+                   pulse(heart.get("max_hr")) or max(beats, default=None), pulse(heart.get("min_hr")) or min(beats, default=None)],
+            "spo2": spread(day, report, "spo2"), "stress": spread(day, report, "stress"), "stood": stood.get(index),
+            "vitality": vitality.get(index, [None] * 4), "load": load.get(index, [None] * 3)}
+        day["readings"].sort()
+        day["moving"] = sorted(moved[index]) if day["minutes"] else []
         if "steps" in report:
             matching += report["steps"]["steps"] == (total[0] or 0)
     return {"days": {str(k): v for k, v in days.items()}, "bad": bad,
@@ -236,14 +289,39 @@ def make(folder):
             add(fitness, "sleep", nap + 2400, value={**night, "bedtime": nap, "wake_up_time": nap + 2400, "has_stage": False, "has_rem": False, "items": [],
                                                      "sleep_deep_duration": 0, "sleep_light_duration": 0, "sleep_rem_duration": 0,
                                                      "sleep_awake_duration": 0, "awake_count": 0, "duration": 40})
+        # Readings started by hand: twice in the copy, to the second and by the minute. On day 3 only the latter.
+        if n in (0, 3, 8):
+            for kind, value in (("spo2", 95 + n % 4), ("stress", 20 + n)):
+                for t, v in ((midnight + 40_007, value), (midnight + 61_213, value + 1)):
+                    if n != 3:
+                        add(fitness, "single_" + kind, t, value={"time": t, kind: v})
+                    add(fitness, kind, t // 60 * 60, value={"time": t // 60 * 60, kind: v})
+                if n != 8:  # no report: the readings themselves
+                    add(daily, "daily_report", kind, index * DAY, value={
+                        f"avg_{kind}": value + 1, f"max_{kind}": value + 1, f"min_{kind}": value, f"latest_{kind}": {kind: value, "time": 0}})
+        for s in range(0, 40, 8) if n in (2, 9) else []:
+            add(fitness, "single_heart_rate", midnight + 50_000 + s, value={"time": midnight + 50_000 + s, "bpm": 70 + s})
+        # Medium intensity or more. On day 9 also in the hours that come twice.
+        for m in (*range(615, 640), *(range(1000, 1010) if n % 2 else ())):
+            add(fitness, "intensity", midnight + m * 60, value={"time": midnight + m * 60})
+        for h in (8, 9, 13 + n % 3, 20):
+            if n != 9 or h < 18:
+                add(fitness, "valid_stand", midnight + h * 3600, value={"start_time": midnight + h * 3600, "end_time": midnight + h * 3600 + 3600})
+        add(fitness, "vitality", index * DAY, value={"date_time": index * DAY, "latest_accumulated_vitality": 12 + n, "suggested_activity_type": 1,
+                                                     "daily_low_intensity_vitality": n % 3, "daily_medium_intensity_vitality": 4, "daily_high_intensity_vitality": 0})
+        if n >= 5:
+            add(fitness, "training_load", index * DAY, value={"date_time": index * DAY, "wtl_sum": 30 + n, "current_train_load_level": 1,
+                                                              **({"current_day_train_load": 7} if n % 2 else {})})
         # Keys Freeband doesn't read.
-        add(fitness, "vitality", index * DAY, value={"date_time": index * DAY, "latest_accumulated_vitality": 12})
-        add(fitness, "single_spo2", midnight + 40_000, value={"time": midnight + 40_000, "spo2": 97})
+        add(fitness, "weight", midnight + 30_000, value={"time": midnight + 30_000, "weight": 70.5, "bmi": 22.1})
+    # The band lay in a drawer: a day with only a vitality isn't a day.
+    add(fitness, "vitality", (first + 20) * DAY, value={"date_time": (first + 20) * DAY, "latest_accumulated_vitality": 3})
 
     # Rows that can't be used.
     fitness.append(["steps", 12, '{"time":12,"steps":5,"distance":3,"calories":0}'])
     fitness.append(["sleep", first * DAY, '{"bedtime":17672'])
     fitness.append(["heart_rate", first * DAY, '{"time":0,"type":0}'])
+    fitness.append(["single_spo2", first * DAY + 30_000, json.dumps({"time": first * DAY + 30_000, "spo2": 12})])
 
     base = {"timezone": 22, "avg_hrm": 118, "max_hrm": 151, "min_hrm": 0, "calories": 210, "total_cal": 260, "train_effect": 2.3,
             "anaerobic_train_effect": 0, "vo2_max": 0, "recover_time": 14, "train_load": 61, "vitality": 9, "did": "made-up", "sport_type": 2}
@@ -362,6 +440,10 @@ def report(folder):
           "without stages", sum(s["deep"] is None for d in days for s in d["sleeps"]),
           "staged without REM", sum(s["deep"] is not None and s["rem"] is None for d in days for s in d["sleeps"]))
     print("resting heart rate on", sum(d["summary"]["resting"] is not None for d in days), "days, workouts", sum(len(d["workouts"]) for d in days))
+    print("days with hours stood", sum(d["summary"]["stood"] is not None for d in days), "vitality", sum(d["summary"]["vitality"][0] is not None for d in days),
+          "load", sum(d["summary"]["load"][1] is not None for d in days), "blood oxygen", sum(d["summary"]["spo2"][0] is not None for d in days),
+          "stress", sum(d["summary"]["stress"][0] is not None for d in days), "moving minutes", sum(bool(d["moving"]) for d in days))
+    print("readings", dict(collections.Counter(r[1] for d in days for r in d["readings"])))
 
 
 if __name__ == "__main__":

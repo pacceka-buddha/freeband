@@ -78,7 +78,7 @@ final class MinuteDay {
         spo2 = Data()
         stress = Data()
         energy = Data()
-        activity = Data()
+        activity = d.records.moving == nil ? Data() : Packed.pack8(d.records.activityLevels)
         sourceFileIDs = [ImportSource.miFitness]
         recordCount = d.recordCount
         updatedAt = Date()
