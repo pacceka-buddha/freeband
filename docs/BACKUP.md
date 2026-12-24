@@ -20,7 +20,7 @@ The file isn't encrypted. It holds health data and the band's Bluetooth address.
 
 ## 2. The file
 
-A zip named `freeband-backup-<date>.zip` with one deflated entry, `freeband.jsonl`: UTF-8, one JSON object a line, `\n` after each. Each object has one key that says what it is.
+A zip named `freeband-backup-<date>.zip` (the day it was made, in the phone's time zone) with one deflated entry, `freeband.jsonl`: UTF-8, one JSON object a line, `\n` after each. Each object has one key that says what it is.
 
 | Key | Value |
 |---|---|

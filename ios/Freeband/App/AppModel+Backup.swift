@@ -18,7 +18,7 @@ extension AppModel {
             defer { self.ingestBusy = false }
             Self.discardBackupFile()
             try FileManager.default.createDirectory(at: Self.backupFolder, withIntermediateDirectories: true)
-            let day = Date().formatted(.iso8601.year().month().day())
+            let day = DayKey.current().string
             let url = Self.backupFolder.appendingPathComponent("freeband-backup-\(day).zip")
             let started = Date()
             do {
