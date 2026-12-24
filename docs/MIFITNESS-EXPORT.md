@@ -161,13 +161,13 @@ How Freeband reads it:
 - The database and its `-wal` are copied to a temporary folder first and only the copy is opened. Mi Fitness may be writing: when size or date changed during the copying, it is copied again. The copy is deleted at once.
 - Nothing is ever written to Mi Fitness's folder.
 - Or the user zips the `DataBase` folder in the Files app and picks the zip like Xiaomi's copy. It is read once; of several accounts the one with the largest database counts.
-- **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. Probably because the app's bundle id is not the one it was signed with: LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there). [UNVERIFIED] for Freeband. That needs a private class, so it is not in the app. The zip is the way for such copies.
+- **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. The app's bundle id is not the one it was signed with there [MEASURED], and LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there) [CODE]. Tried in a test build: the browser took the signed id and Open still did nothing [MEASURED], so the cause is not known. The zip is the way for such copies.
 - "Remove imported history" and "Delete data on this phone" also forget the folder, or the days would come back.
 
 To check on a device:
 
 - [UNVERIFIED] That the bookmark still opens the folder after the app, and the iPhone, were restarted, and after Mi Fitness updated.
-- Time to read 58 MB on an iPhone.
+- That Open works for the folder in a copy from TestFlight.
 - How soon Mi Fitness writes a synced night into the database.
 
 ## 9. Tried on a device
@@ -180,7 +180,9 @@ To check on a device:
 - The file picker opens in the re-signed copy, and the zip can be shared from Files.
 - The band had no records for the imported days, so "the band's own data wins" is checked by the tests only.
 
+The `DataBase` folder as a zip, same iPhone and day, into a store that already had the copy: 369 days, 370 sleeps and 29 workouts from 290,882 rows, none unreadable, steps equal to Mi Fitness's own on 360 of 360 days. Read in 1.0 s, stored in 1.2 s. 9 days were new or changed, as this repo's Python reading of the same database says: 5 after the copy's last day and 4 that the folder knew more of.
+
 Still to check:
 
-- Time and memory of a full import on an iPhone.
+- Memory of a full import on an iPhone.
 - A copy from another band, another region, and one with a trip across time zones in it.
