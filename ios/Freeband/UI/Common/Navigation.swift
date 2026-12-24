@@ -21,8 +21,12 @@ enum Route: Hashable {
     case profile
     case webhooks
     case shortcuts
-    case importHistory
-    case backup
+    case data
+    case dataIn
+    case dataFrom(DataSource)
+    case dataOut
+    case fullBackup
+    case importedDays
     case diagnostics
     case about
 }
@@ -58,7 +62,10 @@ final class AppRouter: ObservableObject {
     /// A file another app shared with Freeband: opens the screen that reads it.
     func open(_ file: URL) {
         openedFiles = [file]
-        bandPath = [.settings, FreebandBackup.isBackup(file) ? .backup : .importHistory]
+        // An open page takes it where it is.
+        if case .dataFrom = bandPath.last {} else {
+            bandPath = [.settings, .data, .dataIn, .dataFrom(FreebandBackup.isBackup(file) ? .freeband : .xiaomi)]
+        }
         tab = .band
     }
 
@@ -121,8 +128,12 @@ private struct RouteView: View {
         case .profile: ProfileView()
         case .webhooks: WebhooksView()
         case .shortcuts: ShortcutsView()
-        case .importHistory: MiFitnessImportView()
-        case .backup: BackupView()
+        case .data: DataView()
+        case .dataIn: DataInView()
+        case .dataFrom(let source): DataSourceView(source: source)
+        case .dataOut: DataOutView()
+        case .fullBackup: FullBackupView()
+        case .importedDays: ImportedDaysView()
         case .diagnostics: DiagnosticsView()
         case .about: AboutView()
         case .aboutBand(let id): AboutBandView(bandID: id)

@@ -134,8 +134,11 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 
 ### On the screens
 
-- Settings › Data › "Import Mi Fitness history" takes the folder on the iPhone (section 8), and Xiaomi's zip with its password or the unlocked CSV files. The zip can also be shared to Freeband from Files or Mail, which doesn't need the file browser. iOS hands over a copy, and it is deleted once it has been read.
-- The result gives the days, sleeps and workouts, and on how many days the minutes add up to Xiaomi's own steps. It also says whether Freeband will look for newer days by itself.
+- Everything is under Settings › Data › "Import and backup". It asks one question a page: bring data in or save it, then where the data is ("Mi Fitness on this iPhone", "Another Freeband", "A copy from Xiaomi"). Each of those pages has short steps and one button.
+- The page only decides which steps are shown. Any page reads any file Freeband knows: a backup (`docs/BACKUP.md`), Xiaomi's zip or the unlocked CSV files, or a zip of the folder (section 8). The password is asked for only when the file is locked, and the band only when there is more than one.
+- A file can also be shared to Freeband from Files or Mail, which doesn't need the file browser; it is read when "Import" is pressed. iOS hands over a copy, and it is deleted once it has been read.
+- The result gives the number of new days. When all of them are new it also gives the sleeps and workouts; otherwise how many days got more data and how many were looked at. On how many days the minutes add up to Xiaomi's own steps is in the log.
+- "Imported days", on the first page, has how many there are and takes them out again.
 - Today, a night and a workout say "Imported from Mi Fitness". A day the band recorded a part of says "Partly imported".
 - Today, Sleep and Trends wait with "Updating your history…" while the days go in or all files are parsed again. [MEASURED] 620 made-up days, optimised build in the simulator on a Bitrise M2 Pro, 2026-12-24: with two years of Trends open the screens were drawn again after every step, the import took 16 s instead of 1.7 s and the app stopped 38 times, for up to 1.1 s. Waiting: 2.5 s, two pauses, the longest 0.33 s. Most of the cost of a redraw is fetching the daily summaries and sleeps again (about 0.1 s) and drawing the charts, not the calculations (under 0.02 s).
 - The calendar button beside the arrows on Today and Sleep goes to any date.
@@ -168,8 +171,8 @@ How Freeband reads it:
 - Nothing is ever written to Mi Fitness's folder.
 - Or the user zips the `DataBase` folder in the Files app and picks the zip like Xiaomi's copy. It is read once; of several accounts the one with the largest database counts.
 - **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. The app's bundle id is not the one it was signed with there [MEASURED], and LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there) [CODE]. Tried in a test build: the browser took the signed id and Open still did nothing [MEASURED]. The README of github.com/VoidyWay/FilePickerFixer has the likely reason: the browser hands over a bookmark made for the bundle id, and the file provider service, which is not in the app, looks it up for the signed id. For a file the app can ask for a copy instead; iOS makes no copies of folders. So code in the app can't mend it, but signing can: the bundle id has to be the certificate's app id, or the profile a wildcard one (that README; a comment in github.com/claration/Feather issue 610 says the same). [MEASURED] iPhone, 2026-12-24: signed in Feather with the certificate's own app id (a fixed one) as the identifier, Open takes the folder. A wildcard profile is [UNVERIFIED] for Freeband. A copy signed with another identifier than before installs as another, empty app. Where the ids don't match, the zip is the way.
-- **The import screen shows the way that works in the copy it runs in.** Copies from the App Store and TestFlight, and copies signed with their own id, offer the folder and don't mention the zip. A copy signed with another app's id offers "Choose DataBase.zip" with the steps to make it, and not the folder. It knows from the provisioning profile inside the app (`embedded.mobileprovision`, a property list with `application-identifier` in it), which App Store and TestFlight copies don't have (`SignedCopy.swift`). A profile that is missing or can't be read counts as fine. Both kinds of copy read both files.
-- "Remove imported history" and "Delete data on this phone" also forget the folder, or the days would come back.
+- **"Mi Fitness on this iPhone" shows the way that works in the copy it runs in.** Copies from the App Store and TestFlight, and copies signed with their own id, offer the folder and don't mention the zip. A copy signed with another app's id has the steps to make `DataBase.zip` and "Choose file", and not the folder. It knows from the provisioning profile inside the app (`embedded.mobileprovision`, a property list with `application-identifier` in it), which App Store and TestFlight copies don't have (`SignedCopy.swift`). A profile that is missing or can't be read counts as fine. Both kinds of copy read both files.
+- "Remove imported days" and "Delete data on this phone" also forget the folder, or the days would come back. "Stop reading Mi Fitness" forgets the folder and keeps the days.
 
 To check on a device:
 
@@ -181,7 +184,7 @@ To check on a device:
 
 [MEASURED] iPhone with a Smart Band 9 (`M2345B1`, firmware 3.1.35), a re-signed test build, 2026-12-24, with a real copy of 619 days:
 
-- A wrong password is refused, the right one imports. The same copy again gives "Nothing new in this copy".
+- A wrong password is refused, the right one imports. The same copy again gives nothing new.
 - The days read back from the app's own backup file are the same as this repo's Python reading of the copy: 3,577,201 values (minutes, totals, sleeps, readings), none different; workouts were compared by number only.
 - Every day has a strain score; 571 have a sleep score and 570 a recovery score, of 577 days with a sleep.
 - The file picker opens in the re-signed copy, and the zip can be shared from Files.

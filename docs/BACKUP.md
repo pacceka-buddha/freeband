@@ -1,6 +1,6 @@
 # Moving everything to another Freeband
 
-Settings › Data › "Move or back up all data" writes one file with everything Freeband keeps, and reads such a file back: on a new iPhone, in another copy of the app, or after deleting data. This is the app's own format, so everything here is `[CODE]` (`FreebandBackup.swift`, `BackupStore.swift`).
+Settings › Data › "Import and backup" writes one file with everything Freeband keeps ("Save my data" › "Full backup"), and reads such a file back ("Bring data in"): on a new iPhone, in another copy of the app, or after deleting data. This is the app's own format, so everything here is `[CODE]` (`FreebandBackup.swift`, `BackupStore.swift`).
 
 ## 1. What is in it
 
@@ -50,7 +50,12 @@ Nothing is stored unless the whole file could be read: the zip's CRC, the first 
 - Then the new files are parsed, the imported days applied and every day scored.
 - Reading the same file again changes nothing.
 
-On the screens: Settings › Data › "Move or back up all data". On a new iPhone the first screen has "Restore from a file", because the settings open only after setup; the band's key is asked for afterwards or can wait. A backup shared to Freeband from Files, Mail or AirDrop opens the same place, and is read when "Import this file" is pressed.
+On the screens (Settings › Data › "Import and backup"):
+
+- "Save my data" has the full backup and the readings as CSV or JSON. The finished backup goes straight to the share sheet; the date under "Last backup" changes only when it was really sent or saved somewhere.
+- "Bring data in" › "Another Freeband" reads a backup. So does every other import page: Freeband looks at the file, not at the way the user came (`docs/MIFITNESS-EXPORT.md` section 7).
+- On a new iPhone the first screen has "Bring my data over" with the same page, because the settings open only after setup; the band's key is asked for afterwards or can wait.
+- A backup shared to Freeband from Files, Mail or AirDrop opens that page too, and is read when "Import" is pressed.
 
 ## 4. Tried on a device
 

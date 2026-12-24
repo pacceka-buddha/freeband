@@ -9,7 +9,9 @@ import UserNotifications
 /// What an import found and did, for the screen.
 struct ImportOutcome: Equatable {
     var days: Int
+    /// New ones and ones that got more data.
     var changedDays: Int
+    var newDays: Int
     var sleeps: Int
     var workouts: Int
     var first: DayKey?
@@ -19,9 +21,10 @@ struct ImportOutcome: Equatable {
     /// From Mi Fitness's database on this iPhone, not from Xiaomi's copy.
     var isFromPhone: Bool
 
-    init(_ found: MiFitnessImport, changedDays: Int) {
+    init(_ found: MiFitnessImport, changedDays: Int, newDays: Int) {
         days = found.days.count
         self.changedDays = changedDays
+        self.newDays = newDays
         sleeps = found.sleepCount
         workouts = found.workoutCount
         isFromPhone = found.isFromPhone
@@ -29,6 +32,19 @@ struct ImportOutcome: Equatable {
         last = found.days.last?.day
         reportedStepDays = found.reportedStepDays
         matchingStepDays = found.matchingStepDays
+    }
+}
+
+/// What an import brought, for the page that asked for it.
+enum DataImported {
+    case miFitness(ImportOutcome)
+    case backup(RestoreOutcome)
+
+    var changedAnything: Bool {
+        switch self {
+        case .miFitness(let days): days.changedDays > 0
+        case .backup(let everything): everything.changedAnything
+        }
     }
 }
 
@@ -58,11 +74,10 @@ final class AppModel: ObservableObject {
     var historyJobs = 0 {
         didSet { if isFillingHistory != (historyJobs > 0) { isFillingHistory = historyJobs > 0 } }
     }
-    /// The running or latest Mi Fitness import (Settings).
-    let historyImport = FileJob<ImportOutcome>()
-    /// The backup being written (its file, to share) and the one being read.
+    /// The running or latest import, from Mi Fitness or a backup (Settings › Import and backup).
+    let dataImport = FileJob<DataImported>()
+    /// The backup being written: its file, to share.
     let backupExport = FileJob<URL>()
-    let backupRestore = FileJob<RestoreOutcome>()
     /// Mi Fitness's folder on this iPhone, once chosen (AppModel+MiFitnessFolder.swift).
     @Published var miFitnessFolder: ChosenFolder? {
         didSet { if !isDemo { ChosenFolder.save(miFitnessFolder) } }
@@ -732,6 +747,7 @@ final class AppModel: ObservableObject {
         // Until the scores are there too.
         if !quietly { historyJobs += 1 }
         defer { if !quietly { historyJobs -= 1 } }
+        let before = importedDays(bandID)
         let changed = try await holdingIngest(quietly: quietly) {
             guard self.band(bandID) != nil else { throw CancellationError() }
             let changed = await self.ingest.store(imported: found.days, bandID: bandID) { progress(0.6 + $0 * 0.2) }
@@ -740,7 +756,7 @@ final class AppModel: ObservableObject {
             return changed
         }
         await scoresSettled { progress(0.9 + $0 * 0.1) }
-        let outcome = ImportOutcome(found, changedDays: changed)
+        let outcome = ImportOutcome(found, changedDays: changed, newDays: max(0, importedDays(bandID) - before))
         link.note(String(format: "import: %d days (%d new or changed), %d sleeps, %d workouts, %d rows (%d unreadable), steps match on %d of %d days, read %.1f s, stored %.1f s",
                          outcome.days, changed, outcome.sleeps, outcome.workouts, found.rows, found.badRows,
                          outcome.matchingStepDays, outcome.reportedStepDays, readAt.timeIntervalSince(started), Date().timeIntervalSince(readAt)))
@@ -749,10 +765,19 @@ final class AppModel: ObservableObject {
 
     /// The same, as a job the import screen follows.
     func startHistoryImport(_ files: [URL], password: String?, for bandID: UUID) {
-        historyImport.run(explain: Self.importProblem) { [weak self] progress in
+        dataImport.run(explain: Self.importProblem) { [weak self] progress in
             guard let self else { throw CancellationError() }
-            return try await self.importHistory(files, password: password, for: bandID, progress: progress)
+            return .miFitness(try await self.importHistory(files, password: password, for: bandID, progress: progress))
         }
+    }
+
+    /// What went wrong last time isn't about the next try.
+    func forgetImportProblem() {
+        if case .failed = dataImport.state { dataImport.state = .idle }
+    }
+
+    private func importedDays(_ bandID: UUID) -> Int {
+        (try? context.fetchCount(FetchDescriptor<ImportedDay>(predicate: #Predicate { $0.bandID == bandID }))) ?? 0
     }
 
     private static func importProblem(_ error: Error) -> String {

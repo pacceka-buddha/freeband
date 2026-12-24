@@ -34,7 +34,7 @@ extension AppModel {
     }
 
     func startRestore(_ file: URL) {
-        backupRestore.run(explain: Self.backupProblem) { [weak self] progress in
+        dataImport.run(explain: Self.backupProblem) { [weak self] progress in
             // iOS made this copy for Freeband alone.
             defer { PickedFiles.discard([file]) }
             guard let self, !self.ingestBusy, !self.isDemo else { throw CancellationError() }
@@ -70,7 +70,7 @@ extension AppModel {
             self.link.note(String(format: "restore: %d new bands, %d files, %d imported days, %d readings, %d scores, read %.1f s, stored %.1f s",
                                   outcome.newBands, outcome.files, outcome.importedDays, outcome.readings + outcome.samples, outcome.scores,
                                   read.timeIntervalSince(started), Date().timeIntervalSince(read)))
-            return outcome
+            return .backup(outcome)
         }
     }
 
