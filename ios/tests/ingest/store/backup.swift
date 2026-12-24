@@ -142,7 +142,8 @@ func runBackups(files: [Data]) async {
     let night = today.start(offsetMinutes: 180)
     let old = DayKey(string: "2025-09-01")!.start(offsetMinutes: 180)
     _ = await ingest.store(imported: [
-        importedDay("2025-09-01", minutes: [600: (50, 90)], steps: 4321, sleep: (old.addingTimeInterval(-3600), old.addingTimeInterval(20_000))),
+        importedDay("2025-09-01", minutes: [600: (50, 90)], steps: 4321, sleep: (old.addingTimeInterval(-3600), old.addingTimeInterval(20_000)),
+                    readings: [(old.addingTimeInterval(36_007), "spo2", 97)], moving: [600]),
         importedDay("2025-10-14", minutes: [1: (7, 60), 1439: (8, 61)], steps: 100),
     ], bandID: mine.id)
     await ingest.applyImports()
@@ -157,6 +158,7 @@ func runBackups(files: [Data]) async {
     check("there are scores to carry", count(DailyScore.self, ctx) > 0)
     let before = carried(ctx)
     let screens = snapshot(ctx, mine.id)
+    check("a reading of the import among them", screens.contains { $0.contains(" spo2 97 ") })
 
     let url = folder.appendingPathComponent("full.zip")
     do {
