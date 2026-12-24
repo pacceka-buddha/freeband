@@ -7249,6 +7249,216 @@
         }
       }
     },
+    "Watch face %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran %@"
+          }
+        }
+      }
+    },
+    "%@ is deleted from the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan silindi."
+          }
+        }
+      }
+    },
+    "The band now shows %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant artık %@ kadranını gösteriyor."
+          }
+        }
+      }
+    },
+    "The band refused to delete %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranını silmeyi reddetti."
+          }
+        }
+      }
+    },
+    "The band refused to show %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranını göstermeyi reddetti."
+          }
+        }
+      }
+    },
+    "The band didn't answer, and still has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi, %@ kadranı hâlâ bantta."
+          }
+        }
+      }
+    },
+    "The band didn't answer, and isn't showing %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi ve %@ kadranını göstermiyor."
+          }
+        }
+      }
+    },
+    "The band answered, but still has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi, ama %@ kadranı hâlâ bantta."
+          }
+        }
+      }
+    },
+    "The band answered, but isn't showing %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi, ama %@ kadranını göstermiyor."
+          }
+        }
+      }
+    },
+    "The band's list couldn't be read after the change. Read it again to see whether it worked.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklikten sonra bandın listesi okunamadı. İşe yarayıp yaramadığını görmek için listeyi yeniden oku."
+          }
+        }
+      }
+    },
+    "The band no longer has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kadranı artık bantta yok."
+          }
+        }
+      }
+    },
+    "The band is showing %@ now, so it can't be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şu anda %@ kadranını gösteriyor, bu yüzden silinemez."
+          }
+        }
+      }
+    },
+    "%@ is built into the band and can't be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bandın kendi kadranı, silinemez."
+          }
+        }
+      }
+    },
+    "Freeband doesn't understand the band's list of watch faces. The log in Diagnostics has it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın kadran listesini anlayamadı. Liste, Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "The band refused to list its watch faces (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kadranlarını listelemeyi reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "Tap a face to show it on the band. The face on show and the ones built into the band have no bin: they can't be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta göstermek için bir kadrana dokun. Gösterilen kadranın ve bandın kendi kadranlarının yanında çöp kutusu yok: silinemezler."
+          }
+        }
+      }
+    },
+    "On the band now": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu anda bantta"
+          }
+        }
+      }
+    },
+    "Read the list again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listeyi yeniden oku"
+          }
+        }
+      }
+    },
+    "Delete %@ from the band?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan silinsin mi?"
+          }
+        }
+      }
+    },
+    "Delete %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sil: %@"
+          }
+        }
+      }
+    },
+    "Freeband can't put it back. To have it again, install it with Mi Fitness.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband onu geri yükleyemez. Yeniden istersen Mi Fitness ile yükle."
+          }
+        }
+      }
+    },
     "Checking the model and firmware…": {
       "localizations": {
         "tr": {

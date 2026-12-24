@@ -38,6 +38,7 @@ Read your Xiaomi Smart Band 9, 10 / 10 Pro, Redmi Watch 5 Active or Xiaomi Watch
 | One file with everything Freeband keeps, to move to another iPhone or as a backup ([docs/BACKUP.md](docs/BACKUP.md)) | written on an iPhone from 619 imported days and read back into the same app and into an empty copy on the same iPhone; not tried on a second phone yet |
 | The account server (REST API, web panel, invites) | removed on 2026-11-14: nobody used it. The website stays |
 | Health monitoring settings on the band: heart rate interval, heart rate during sleep, blood oxygen, all-day stress (Band tab) | reading verified on a Band 10 Pro (firmware 3.201.026), and writing the heart rate interval; the other writes not tried yet |
+| Watch faces on a Smart Band 9: list the installed ones, show another, delete one after a question (Band tab) ([docs/WATCH-FACES.md](docs/WATCH-FACES.md)) | implemented and tested with made-up answers; not tried on a band yet. The other models don't show it |
 | [Sleep stage inspection, daily score changes and interactive trends](docs/DESIGN-REVIEW.md) | tested in the simulator with synthetic data |
 | [Notification sharing and reconnection](docs/RELIABILITY.md) | Freeband test message acknowledged on a Band 10 Pro. Locked-phone delivery from other apps still needs field checks |
 | [Freeband Scores](docs/FREEBAND-SCORES.md) | manual watch face updates verified on Smart Band 10 Pro Global with firmware 3.201.026. A transfer may require a retry |
