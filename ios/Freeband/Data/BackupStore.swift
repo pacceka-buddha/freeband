@@ -221,6 +221,16 @@ struct BackupStore {
                 bands.append(new)
                 outcome.newBands += 1
             }
+            // Its entries in Apple Health are found again instead of being written next to the old ones.
+            if let name = row.healthNamespace {
+                let band = match ?? new
+                if band.healthExportNamespace == nil {
+                    band.healthExportNamespace = name
+                    // They may be there already, with versions nothing here remembers.
+                    (try? HealthExportSettings.current(context))?.raiseVersions()
+                }
+                if band.healthExportNamespace == name { band.healthExportSince = nil }
+            }
             let id = (match ?? new).id
             ids[row.id] = id
             if !outcome.bands.contains(id) { outcome.bands.append(id) }
@@ -244,7 +254,7 @@ struct BackupStore {
 private extension FreebandBackup.BandRow {
     init(_ b: Band) {
         self.init(id: b.id, name: b.name, model: b.model, mac: b.mac, addedAt: b.addedAt, lastSyncAt: b.lastSyncAt,
-                  lastBattery: b.lastBattery, firmware: b.firmware, hardwareModel: b.hardwareModel)
+                  lastBattery: b.lastBattery, firmware: b.firmware, hardwareModel: b.hardwareModel, healthNamespace: b.healthExportNamespace)
     }
 }
 

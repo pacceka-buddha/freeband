@@ -53,7 +53,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Freeband uses Bluetooth to talk directly to the band on your wrist.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband does not read health data.</string>
+	<string>Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband reads back only the entries it wrote itself.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Freeband writes your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health when you choose to export them.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

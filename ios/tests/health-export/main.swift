@@ -1,109 +1,107 @@
 import Foundation
 
-func check(_ condition: @autoclosure () -> Bool, _ message: String) {
-    if !condition() { fatalError(message) }
+// The export's plan and mapping without a store: what is written, corrected and removed, and which
+// samples a day gives. All values are made up.
+
+var failures = 0
+func check(_ name: String, _ ok: Bool) {
+    if !ok { failures += 1 }
+    print("\(ok ? "ok  " : "FAIL") \(name)")
 }
 
 let namespace = UUID(uuidString: "A75B0BF5-4F98-4FF1-B70D-EA7A1993F44E")!
-let start = Date(timeIntervalSince1970: 1_700_000_000)
-func sample(_ value: Int) -> HealthExportSample {
-    HealthExportSample(namespace: namespace, kind: .steps, start: start, end: start.addingTimeInterval(60), value: value)
+let day = DayKey(string: "2025-05-05")!
+let start = day.start(offsetMinutes: 120)
+func at(_ minute: Int) -> Date { start.addingTimeInterval(TimeInterval(minute * 60)) }
+func steps(_ minute: Int, _ value: Int) -> HealthExportSample {
+    HealthExportSample(namespace: namespace, kind: .steps, start: at(minute), end: at(minute + 1), value: value)
 }
-func scope(_ authoritative: Bool) -> HealthExportScope {
-    HealthExportScope(namespace: namespace, kind: .steps, start: start, end: start.addingTimeInterval(60), authoritative: authoritative)
+let whole = [HealthExportScope(kind: .steps, start: start, end: at(1440))]
+func saved(_ entries: [HealthExportEntry]) -> [HealthExportEntry] {
+    entries.map { var e = $0; e.state = e.state == .deletePending ? .deleted : .saved; return e }
 }
+typealias Plan = HealthExportPlanner
 
-let first = try HealthExportPlanner.reconcile(samples: [sample(10)], entries: [], scopes: [scope(true)])
-check(first.changes == [.save(sample(10), version: 1)], "new sample")
-let retry = try HealthExportPlanner.reconcile(samples: [sample(10)], entries: first.entries, scopes: [scope(true)])
-check(retry.changes == first.changes, "interrupted save must keep its version")
-var saved = first.entries
-saved[0].state = .saved
-let unchanged = try HealthExportPlanner.reconcile(samples: [sample(10)], entries: saved, scopes: [scope(true)])
-check(unchanged.changes.isEmpty, "unchanged sample must not be resent")
-let corrected = try HealthExportPlanner.reconcile(samples: [sample(12)], entries: saved, scopes: [scope(true)])
-check(corrected.changes == [.save(sample(12), version: 2)], "correction increments version")
-let partial = try HealthExportPlanner.reconcile(samples: [], entries: saved, scopes: [scope(false)])
-check(partial.changes.isEmpty, "incomplete source must not delete")
-let removed = try HealthExportPlanner.reconcile(samples: [], entries: saved, scopes: [scope(true)])
-check(removed.changes == [.delete(identifier: sample(10).identifier, kind: .steps)], "authoritative removal")
-let resumed = try HealthExportPlanner.reconcile(samples: [], entries: removed.entries, scopes: [scope(true)])
-check(resumed.changes == removed.changes, "interrupted deletion must retry")
-var suppressed = saved
-suppressed[0].state = .suppressed
-let deletedLocally = try HealthExportPlanner.reconcile(samples: [sample(10)], entries: suppressed, scopes: [scope(true)])
-check(deletedLocally.changes.isEmpty, "local deletion suppresses re-export")
-check(!sample(10).identifier.contains(":"), "identifier contains no MAC address")
-var minutes = MinuteSeries(day: DayKey(index: 20_000), tzOffsetMinutes: 120)
-minutes.steps[0] = 15
-minutes.heartRate[0] = 75
-minutes.spo2[0] = 97
-minutes.steps[1] = 0
-minutes.heartRate[1] = 255
-check(HealthExportMapping.minutes(minutes, namespace: namespace, eligible: false).isEmpty, "ineligible or demo input")
-let mapped = HealthExportMapping.minutes(minutes, namespace: namespace, eligible: true)
-check(mapped.count == 3, "only valid nonzero values are mapped")
-check(mapped[0].start == DayKey(index: 20_000).start(offsetMinutes: 120), "source offset determines instant")
-check(mapped[0].end.timeIntervalSince(mapped[0].start) == 60, "steps cover one minute")
-check(mapped.contains { $0.kind == .heartRate && $0.start == $0.end }, "heart rate is a point sample")
-check(mapped.contains { $0.kind == .oxygen && $0.start == $0.end && $0.value == 97 }, "oxygen is a point sample")
-let stages = [StageSegment(start: start, minutes: 2, stage: .light),
-              StageSegment(start: start.addingTimeInterval(120), minutes: 1, stage: .deep),
-              StageSegment(start: start.addingTimeInterval(180), minutes: 1, stage: .unknown),
-              StageSegment(start: start.addingTimeInterval(240), minutes: 2, stage: .light)]
-let sleep = HealthExportMapping.sleep(stages, bed: start, wake: start.addingTimeInterval(360),
-                                      namespace: namespace, eligible: true)
-check(sleep.count == 3 && sleep[0].start == start && sleep[0].end == start.addingTimeInterval(120)
-      && sleep[1].start == start.addingTimeInterval(120) && sleep[2].start == start.addingTimeInterval(240),
-      "sleep stages use segments and preserve gaps")
-check(HealthExportMapping.sleep(stages, bed: start, wake: start.addingTimeInterval(360), namespace: namespace, eligible: false).isEmpty,
-      "ineligible sleep is not exported")
-do {
-    _ = try HealthExportPlanner.reconcile(samples: [sample(10), sample(12)], entries: [], scopes: [scope(true)])
-    fatalError("conflicting samples must not share an identifier")
-} catch HealthExportPlanner.PlanError.duplicateIdentifier { }
-do {
-    _ = try HealthExportPlanner.reconcile(samples: [], entries: saved, scopes: [scope(true), scope(true)])
-    fatalError("overlapping scopes must be rejected")
-} catch HealthExportPlanner.PlanError.overlappingScopes { }
-let otherNamespace = UUID()
-let unrelatedScope = HealthExportScope(namespace: otherNamespace, kind: .steps, start: start,
-                                       end: start.addingTimeInterval(60), authoritative: true)
-let unrelated = try HealthExportPlanner.reconcile(samples: [], entries: saved, scopes: [unrelatedScope])
-check(unrelated.changes.isEmpty, "a different band must not delete this band's samples")
-let sleepScope = HealthExportScope(namespace: namespace, kind: .sleep, start: start,
-                                   end: start.addingTimeInterval(360), authoritative: true)
-let initialSleep = try HealthExportPlanner.reconcile(samples: sleep, entries: [], scopes: [sleepScope])
-var savedSleep = initialSleep.entries
-for i in savedSleep.indices { savedSleep[i].state = .saved }
-let revisedSleep = [HealthExportSample(namespace: namespace, kind: .sleep, start: start,
-                                      end: start.addingTimeInterval(60), value: Int(StageKind.deep.rawValue))]
-let revisedPlan = try HealthExportPlanner.reconcile(samples: revisedSleep, entries: savedSleep, scopes: [sleepScope])
-check(revisedPlan.changes.contains(.save(revisedSleep[0], version: 2)), "changed segment updates its sample")
-check(revisedPlan.changes.contains(.delete(identifier: sleep[1].identifier, kind: .sleep))
-      && revisedPlan.changes.contains(.delete(identifier: sleep[2].identifier, kind: .sleep)), "removed segments are deleted")
-let unchangedSleep = try HealthExportPlanner.reconcile(samples: sleep, entries: savedSleep, scopes: [sleepScope])
-check(unchangedSleep.changes.isEmpty, "unchanged segments are not re-exported")
-let oldMinutes = (0 ..< 2).map { minute in
-    HealthExportSample(namespace: namespace, kind: .sleep, start: start.addingTimeInterval(Double(minute * 60)),
-                       end: start.addingTimeInterval(Double((minute + 1) * 60)), value: Int(StageKind.light.rawValue))
-}
-var oldEntries = try HealthExportPlanner.reconcile(samples: oldMinutes, entries: [], scopes: [sleepScope]).entries
-for i in oldEntries.indices { oldEntries[i].state = .saved }
-let migratedSleep = try HealthExportPlanner.reconcile(samples: [sleep[0]], entries: oldEntries, scopes: [sleepScope])
-check(migratedSleep.changes.contains(.save(sleep[0], version: 2))
-      && migratedSleep.changes.contains(.delete(identifier: oldMinutes[1].identifier, kind: .sleep)),
-      "existing minute samples are replaced by the segment")
-print("Health export planner checks passed")
+// MARK: the plan
 
-let rr = RRSegment(tsRaw: Int64(start.timeIntervalSince1970), intervalsMs: (0..<300).map { $0.isMultiple(of: 2) ? 920 : 1080 })
-let hrv = HealthExportMapping.variability([rr], bed: start, wake: start.addingTimeInterval(360), namespace: namespace, eligible: true)
-check(hrv.count == 1 && hrv[0].kind == .heartRateVariability && hrv[0].value == 80, "SDNN is calculated from RR, not RMSSD")
-check(hrv[0].start == start && hrv[0].end == start.addingTimeInterval(300), "SDNN sample covers its window")
-check(HealthExportMapping.variability([rr], bed: start, wake: start.addingTimeInterval(200), namespace: namespace, eligible: true).isEmpty, "window outside sleep is withheld")
-check(HealthExportMapping.variability([rr], bed: start, wake: start.addingTimeInterval(360), namespace: namespace, eligible: false).isEmpty, "ineligible RR is withheld")
-let uncertain = RRSegment(tsRaw: 1, intervalsMs: rr.intervalsMs)
-check(HealthExportMapping.variability([uncertain], bed: start, wake: start.addingTimeInterval(360), namespace: namespace, eligible: true).isEmpty, "unplaceable RR is withheld")
-let noisy = RRSegment(tsRaw: rr.tsRaw, intervalsMs: (0..<400).map { $0.isMultiple(of: 2) ? 500 : 1500 })
-check(HealthExportMapping.variability([noisy], bed: start, wake: start.addingTimeInterval(500), namespace: namespace, eligible: true).isEmpty, "noisy RR is withheld")
-print("HRV export checks passed")
+let first = try Plan.reconcile(samples: [steps(1, 10), steps(2, 20)], entries: [], scopes: whole)
+check("new samples are saved", first.changes == [.save(steps(1, 10), version: 1), .save(steps(2, 20), version: 1)])
+check("asked for before anything happens", first.entries.allSatisfy { $0.state == .savePending })
+let retry = try Plan.reconcile(samples: [steps(1, 10), steps(2, 20)], entries: first.entries, scopes: whole)
+check("a save that was cut short is repeated with its version", retry.changes == first.changes)
+let quiet = try Plan.reconcile(samples: [steps(1, 10), steps(2, 20)], entries: saved(first.entries), scopes: whole)
+check("nothing new, nothing sent", quiet.changes.isEmpty)
+let corrected = try Plan.reconcile(samples: [steps(1, 12)], entries: saved(first.entries), scopes: whole)
+check("a new value gets a new version", corrected.changes.contains(.save(steps(1, 12), version: 2)))
+check("what is gone is deleted", corrected.changes.contains { if case .delete(let e) = $0 { e.identifier == steps(2, 20).identifier } else { false } })
+let outside = try Plan.reconcile(samples: [], entries: saved(first.entries), scopes: [])
+check("days without a source are left alone", outside.changes.isEmpty)
+let cut = try Plan.reconcile(samples: [], entries: corrected.entries.filter { $0.state == .deletePending }, scopes: [])
+check("a removal that was cut short is repeated", cut.changes.count == 1)
+let back = try Plan.reconcile(samples: [steps(2, 20)], entries: saved(corrected.entries), scopes: [])
+check("what comes back gets a higher version", back.changes == [.save(steps(2, 20), version: 2)])
+let later = try Plan.reconcile(samples: [steps(3, 5)], entries: [], scopes: whole, firstVersion: 900)
+check("the first version can be raised", later.changes == [.save(steps(3, 5), version: 900)])
+do {
+    _ = try Plan.reconcile(samples: [steps(1, 1), steps(1, 2)], entries: [], scopes: [])
+    check("two samples can't share a name", false)
+} catch { check("two samples can't share a name", true) }
+
+// MARK: the ledger's bytes
+
+let utc = HealthExportEntry.utcDay(at(1))
+let packed = HealthExportEntry.pack(corrected.entries)
+check("18 bytes an entry", packed.count == corrected.entries.count * 18)
+check("entries come back as they were", HealthExportEntry.unpack(packed, namespace: namespace, utcDay: utc) == corrected.entries)
+check("damaged bytes are refused", HealthExportEntry.unpack(packed.dropLast(), namespace: namespace, utcDay: utc) == nil)
+check("the name holds the namespace, the kind and the time",
+      steps(1, 1).identifier == "freeband.v1.a75b0bf5-4f98-4ff1-b70d-ea7a1993f44e.steps.\(Int(at(1).timeIntervalSince1970))")
+
+// MARK: a day's steps
+
+func series(_ values: [Int: Int], records: Range<Int> = 0 ..< 0) -> MinuteSeries {
+    var s = MinuteSeries(day: day, tzOffsetMinutes: 120)
+    for m in records { s.steps[m] = 0 }
+    for (m, v) in values { s.steps[m] = v }
+    return s
+}
+func mapped(_ s: MinuteSeries?, _ total: Int?, end: Int = 1440) -> [HealthExportSample] {
+    HealthExportMapping.steps(s, total: total, start: start, end: at(end), namespace: namespace)
+}
+check("a minute each, none for zero", mapped(series([5: 10, 6: 0, 7: 3]), 13) == [steps(5, 10), steps(7, 3)])
+let more = mapped(series([600: 10], records: 500 ..< 700), 110)
+check("the rest of the day's total goes where nothing was recorded",
+      more.count == 2 && more.map(\.value).reduce(0, +) == 110 && more[1].start == at(700) && more[1].end == at(1440))
+check("the total alone covers the day so far", mapped(nil, 500, end: 600).map { [$0.start, $0.end] } == [[at(0), at(600)]])
+check("a total below the minutes adds nothing", mapped(series([5: 10]), 4) == [steps(5, 10)])
+check("no room, no second count", mapped(series([5: 10], records: 0 ..< 1440), 40) == [steps(5, 10)])
+check("minutes after the total was read count", mapped(series([700: 4]), nil, end: 600) == [steps(700, 4)])
+
+// MARK: readings, sleep, HRV
+
+var readings = MinuteSeries(day: day, tzOffsetMinutes: 120)
+readings.heartRate[0] = 75
+readings.heartRate[1] = 250
+readings.spo2[0] = 97
+let points = HealthExportMapping.readings(readings, namespace: namespace)
+check("valid readings only, as points", points.count == 2 && points.allSatisfy { $0.start == start && $0.end == start })
+
+let stages = [StageSegment(start: at(0), minutes: 2, stage: .light), StageSegment(start: at(2), minutes: 1, stage: .deep),
+              StageSegment(start: at(3), minutes: 1, stage: .unknown), StageSegment(start: at(4), minutes: 2, stage: .light)]
+let night = HealthExportMapping.sleep(stages, bed: at(0), wake: at(6), namespace: namespace)
+check("a sample a stage, gaps stay gaps", night.map(\.start) == [at(0), at(2), at(4)] && night[0].end == at(2))
+let plain = HealthExportMapping.sleep([], bed: at(0), wake: at(40), namespace: namespace)
+check("a sleep without stages is one sample", plain.count == 1 && plain[0].end == at(40) && plain[0].value == Int(StageKind.unknown.rawValue))
+
+let rr = RRSegment(tsRaw: Int64(start.timeIntervalSince1970), intervalsMs: (0 ..< 300).map { $0.isMultiple(of: 2) ? 920 : 1080 })
+func hrv(_ s: RRSegment, wake: Int) -> [HealthExportSample] {
+    HealthExportMapping.variability([s], bed: at(0), wake: at(wake), namespace: namespace)
+}
+let sdnn = hrv(rr, wake: 6)
+check("SDNN from RR, not RMSSD", sdnn.count == 1 && sdnn[0].value == 80 && sdnn[0].start == at(0) && sdnn[0].end == at(5))
+check("a window outside the sleep is left out", hrv(rr, wake: 3).isEmpty)
+check("RR without a certain time is left out", hrv(RRSegment(tsRaw: 1, intervalsMs: rr.intervalsMs), wake: 6).isEmpty)
+check("noisy RR is left out", hrv(RRSegment(tsRaw: rr.tsRaw, intervalsMs: (0 ..< 400).map { $0.isMultiple(of: 2) ? 500 : 1500 }), wake: 8).isEmpty)
+
+print(failures == 0 ? "\nall ok" : "\n\(failures) failed")
+exit(failures == 0 ? 0 : 1)

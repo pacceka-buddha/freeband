@@ -1,26 +1,26 @@
 import Foundation
 import SwiftData
-@main struct MigrationCheck {
+
+// A store written before the Apple Health export opens with what it had. test.sh builds this twice:
+// with the models as they were (OLD) and as they are.
+
+@main struct Migration {
     @MainActor static func main() throws {
+        let before: [any PersistentModel.Type] = [Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self, DaySummary.self,
+                                                  SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self, Workout.self, ImportedDay.self]
+        let url = URL(fileURLWithPath: CommandLine.arguments[1])
         #if OLD
-        let schema = Schema([Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self, DaySummary.self, SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self])
-        #elseif UPSTREAM
-        let schema = Schema([Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self, DaySummary.self, SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self, Workout.self])
+        let container = try ModelContainer(for: Schema(before), configurations: ModelConfiguration(url: url))
+        container.mainContext.insert(Band(name: "Band 10 Pro", mac: "AA:BB:CC:DD:5E:6F"))
+        try container.mainContext.save()
         #else
-        let schema = Schema([Band.self, Sample.self, Webhook.self, ActivityBlob.self, MinuteDay.self, DaySummary.self, SleepRecord.self, SleepRR.self, ManualReading.self, DailyScore.self, Workout.self, HealthExportLedgerRow.self, HealthExportSettings.self])
-        #endif
-        guard let path = ProcessInfo.processInfo.environment["FREEBAND_MIGRATION_STORE"] else { fatalError("missing test store path") }
-        let config = ModelConfiguration(schema: schema, url: URL(fileURLWithPath: path))
-        let container = try ModelContainer(for: schema, configurations: config)
-        let context = container.mainContext
-        #if OLD || UPSTREAM
-        context.insert(Band(name: "Migration Test", mac: "AA:BB:CC:DD:5E:6F")); try context.save()
-        #else
-        let bands = try context.fetch(FetchDescriptor<Band>())
-        guard bands.count == 1, bands[0].name == "Migration Test", bands[0].healthExportNamespace == nil else { fatalError("existing band was not preserved") }
+        let container = try ModelContainer(for: Schema(before + [HealthExportDay.self, HealthExportSettings.self]), configurations: ModelConfiguration(url: url))
+        let bands = try container.mainContext.fetch(FetchDescriptor<Band>())
+        guard bands.count == 1, bands[0].name == "Band 10 Pro", bands[0].healthExportNamespace == nil else { fatalError("the band is gone") }
         bands[0].healthExportNamespace = UUID()
-        let settings = HealthExportSettings(); settings.enabled = true; context.insert(settings); try context.save()
-        print("SwiftData old-store migration passed")
+        container.mainContext.insert(HealthExportDay(namespace: UUID(), utcDay: 20_000))
+        try container.mainContext.save()
+        print("ok   a store from before the export opens")
         #endif
     }
 }

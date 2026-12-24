@@ -31,6 +31,8 @@ struct FreebandBackup: Sendable {
         var lastBattery: Int?
         var firmware: String?
         var hardwareModel: String?
+        /// What the band's entries in Apple Health are named after (docs/APPLE-HEALTH.md).
+        var healthNamespace: UUID?
     }
 
     struct FileRow: Codable, Equatable, Sendable {
