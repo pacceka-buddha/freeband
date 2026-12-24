@@ -3406,16 +3406,6 @@
         }
       }
     },
-    "Read key": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anahtarı oku"
-          }
-        }
-      }
-    },
     "Read the key again": {
       "localizations": {
         "tr": {
@@ -4417,12 +4407,12 @@
         }
       }
     },
-    "The key doesn't match this band. Sync the band in Mi Fitness, then read the key again.": {
+    "The key doesn't match this band. Enter the right key, or sync the band in Mi Fitness and read it again.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anahtar bu bantla eşleşmiyor. Bandı Mi Fitness'ta senkronize et, sonra anahtarı yeniden oku."
+            "value": "Anahtar bu bantla eşleşmiyor. Doğru anahtarı gir ya da bandı Mi Fitness'ta senkronize edip anahtarı yeniden oku."
           }
         }
       }
