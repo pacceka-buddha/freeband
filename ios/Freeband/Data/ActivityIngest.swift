@@ -282,8 +282,9 @@ final class ActivityIngest {
 
     /// Stores the days of a Mi Fitness copy for a band. Days already stored are added to, and one
     /// that brings nothing new is left alone. Returns how many days are new or changed;
-    /// `applyImports` then puts them on the screens. Where both have a value the copy's is taken,
-    /// or with `keepingStored` (a Freeband backup, which may be older) the one already here.
+    /// `applyImports` then puts them on the screens. Where both have a minute the copy's is taken,
+    /// or with `keepingStored` (a Freeband backup, which may be older) the one already here. Totals
+    /// and nights go by ImportedDayDraft.merged: the fuller of the two.
     func store(imported days: [ImportedDayDraft], bandID: UUID, keepingStored: Bool = false,
                progress: (Double) -> Void = { _ in }) async -> Int {
         var changed = 0

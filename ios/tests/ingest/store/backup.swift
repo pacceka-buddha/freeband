@@ -202,7 +202,7 @@ func runBackups(files: [Data]) async {
     blobs.first { $0.fileID == keptID }?.fetchedAt = Date(timeIntervalSinceNow: 3600)
     blobs.first { $0.fileID == outdatedID }?.fetchedAt = Date(timeIntervalSince1970: 1)
     let phone = ActivityIngest(context: bctx)
-    _ = await phone.store(imported: [importedDay("2025-09-01", minutes: [600: (99, 99)])], bandID: own.id)
+    _ = await phone.store(imported: [importedDay("2025-09-01", minutes: [600: (99, 99)], steps: 4000)], bandID: own.id)
     let sampleTime = Date(timeIntervalSinceReferenceDate: 780_000_000 + 61.7)
     bctx.insert(Sample(bandID: own.id, draft: SampleDraft(kind: "live", ts: sampleTime, steps: 12_345)))
     let scoreDay = ((try? ctx.fetch(FetchDescriptor<DailyScore>())) ?? []).first!.dayKey
@@ -220,7 +220,7 @@ func runBackups(files: [Data]) async {
     equal("every file is there once", ours(ActivityBlob.self).filter { $0.bandID == own.id }.count, files.count)
     let day = ours(ImportedDay.self).first { $0.day == "2025-09-01" }?.draft
     equal("the phone's imported minute stays", day?.minutePart.series.steps[600], 99)
-    equal("the day's total comes from the backup", day?.records.summary?.steps, 4321)
+    equal("the larger total of the day, here the backup's", day?.records.summary?.steps, 4321)
     equal("the phone's reading stays", ours(Sample.self).filter { $0.ts == sampleTime && $0.kind == "live" }.map(\.steps), [12_345])
     equal("the others are added", ours(Sample.self).count, count(Sample.self, ctx))
     equal("the phone's score stays", ours(DailyScore.self).filter { $0.bandID == own.id && $0.dayIndex == scoreDay.index }.map(\.sleepScore), [12])

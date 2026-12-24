@@ -45,7 +45,7 @@ A zip named `freeband-backup-<date>.zip` with one deflated entry, `freeband.json
 Nothing is stored unless the whole file could be read: the zip's CRC, the first line and `end` must be right.
 
 - **Bands.** A band in the file is the one here with the same id, or with the same last four digits of the address: the rule Freeband has for telling bands apart everywhere (`AppModel.add`). The name decides when an address is missing. Any other band is added, without a key.
-- **It adds, it doesn't replace.** Raw files the phone doesn't have are added. Where both have a file (today's grows), the one fetched later stays. An imported day that both have keeps the phone's values and gets the file's where the phone has none. Readings, samples and scores that are already there stay.
+- **It adds, it doesn't replace.** Raw files the phone doesn't have are added. Where both have a file (today's grows), the one fetched later stays. An imported day that both have keeps the phone's minutes and gets the file's where the phone has none; its totals and nights are put together as those of two imports (`docs/MIFITNESS-EXPORT.md` section 7): the larger total, the longer of one night. Readings, samples and scores that are already there stay.
 - The profile is taken only when none is set on the phone.
 - Then the new files are parsed, the imported days applied and every day scored.
 - Reading the same file again changes nothing.
