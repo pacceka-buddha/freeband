@@ -188,7 +188,7 @@ To check on a device:
 - The days read back from the app's own backup file are the same as this repo's Python reading of the copy: 3,577,201 values (minutes, totals, sleeps, readings), none different; workouts were compared by number only.
 - Every day has a strain score; 571 have a sleep score and 570 a recovery score, of 577 days with a sleep.
 - The file picker opens in the re-signed copy, and the zip can be shared from Files.
-- The band had no records for the imported days, so "the band's own data wins" is checked by the tests only.
+- The band had no records for the imported days then, so "the band's own data wins" is checked by the tests only. On 2026-12-25 the same iPhone had 625 days, 2 of them with both imported and band data; what those two show was not compared with the band.
 
 The `DataBase` folder as a zip, same iPhone and day, into a store that already had the copy: 369 days, 370 sleeps and 29 workouts from 290,882 rows, none unreadable, steps equal to Mi Fitness's own on 360 of 360 days. Read in 1.0 s, stored in 1.2 s. 9 days were new or changed, as this repo's Python reading of the same database says: 5 after the copy's last day and 4 that the folder knew more of.
 
