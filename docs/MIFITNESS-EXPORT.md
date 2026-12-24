@@ -120,6 +120,7 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - Imported rows are marked by their source id, which starts with `mifitness` (`ImportSource.isImported`). A minute day made from both lists it next to the band's file ids.
 - **The band's own data wins.** A minute the band has a record for is the band's, whole. A reading the band has for the same second and kind is the band's. The band's daily summary replaces the imported one. An imported sleep or workout that overlaps one of the band's isn't used.
 - Importing the same copy again changes nothing. Another copy adds to what is there.
+- **A day that is incomplete in one import never takes from the other.** Steps, calories, highs, lows and hours stood only grow over a day, so the larger (for lows the smaller) stays. Average and resting pulse, load and vitality are those of the import with more minutes. Of one night read twice, the longer stays. The order of the imports doesn't matter. [MEASURED] in one account the folder on the phone and Xiaomi's copy have different steps for 27 of 364 shared days. The larger one is at least what the minutes of both add up to on 26 of them.
 - "Remove band" and "Delete data on this phone" delete the import too; the app says so first.
 - **Every imported day is scored**, oldest first, 15 days at a time with a pause between, since each day is compared with the ones before it. Days left without a score (the app was closed in the middle, or an earlier version only did the last 90 days) are found at launch and done then. HRV stays empty, so recovery comes from resting heart rate, sleep and the day before's strain, with medium confidence at most.
 - The first three days have no recovery: there is nothing to compare them with yet.
@@ -133,7 +134,7 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - Today, Sleep and Trends wait with "Updating your history…" while the days go in or all files are parsed again. [MEASURED] 620 made-up days, optimised build in the simulator on a Bitrise M2 Pro, 2026-12-24: with two years of Trends open the screens were drawn again after every step, the import took 16 s instead of 1.7 s and the app stopped 38 times, for up to 1.1 s. Waiting: 2.5 s, two pauses, the longest 0.33 s. Most of the cost of a redraw is fetching the daily summaries and sleeps again (about 0.1 s) and drawing the charts, not the calculations (under 0.02 s).
 - The calendar button beside the arrows on Today and Sleep goes to any date.
 
-## 8. Tried on a device
+## 9. Tried on a device
 
 [MEASURED] iPhone with a Smart Band 9 (`M2345B1`, firmware 3.1.35), a re-signed test build, 2026-12-24, with a real copy of 619 days:
 

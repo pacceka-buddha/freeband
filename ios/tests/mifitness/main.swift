@@ -179,6 +179,60 @@ partial.records.summary = nil
 partial.records.readings = nil
 partial.records.moving = nil
 equal("a poorer copy takes nothing away", sample.days[0].merged(with: partial), sample.days[0])
+
+// A day whose afternoon one source has lost: that source's own totals are the sum of what is left.
+let whole = sample.days[1]
+var lost = whole
+lost.steps.replaceSubrange(1440 ..< 2880, with: Data(repeating: 0xFF, count: 1440))
+lost.heartRate.replaceSubrange(720 ..< 1440, with: Data(repeating: 0xFF, count: 720))
+lost.kcal.replaceSubrange(720 ..< 1440, with: Data(repeating: 0xFF, count: 720))
+lost.records.summary?.steps = 40
+lost.records.summary?.activeCalories = 3
+lost.records.summary?.hrMin = (whole.records.summary?.hrMin ?? 0) + 5
+lost.records.summary?.hrMax = 80
+lost.records.summary?.hrAvg = 55
+lost.records.summary?.hrResting = 40
+lost.records.summary?.standingMask = 1 << 8
+lost.records.summary?.vitalityCurrent = 1
+check("the day to lose from has all of it", (whole.records.summary?.steps ?? 0) > 40 && whole.records.summary?.hrResting != nil && whole.records.sleeps.count == 1)
+equal("an incomplete day over the whole one", whole.merged(with: lost), whole)
+equal("the whole day over an incomplete one", lost.merged(with: whole), whole)
+// Two halves: the totals can only be the larger, the pulse range is both days' together.
+var early = whole, late = whole
+early.heartRate.replaceSubrange(720 ..< 1440, with: Data(repeating: 0xFF, count: 720))
+early.records.summary?.hrMin = 41
+early.records.summary?.hrMax = 120
+late.heartRate.replaceSubrange(0 ..< 700, with: Data(repeating: 0xFF, count: 700))
+late.records.summary?.hrMin = 60
+late.records.summary?.hrMax = 171
+equal("two halves, highs and lows", [early.merged(with: late), late.merged(with: early)].map { [$0.records.summary?.hrMin, $0.records.summary?.hrMax] }, [[41, 171], [41, 171]])
+equal("two halves, minutes", early.merged(with: late).heartRate, whole.heartRate)
+
+// Nights read before they were over.
+let night = whole.records.sleeps[0]
+func with(_ sleeps: [SleepDraft]) -> ImportedDayDraft {
+    var day = whole
+    day.records.sleeps = sleeps
+    return day
+}
+func sleep(from: TimeInterval, to: TimeInterval) -> SleepDraft {
+    var s = night
+    s.bedTime = night.bedTime + from
+    s.wakeTime = night.wakeTime + to
+    s.sourceFileID = ImportSource.sleepID(s.bedTime)
+    return s
+}
+let short = sleep(from: 0, to: -3600), laterBed = sleep(from: 1800, to: 0), nap = sleep(from: 86_400 / 2, to: 86_400 / 2)
+var unmeasured = night
+unmeasured.hrValues = night.hrValues.map { _ in 0 }
+equal("the finished night replaces the first part", with([short]).merged(with: whole).records.sleeps, [night])
+equal("the first part doesn't replace the night", whole.merged(with: with([short])).records.sleeps, [night])
+equal("a night whose bed time moved is one night", with([laterBed]).merged(with: whole).records.sleeps, [night])
+equal("also the other way round", whole.merged(with: with([laterBed])).records.sleeps, [night])
+equal("a nap is another sleep", whole.merged(with: with([nap])).records.sleeps, [night, nap])
+equal("a night without its pulse", whole.merged(with: with([unmeasured])).records.sleeps, [night])
+equal("one copy's own overlapping sleeps stay", with([night, laterBed]).merged(with: with([night, laterBed, nap])).records.sleeps, [night, laterBed, nap])
+
 equal("records survive storing", try JSONDecoder().decode(ImportedRecords.self, from: JSONEncoder().encode(sample.days[0].records)), sample.days[0].records)
 
 let before = #"{"sleeps":[],"workouts":[]}"#
