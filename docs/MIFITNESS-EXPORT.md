@@ -133,8 +133,17 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - Today, Sleep and Trends wait with "Updating your history…" while the days go in or all files are parsed again. [MEASURED] 620 made-up days, optimised build in the simulator on a Bitrise M2 Pro, 2026-12-24: with two years of Trends open the screens were drawn again after every step, the import took 16 s instead of 1.7 s and the app stopped 38 times, for up to 1.1 s. Waiting: 2.5 s, two pauses, the longest 0.33 s. Most of the cost of a redraw is fetching the daily summaries and sleeps again (about 0.1 s) and drawing the charts, not the calculations (under 0.02 s).
 - The calendar button beside the arrows on Today and Sleep goes to any date.
 
-## 8. To check on a device
+## 8. Tried on a device
+
+[MEASURED] iPhone with a Smart Band 9 (`M2345B1`, firmware 3.1.35), a re-signed test build, 2026-12-24, with a real copy of 619 days:
+
+- A wrong password is refused, the right one imports. The same copy again gives "Nothing new in this copy".
+- The days read back from the app's own backup file are the same as this repo's Python reading of the copy: 3,577,201 values (minutes, totals, sleeps, readings), none different; workouts were compared by number only.
+- Every day has a strain score; 571 have a sleep score and 570 a recovery score, of 577 days with a sleep.
+- The file picker opens in the re-signed copy, and the zip can be shared from Files.
+- The band had no records for the imported days, so "the band's own data wins" is checked by the tests only.
+
+Still to check:
 
 - Time and memory of a full import on an iPhone.
-- That the file picker opens in a re-signed copy of the app.
 - A copy from another band, another region, and one with a trip across time zones in it.
