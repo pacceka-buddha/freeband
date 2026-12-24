@@ -167,14 +167,14 @@ How Freeband reads it:
 - The database and its `-wal` are copied to a temporary folder first and only the copy is opened. Mi Fitness may be writing: when size or date changed during the copying, it is copied again. The copy is deleted at once.
 - Nothing is ever written to Mi Fitness's folder.
 - Or the user zips the `DataBase` folder in the Files app and picks the zip like Xiaomi's copy. It is read once; of several accounts the one with the largest database counts.
-- **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. The app's bundle id is not the one it was signed with there [MEASURED], and LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there) [CODE]. Tried in a test build: the browser took the signed id and Open still did nothing [MEASURED]. The README of github.com/VoidyWay/FilePickerFixer has the likely reason: the browser hands over a bookmark made for the bundle id, and the file provider service, which is not in the app, looks it up for the signed id. For a file the app can ask for a copy instead; iOS makes no copies of folders. So code in the app can't mend it, but signing can: the bundle id has to be the certificate's app id, or the profile a wildcard one (that README; a comment in github.com/claration/Feather issue 610 says the same) [UNVERIFIED] for Freeband. Without that, the zip is the way for such copies.
+- **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. The app's bundle id is not the one it was signed with there [MEASURED], and LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there) [CODE]. Tried in a test build: the browser took the signed id and Open still did nothing [MEASURED]. The README of github.com/VoidyWay/FilePickerFixer has the likely reason: the browser hands over a bookmark made for the bundle id, and the file provider service, which is not in the app, looks it up for the signed id. For a file the app can ask for a copy instead; iOS makes no copies of folders. So code in the app can't mend it, but signing can: the bundle id has to be the certificate's app id, or the profile a wildcard one (that README; a comment in github.com/claration/Feather issue 610 says the same). [MEASURED] iPhone, 2026-12-24: signed in Feather with the certificate's own app id (a fixed one) as the identifier, Open takes the folder. A wildcard profile is [UNVERIFIED] for Freeband. A copy signed with another identifier than before installs as another, empty app. Where the ids don't match, the zip is the way.
 - **The import screen shows the way that works in the copy it runs in.** Copies from the App Store and TestFlight, and copies signed with their own id, offer the folder and don't mention the zip. A copy signed with another app's id offers "Choose DataBase.zip" with the steps to make it, and not the folder. It knows from the provisioning profile inside the app (`embedded.mobileprovision`, a property list with `application-identifier` in it), which App Store and TestFlight copies don't have (`SignedCopy.swift`). A profile that is missing or can't be read counts as fine. Both kinds of copy read both files.
 - "Remove imported history" and "Delete data on this phone" also forget the folder, or the days would come back.
 
 To check on a device:
 
-- [UNVERIFIED] That the bookmark still opens the folder after the app, and the iPhone, were restarted, and after Mi Fitness updated.
-- [UNVERIFIED] That Open works for the folder in a copy from TestFlight, or in one signed with the certificate's own app id.
+- [UNVERIFIED] That the bookmark still opens the folder after the iPhone was restarted, and after Mi Fitness updated.
+- [UNVERIFIED] That Open works for the folder in a copy from TestFlight.
 - How soon Mi Fitness writes a synced night into the database.
 
 ## 9. Tried on a device
@@ -188,6 +188,11 @@ To check on a device:
 - The band had no records for the imported days, so "the band's own data wins" is checked by the tests only.
 
 The `DataBase` folder as a zip, same iPhone and day, into a store that already had the copy: 369 days, 370 sleeps and 29 workouts from 290,882 rows, none unreadable, steps equal to Mi Fitness's own on 360 of 360 days. Read in 1.0 s, stored in 1.2 s. 9 days were new or changed, as this repo's Python reading of the same database says: 5 after the copy's last day and 4 that the folder knew more of.
+
+The folder itself, same iPhone, 2026-12-24 and 25, in a copy signed with the certificate's own app id. As the user reported it, no log was read:
+
+- Open took the Mi Fitness folder, and 369 days came in, as many as from the zip.
+- "Last read" moved by itself once, without "Look for new days". The steps were to swipe the app away, open Mi Fitness, wait more than 15 minutes and open Freeband again, so the bookmark most likely also works after the app was closed.
 
 Still to check:
 
