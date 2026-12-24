@@ -155,6 +155,8 @@ struct MiFitnessImport: Equatable, Sendable {
     /// Days Xiaomi's daily report has steps for, and on how many the minutes add up to the same.
     var reportedStepDays = 0
     var matchingStepDays = 0
+    /// From the database on the phone, not from a copy Xiaomi sent.
+    var isFromPhone = false
 
     var sleepCount: Int { days.reduce(0) { $0 + $1.records.sleeps.count } }
     var workoutCount: Int { days.reduce(0) { $0 + $1.records.workouts.count } }

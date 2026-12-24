@@ -1,8 +1,14 @@
-# The Mi Fitness data copy
+# Mi Fitness history
 
-Xiaomi lets people download a copy of what Mi Fitness stored in their account. Freeband can import it, so that history from before Freeband isn't lost: the band deletes its records once Mi Fitness has collected them.
+The band deletes its records once Mi Fitness has collected them. So that history from before Freeband isn't lost, Freeband can import it from Mi Fitness, in two ways that can be used together:
 
-This file is the format as Freeband reads it (`ios/Freeband/Data/MiFitnessExport.swift`, `ZipArchive.swift`) and how an import is stored. Mi Fitness keeps the same rows in its folder on the iPhone, for a shorter time: section 8 (`MiFitnessFolder.swift`).
+| | Goes back | Newer days | Needs |
+|---|---|---|---|
+| **The copy Xiaomi sends** of what is in the account (sections 1 to 6) | to the start | ask for another copy | a request to Xiaomi, and its password |
+| **Mi Fitness's folder on the iPhone** (section 8) | about a year, with gaps | Freeband looks by itself | Mi Fitness on the same iPhone |
+| the same folder as a zip, for copies of Freeband that iOS gives no folders | the same | make another zip | the same |
+
+This file is the format as Freeband reads it (`ios/Freeband/Data/MiFitnessExport.swift`, `ZipArchive.swift`, `MiFitnessFolder.swift`) and how an import is stored (section 7).
 
 Sources:
 
@@ -128,8 +134,8 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 
 ### On the screens
 
-- Settings › Data › "Import Mi Fitness history" takes the zip with its password, or the unlocked CSV files. The zip can also be shared to Freeband from Files or Mail, which doesn't need the file browser. iOS hands over a copy, and it is deleted once it has been read.
-- The result gives the days, sleeps and workouts, and on how many days the minutes add up to Xiaomi's own steps.
+- Settings › Data › "Import Mi Fitness history" takes the folder on the iPhone (section 8), and Xiaomi's zip with its password or the unlocked CSV files. The zip can also be shared to Freeband from Files or Mail, which doesn't need the file browser. iOS hands over a copy, and it is deleted once it has been read.
+- The result gives the days, sleeps and workouts, and on how many days the minutes add up to Xiaomi's own steps. It also says whether Freeband will look for newer days by itself.
 - Today, a night and a workout say "Imported from Mi Fitness". A day the band recorded a part of says "Partly imported".
 - Today, Sleep and Trends wait with "Updating your history…" while the days go in or all files are parsed again. [MEASURED] 620 made-up days, optimised build in the simulator on a Bitrise M2 Pro, 2026-12-24: with two years of Trends open the screens were drawn again after every step, the import took 16 s instead of 1.7 s and the app stopped 38 times, for up to 1.1 s. Waiting: 2.5 s, two pauses, the longest 0.33 s. Most of the cost of a redraw is fetching the daily summaries and sleeps again (about 0.1 s) and drawing the charts, not the calculations (under 0.02 s).
 - The calendar button beside the arrows on Today and Sleep goes to any date.
@@ -162,12 +168,13 @@ How Freeband reads it:
 - Nothing is ever written to Mi Fitness's folder.
 - Or the user zips the `DataBase` folder in the Files app and picks the zip like Xiaomi's copy. It is read once; of several accounts the one with the largest database counts.
 - **In a re-signed copy the file browser's Open button does nothing for a folder.** [MEASURED] iPhone, app signed again with Feather, 2026-12-24; picking a file as a copy works there. The app's bundle id is not the one it was signed with there [MEASURED], and LiveContainer has a switch for the same symptom that gives the file browser the id from the `application-identifier` entitlement instead (`TweakLoader/DocumentPicker.m`, `hook_setHostIdentifier:`; issue 267 there) [CODE]. Tried in a test build: the browser took the signed id and Open still did nothing [MEASURED]. The README of github.com/VoidyWay/FilePickerFixer has the likely reason: the browser hands over a bookmark made for the bundle id, and the file provider service, which is not in the app, looks it up for the signed id. For a file the app can ask for a copy instead; iOS makes no copies of folders. So code in the app can't mend it, but signing can: the bundle id has to be the certificate's app id, or the profile a wildcard one (that README; a comment in github.com/claration/Feather issue 610 says the same) [UNVERIFIED] for Freeband. Without that, the zip is the way for such copies.
+- **The import screen shows the way that works in the copy it runs in.** Copies from the App Store and TestFlight, and copies signed with their own id, offer the folder and don't mention the zip. A copy signed with another app's id offers "Choose DataBase.zip" with the steps to make it, and not the folder. It knows from the provisioning profile inside the app (`embedded.mobileprovision`, a property list with `application-identifier` in it), which App Store and TestFlight copies don't have (`SignedCopy.swift`). A profile that is missing or can't be read counts as fine. Both kinds of copy read both files.
 - "Remove imported history" and "Delete data on this phone" also forget the folder, or the days would come back.
 
 To check on a device:
 
 - [UNVERIFIED] That the bookmark still opens the folder after the app, and the iPhone, were restarted, and after Mi Fitness updated.
-- That Open works for the folder in a copy from TestFlight.
+- [UNVERIFIED] That Open works for the folder in a copy from TestFlight, or in one signed with the certificate's own app id.
 - How soon Mi Fitness writes a synced night into the database.
 
 ## 9. Tried on a device

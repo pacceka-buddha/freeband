@@ -1,8 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// Settings › Import Mi Fitness history: choose Mi Fitness's folder on this iPhone, or pick the
-/// copy Xiaomi sent and type its password, and see what came in (docs/MIFITNESS-EXPORT.md).
+/// Settings › Import Mi Fitness history: choose Mi Fitness's folder on this iPhone (a zip of it
+/// where iOS doesn't hand over folders), or pick the copy Xiaomi sent and type its password, and
+/// see what came in (docs/MIFITNESS-EXPORT.md).
 struct MiFitnessImportView: View {
     @EnvironmentObject private var model: AppModel
 
@@ -104,16 +105,16 @@ private struct MiFitnessImportContent: View {
     @ViewBuilder private func form(problem: String?) -> some View {
         if files.isEmpty {
             if let problem { ProblemLabel(text: problem) }
-            folder
+            if SignedCopy.opensFolders { folder } else { zippedFolder }
+            VStack(alignment: .leading, spacing: FBSpace.s) {
+                SectionHeader(title: String(localized: "Copy from Xiaomi"))
+                Text("Choose the zip Xiaomi sent you when you asked for a copy of your Mi Fitness data. It is read on this iPhone and never uploaded.")
+                    .textStyle(.body)
+                    .foregroundStyle(.textBody)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        VStack(alignment: .leading, spacing: FBSpace.s) {
-            SectionHeader(title: String(localized: "Copy from Xiaomi"))
-            Text("Choose the zip Xiaomi sent you when you asked for a copy of your Mi Fitness data. It is read on this iPhone and never uploaded.")
-                .textStyle(.body)
-                .foregroundStyle(.textBody)
-                .fixedSize(horizontal: false, vertical: true)
-            Footnote(String(localized: "Nothing the band recorded itself is replaced. You can take the imported days out again."))
-        }
+        Footnote(String(localized: "Nothing the band recorded itself is replaced. You can take the imported days out again."))
         if model.isDemo {
             Footnote(String(localized: "Turn off demo data to import."))
         }
@@ -189,8 +190,23 @@ private struct MiFitnessImportContent: View {
             } else {
                 if model.miFitnessFolder != nil { ProblemLabel(text: MiFitnessFolder.Failure.lost.text) }
                 Footnote(String(localized: "Go to Browse › On My iPhone › Mi Fitness and tap Open. The folder has what Mi Fitness keeps on this iPhone, often about a year. For older days, use the copy from Xiaomi. You can use both."))
-                Footnote(String(localized: "Open does nothing? That happens when Freeband wasn't installed from TestFlight. In the Files app, open Mi Fitness, hold the DataBase folder and tap Compress. Then choose DataBase.zip with the button below."))
             }
+        }
+    }
+
+    /// Instead of the folder where the file browser's Open button would do nothing.
+    private var zippedFolder: some View {
+        VStack(alignment: .leading, spacing: FBSpace.xs) {
+            SectionHeader(title: String(localized: "Mi Fitness on this iPhone"))
+            ListCard {
+                Button { picking = true } label: {
+                    ListRow(title: String(localized: "Choose DataBase.zip"), systemImage: "doc.zipper", showsDivider: false)
+                }
+                .buttonStyle(.fbRow)
+            }
+            .disabled(model.isDemo)
+            Footnote(String(localized: "Make it first: in the Files app, open On My iPhone › Mi Fitness, hold the DataBase folder and tap Compress. It has what Mi Fitness keeps on this iPhone, often about a year. For older days, use the copy from Xiaomi. You can use both."))
+            Footnote(String(localized: "This copy of Freeband was signed with another app's ID, so iOS doesn't let it open the folder itself."))
         }
     }
 
@@ -212,7 +228,7 @@ private struct MiFitnessImportContent: View {
     @ViewBuilder private func result(_ outcome: ImportOutcome) -> some View {
         VStack(alignment: .leading, spacing: FBSpace.xs) {
             Text(outcome.changedDays > 0 ? String(localized: "Imported")
-                : outcome.isFolder ? String(localized: "Nothing new in Mi Fitness") : String(localized: "Nothing new in this copy"))
+                : outcome.isFromPhone ? String(localized: "Nothing new in Mi Fitness") : String(localized: "Nothing new in this copy"))
                 .textStyle(.headline)
                 .foregroundStyle(.textPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -225,12 +241,14 @@ private struct MiFitnessImportContent: View {
             if outcome.reportedStepDays > 0 {
                 Footnote(String(localized: "The minutes add up to Xiaomi's own daily steps on \(outcome.matchingStepDays) of \(outcome.reportedStepDays) days. Every day shows Xiaomi's total."))
             }
-            Footnote(String(localized: "Imported days are marked on Today and Sleep. Xiaomi's copy has no HRV, and blood oxygen and stress only for days they were measured."))
-            if outcome.isFolder, model.miFitnessFolder != nil {
-                Footnote(String(localized: "From now on Freeband looks for new days in Mi Fitness by itself when you open it."))
+            Footnote(String(localized: "Imported days are marked on Today and Sleep. Mi Fitness's data has no HRV, and blood oxygen and stress only for days they were measured."))
+            if outcome.isFromPhone {
+                Footnote(model.miFitnessFolder != nil
+                    ? String(localized: "From now on Freeband looks for new days in Mi Fitness by itself when you open it.")
+                    : String(localized: "This zip was read once. For newer days, delete it, make a new one and import that."))
             }
         }
-        Button(outcome.isFolder ? String(localized: "Back to the import") : String(localized: "Import another file")) { job.state = .idle }
+        Button(outcome.isFromPhone ? String(localized: "Back to the import") : String(localized: "Import another file")) { job.state = .idle }
             .buttonStyle(.fbTertiary)
     }
 
@@ -328,11 +346,12 @@ extension MiFitnessFolder.Failure {
 extension MiFitnessCopy.Failure {
     var text: String {
         switch self {
-        case .notACopy: String(localized: "This isn't a copy of Mi Fitness data. Choose the zip Xiaomi sent you, or the CSV files from it.")
+        case .notACopy: String(localized: "This isn't Mi Fitness data. Choose the zip Xiaomi sent you, the CSV files from it, or a zip of Mi Fitness's DataBase folder.")
         case .noData: String(localized: "There is no health data in this copy. Xiaomi makes one copy per region: choose the one for your account's region.")
+        case .emptyDatabase: MiFitnessFolder.Failure.noData.text
         case .needsPassword: String(localized: "This file is locked. Enter the password Xiaomi gave you with it.")
         case .wrongPassword: String(localized: "That password doesn't open this file.")
-        case .damaged: String(localized: "This file is damaged or not complete. Download it again.")
+        case .damaged: String(localized: "This file is damaged or not complete. Download it again, or make a new zip.")
         case .unsupported: String(localized: "Freeband can't open this kind of zip. Unzip it on a computer and choose the CSV files.")
         }
     }

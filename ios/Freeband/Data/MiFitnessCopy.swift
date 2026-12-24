@@ -1,13 +1,16 @@
 import Foundation
 
 /// Opens what the user picked, the zip as Xiaomi gives it, the CSV files from it, or a zip of the
-/// DataBase folder in Mi Fitness's folder, and reads it with MiFitnessExport. Takes seconds on a real copy: call it off the main thread.
+/// DataBase folder in Mi Fitness's folder, and reads it with MiFitnessExport. Takes seconds on a
+/// real copy: call it off the main thread.
 enum MiFitnessCopy {
     enum Failure: Error, Equatable {
         /// Neither a zip with Mi Fitness's files in it nor one of those files.
         case notACopy
         /// The right files with nothing in them: the copy of a region the account isn't in.
         case noData
+        /// The DataBase folder of a Mi Fitness that has nothing yet.
+        case emptyDatabase
         case needsPassword
         case wrongPassword
         case damaged
@@ -73,7 +76,7 @@ enum MiFitnessCopy {
             case .wrongPassword: throw Failure.wrongPassword
             }
         } catch let failure as MiFitnessFolder.Failure {
-            throw failure == .noData ? Failure.noData : .damaged
+            throw failure == .noData ? Failure.emptyDatabase : .damaged
         } catch MiFitnessExport.Failure.damaged {
             throw Failure.damaged
         }

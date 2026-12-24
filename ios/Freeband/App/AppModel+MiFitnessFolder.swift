@@ -86,10 +86,9 @@ extension AppModel {
         if let known, stamp == known { throw CancellationError() }
         let bookmark = try? folder.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
 
-        var outcome = try await importHistory(for: bandID, quietly: quietly, progress: progress) {
+        let outcome = try await importHistory(for: bandID, quietly: quietly, progress: progress) {
             try MiFitnessFolder.read(folder, after: after, progress: $0)
         }
-        outcome.isFolder = true
         if let bookmark = bookmark ?? miFitnessFolder?.bookmark {
             miFitnessFolder = ChosenFolder(bookmark: bookmark, bandID: bandID, stamp: stamp, readAt: Date())
         } else {

@@ -16,14 +16,15 @@ struct ImportOutcome: Equatable {
     var last: DayKey?
     var reportedStepDays: Int
     var matchingStepDays: Int
-    /// From Mi Fitness's folder on this iPhone, not from a data copy.
-    var isFolder = false
+    /// From Mi Fitness's database on this iPhone, not from Xiaomi's copy.
+    var isFromPhone: Bool
 
     init(_ found: MiFitnessImport, changedDays: Int) {
         days = found.days.count
         self.changedDays = changedDays
         sleeps = found.sleepCount
         workouts = found.workoutCount
+        isFromPhone = found.isFromPhone
         first = found.days.first?.day
         last = found.days.last?.day
         reportedStepDays = found.reportedStepDays

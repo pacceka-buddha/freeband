@@ -122,6 +122,7 @@ enum MiFitnessFolder {
             }
         }
         var found = export.finish { timeZone.secondsFromGMT(for: $0) / 60 }
+        found.isFromPhone = true
         if let after { found.days.removeAll { $0.day <= after } }
         // Nothing in the last days is no failure: the band may have been off.
         guard !found.days.isEmpty || after != nil else { throw Failure.noData }

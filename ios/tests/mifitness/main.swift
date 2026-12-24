@@ -214,7 +214,8 @@ equal("another folder", readFolder("Mi Fitness/Other"), .failure(.notTheFolder))
 equal("no folder", readFolder("nowhere"), .failure(.notTheFolder))
 equal("the folder as a zip", try? read(zip("database.zip")).get(), try? fromFolder.get())
 equal("which needs no password", MiFitnessCopy.needsPassword(zip("database.zip")), false)
-equal("a zip of a new Mi Fitness", read(zip("new.zip")), .failure(.noData))
+equal("a zip of a new Mi Fitness", read(zip("new.zip")), .failure(.emptyDatabase))
+equal("known as the phone's own", [try? fromFolder.get().isFromPhone, try? read(zip("database.zip")).get().isFromPhone, try? loose.get().isFromPhone], [true, true, false])
 equal("a zip of a damaged database", read(zip("damaged.zip")), .failure(.damaged))
 equal("nothing unpacked stays behind", leftovers(), leftBefore)
 let stamp = MiFitnessFolder.database(in: phone.appendingPathComponent("Mi Fitness"))?.stamp
@@ -222,6 +223,28 @@ equal("the same database again", MiFitnessFolder.database(in: phone.appendingPat
 let wal = phone.appendingPathComponent("Mi Fitness/DataBase/1000000001/xx/1000000001.db-wal")
 try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: wal.path)
 check("a new row changes it", stamp != nil && MiFitnessFolder.database(in: phone.appendingPathComponent("Mi Fitness"))?.stamp != stamp)
+
+// MARK: - copies of the app that can't open a folder
+
+section("how the app was signed")
+/// A made-up provisioning profile: a property list in the middle of other bytes.
+func profile(_ id: String) -> Data {
+    let list = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0"><dict><key>Name</key><string>Made up</string>
+    <key>Entitlements</key><dict><key>application-identifier</key><string>\(id)</string></dict></dict></plist>
+    """
+    return Data([0x30, 0x82, 0xFF, 0x00]) + Data(list.utf8) + Data([0x00, 0xA0, 0xFE])
+}
+func opens(_ profile: Data?) -> Bool { SignedCopy.matches(bundleID: "com.example.app", profile: profile) }
+equal("from the App Store or TestFlight", opens(nil), true)
+equal("signed with its own id", opens(profile("ABCDE12345.com.example.app")), true)
+equal("for any app, or any of one maker", [opens(profile("ABCDE12345.*")), opens(profile("ABCDE12345.com.example.*"))], [true, true])
+equal("signed with another id", opens(profile("ABCDE12345.com.example.other")), false)
+equal("an id that only starts the same", [opens(profile("ABCDE12345.com.example.app2")), opens(profile("ABCDE12345.com.example"))], [false, false])
+equal("for another maker's apps", opens(profile("ABCDE12345.org.example.*")), false)
+equal("a profile that can't be read", [opens(Data()), opens(Data("<?xml".utf8)), opens(Data("<?xml </plist>".utf8))], [true, true, true])
 
 // MARK: - importing again
 
