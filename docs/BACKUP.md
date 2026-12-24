@@ -56,7 +56,7 @@ On the screens: Settings › Data › "Move or back up all data". On a new iPhon
 
 [MEASURED] iPhone, 2026-12-24, 619 imported days, 13 files from the band and 620 scores: the file is 1,552 KB and was written in 0.6 s. Reading it back into the same app took 0.5 s and changed nothing.
 
-The same iPhone, 2026-12-24: a backup from one copy of Freeband was read into another copy that was new and empty. The user reported "Imported, all there"; no counts were given and no log was read.
+The same iPhone, 2026-12-24 or 25: a backup from one copy of Freeband was read into another copy that was new and empty. The user reported "Imported, all there"; no counts were given and no log was read.
 
 Still to check:
 
