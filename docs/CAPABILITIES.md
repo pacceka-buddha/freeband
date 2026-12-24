@@ -678,6 +678,7 @@ Tür kodları [KOD] `X/services/XiaomiDataUploadService.java:47-50`, [AB] `ABC/d
 ### 13.2 Kadranlar
 
 - **Ne yapar:** Yüklü kadranları listeler, aktif kadranı değiştirir, siler, yeni kadran yükler. AstroBox ayrıca fotoğraflı kadran düzenleme yapıyor.
+- **Freeband'de var, bantta henüz denenmedi:** listeleme, değiştirme ve silme, şimdilik yalnız Smart Band 9'da [FB] `FB/Band/MiWatchFaces.swift`, `FB/UI/Band/WatchFacesView.swift`. Kaynaklar, kurallar ve bantta bakılacaklar: `docs/WATCH-FACES.md`. Dosyadan yükleme yok.
 - **Yön:** telefon → bant.
 - **Mesajlar:** [KOD] `P/xiaomi/wear_watch_face.proto:6-43`, `X/services/XiaomiWatchfaceService.java:44-49`, `:72-262`; [AB] `ABP/wear_watch_face.proto:9-38`
   - Liste `Command{4,0}` → `watchface(6).watchfaceList(1).{watchface 1[].{id 1 (sayısal string), name 2, active 3, canDelete 4, unknown5 5, unknown6 6, unknown11 11}}`. AstroBox `WatchFaceItem` daha fazla alan biliyor (`version_code`, `can_edit`, `support_image_format`, ...) [AB] `ABP/wear_watch_face.proto:78-103`.
