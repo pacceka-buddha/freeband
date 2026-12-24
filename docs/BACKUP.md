@@ -63,6 +63,8 @@ On the screens (Settings › Data › "Import and backup"):
 
 The same iPhone, 2026-12-24 or 25: a backup from one copy of Freeband was read into another copy that was new and empty. The user reported "Imported, all there"; no counts were given and no log was read.
 
+The pages of section 3, same iPhone, 2026-12-25, as the user reported it, no log was read: a full backup was made and saved to Files, "Last backup" then said today, and reading that file back worked.
+
 Still to check:
 
 - Bringing a history to another iPhone: AirDrop, then opening the file from there.

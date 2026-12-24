@@ -196,6 +196,7 @@ The folder itself, same iPhone, 2026-12-24 and 25, in a copy signed with the cer
 
 - Open took the Mi Fitness folder, and 369 days came in, as many as from the zip.
 - "Last read" moved by itself once, without "Look for new days". The steps were to swipe the app away, open Mi Fitness, wait more than 15 minutes and open Freeband again, so the bookmark most likely also works after the app was closed.
+- After a newer build was installed over that copy (same identifier), "Mi Fitness on this iPhone" still said "Connected" without choosing the folder again, and "Look for new days" worked. So the bookmark outlives an update of Freeband (2026-12-25).
 
 Still to check:
 
