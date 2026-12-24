@@ -1,5 +1,5 @@
 // Prints MiProtocol outputs for fixed inputs; check_vectors.py recomputes them independently.
-// Build: swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift main.swift -o /tmp/mitest
+// Build: the command in AGENTS.md, Tests.
 // Run with TZ=UTC: check_vectors.py formats notify_cmd's timestamp in UTC.
 import CryptoKit
 import Foundation
@@ -279,6 +279,142 @@ let bind: [String: Any] = [
         .map { MiBind.Machine(config: $0) == nil },
 ]
 
+// Watch faces (docs/WATCH-FACES.md): made-up faces 1 (shown, built in), 2 and 3 (can be deleted).
+func faceEntry(_ id: String?, _ name: String?, current: Bool?, canDelete: Bool?, more: Bool = false) -> PBWriter {
+    var face = PBWriter()
+    if let id { face.string(1, id) }
+    if let name { face.string(2, name) }
+    if let current { face.bool(3, current) }
+    if let canDelete { face.bool(4, canDelete) }
+    if more { face.varint(5, 65536); face.string(7, "#000"); face.varint(11, 2) }
+    return face
+}
+func faceReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var command = PBWriter()
+    command.varint(1, 4)
+    command.varint(2, subtype)
+    if let fill {
+        var payload = PBWriter()
+        fill(&payload)
+        command.message(6, payload)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func faceList(_ entries: [PBWriter]) -> Data {
+    var list = PBWriter()
+    for entry in entries { list.message(1, entry) }
+    return faceReply(0) { $0.message(1, list) }
+}
+/// The faces with this one on show, without those left out.
+func threeFaces(showing current: String, without missing: String? = nil) -> Data {
+    faceList([("123456789", "Halka", false), ("234567890123", "数字", true), ("345678901", "", true)]
+        .filter { $0.0 != missing }
+        .map { faceEntry($0.0, $0.1, current: $0.0 == current, canDelete: $0.2, more: $0.0 == "234567890123") })
+}
+func faceAck(_ subtype: UInt64, _ success: UInt64) -> Data { faceReply(subtype) { $0.varint(4, success) } }
+func parsedFaces(_ data: Data) -> String {
+    guard let faces = PBMessage(data).flatMap(MiWatchFaces.list) else { return "nil" }
+    return faces.map { "\($0.id)/\($0.name)/\($0.isCurrent)/\($0.canDelete)" }.joined(separator: ";")
+}
+func word(_ answer: BandExchange.Answer?) -> String {
+    switch answer {
+    case .accepted?: return "accepted"
+    case .refused(let code)?: return "refused \(code)"
+    case .unclear?: return "unclear"
+    case .silent?: return "silent"
+    case nil: return "none"
+    }
+}
+func word(_ result: MiWatchFaces.Result) -> String {
+    switch result {
+    case .done: return "done"
+    case .unchanged(let answer): return "unchanged, " + word(answer)
+    case .unknown(let answer): return "unknown, " + word(answer)
+    case .notSent(let obstacle): return "not sent, \(obstacle)"
+    case .failed(.silent): return "failed, silent"
+    case .failed(.refused(let code)): return "failed, refused \(code)"
+    case .failed(.interrupted): return "failed, interrupted"
+    }
+}
+enum FaceEvent { case reply(Data), silence, resume }
+/// Every step the exchange asks for, "-" for a message it leaves alone, whether the connection
+/// can be used on, then the end: the faces it reports and the result. The events run out when the
+/// session ends.
+func faceRun(_ change: MiWatchFaces.Change?, _ events: [FaceEvent]) -> [String] {
+    var out: [String] = []
+    var ends: [String] = []
+    let exchange = MiWatchFaces.exchange(change) { faces, result in
+        ends.append((faces.map { $0.map { $0.id + ($0.isCurrent ? "*" : "") }.joined(separator: " ") } ?? "nil") + ": " + word(result))
+    }
+    func add(_ step: BandExchange.Step?) {
+        switch step {
+        case .send(let command)?: out.append(hex(command))
+        case .pause(let seconds)?: out.append("pause \(Int(seconds))")
+        case .finish?: out.append("finish")
+        case nil: out.append("-")
+        }
+    }
+    add(exchange.start())
+    for event in events {
+        switch event {
+        case .reply(let data): add(exchange.receive(PBMessage(data)!))
+        case .silence: add(exchange.timedOut())
+        case .resume: add(exchange.resume())
+        }
+    }
+    out.append(exchange.answeredAll ? "keep" : "drop")
+    exchange.close()
+    exchange.close()
+    return out + ends
+}
+let first = threeFaces(showing: "123456789"), second = threeFaces(showing: "234567890123")
+let faceTwo = MiWatchFaces.Face(id: "234567890123", name: "数字", isCurrent: false, canDelete: true)
+let faceOne = MiWatchFaces.Face(id: "123456789", name: "Halka", isCurrent: false, canDelete: true)
+let faceGone = MiWatchFaces.Face(id: "999999999", name: "", isCurrent: false, canDelete: true)
+let twins = faceList([faceEntry("123456789", "a", current: true, canDelete: false), faceEntry("123456789", "b", current: false, canDelete: true)])
+let ownReport = faceReply(1) { $0.string(2, "345678901") }
+let watchFaces: [String: Any] = [
+    "face_list_cmd": hex(MiWatchFaces.listCommand),
+    "face_show_cmd": hex(MiWatchFaces.showCommand("234567890123")),
+    "face_delete_cmd": hex(MiWatchFaces.deleteCommand("345678901")),
+    "face_list_in": hex(first),
+    "face_list_parsed": parsedFaces(first),
+    // no name and no flags: neither shown nor deletable
+    "face_list_bare": parsedFaces(faceList([faceEntry("123456789", nil, current: nil, canDelete: nil)])),
+    "face_list_empty": parsedFaces(faceList([])),
+    "face_list_bad": [parsedFaces(faceReply(0)), parsedFaces(faceReply(0) { $0.varint(4, 1) }), parsedFaces(twins),
+                      parsedFaces(faceList([faceEntry(nil, "x", current: true, canDelete: false)])),
+                      parsedFaces(faceList([faceEntry("", "x", current: true, canDelete: false)])),
+                      parsedFaces(faceReply(0) { $0.bytes(1, Data([0x0A, 0x05, 0x01])) })],
+    "face_answers": [faceAck(1, 1), faceAck(1, 0), faceAck(1, 7), faceReply(2, status: 3), faceReply(1, status: 0), faceReply(1), ownReport]
+        .map { word(MiWatchFaces.answer(PBMessage($0)!)) },
+    "face_summary": MiWatchFaces.summary(PBMessage(first)!) ?? [],
+    "face_run_read": faceRun(nil, [.reply(first)]),
+    "face_run_show": faceRun(.show(faceTwo), [.reply(first), .reply(faceAck(1, 1)), .resume, .reply(second)]),
+    // the band's own report, an answer to something else and a stray list count for nothing
+    "face_run_strays": faceRun(.show(faceTwo), [.reply(ownReport), .reply(first), .reply(ownReport), .reply(faceAck(2, 1)), .reply(second),
+                                                .reply(faceAck(1, 1)), .reply(second), .resume, .reply(first)]),
+    "face_run_show_refused": faceRun(.show(faceTwo), [.reply(first), .reply(faceAck(1, 0)), .resume, .reply(first)]),
+    "face_run_show_error": faceRun(.show(faceTwo), [.reply(first), .reply(faceReply(1, status: 4)), .resume, .reply(first)]),
+    "face_run_show_silent": faceRun(.show(faceTwo), [.reply(first), .silence, .reply(first)]),
+    "face_run_show_silent_done": faceRun(.show(faceTwo), [.reply(first), .silence, .reply(second)]),
+    "face_run_show_already": faceRun(.show(faceTwo), [.reply(second)]),
+    "face_run_delete": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .reply(threeFaces(showing: "123456789", without: "234567890123"))]),
+    "face_run_delete_kept": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .reply(first)]),
+    // the page's list was old: shown now, built in, no longer there, not to be told apart
+    "face_run_delete_shown": faceRun(.delete(faceTwo), [.reply(second)]),
+    "face_run_delete_builtin": faceRun(.delete(faceOne), [.reply(second)]),
+    "face_run_delete_gone": faceRun(.delete(faceGone), [.reply(first)]),
+    "face_run_delete_twins": faceRun(.delete(faceOne), [.reply(twins)]),
+    "face_run_read_silent": faceRun(.delete(faceTwo), [.silence]),
+    "face_run_read_error": faceRun(.delete(faceTwo), [.reply(faceReply(0, status: 1))]),
+    "face_run_lost_before": faceRun(.delete(faceTwo), []),
+    "face_run_lost_sent": faceRun(.delete(faceTwo), [.reply(first)]),
+    "face_run_lost_answered": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1))]),
+    "face_run_reread_silent": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .silence]),
+]
+
 let out: [String: Any] = [
     "crc_123456789": String(format: "%04x", MiFrame.crc16arc(Data("123456789".utf8))),
     "okm": hex(okm),
@@ -324,4 +460,4 @@ let out: [String: Any] = [
     "gps_info_no_altitude": hex(MiAuth.gpsInfoCommand(at: Date(timeIntervalSince1970: 1_760_000_000), latitude: -33.8688, longitude: 151.2093, altitude: nil)),
     "resend_seqs": [(10, 10), (10, 7), (3, 250), (40, 8), (40, 7), (10, 11)].map { MiFrame.resendSeqs(next: $0.0, nack: $0.1) },
 ]
-print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
+print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)

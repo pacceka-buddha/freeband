@@ -245,6 +245,51 @@ want.update({
     "state_pushed_one_field": "false/nil/nil",
 })
 want.update(bind_want)
+
+# Watch faces (docs/WATCH-FACES.md): list 4/0, show 4/1, delete 4/2, payload in field 6. A run is what
+# the phone sends or does after each event, whether it keeps the connection, then the end.
+ONE, TWO, THREE = "123456789", "234567890123", "345678901"
+def face(id, name, current, deletable, more=b""):
+    return f_bytes(1, f_bytes(1, id.encode()) + f_bytes(2, name.encode()) + f_varint(3, current) + f_varint(4, deletable) + more)
+def face_write(sub, id): return (f_varint(1, 4) + f_varint(2, sub) + f_bytes(6, f_bytes(2, id.encode()))).hex()
+ASK, SHOW, DELETE = "08041000", face_write(1, TWO), face_write(2, TWO)
+ON_ONE, ON_TWO = f"{ONE}* {TWO} {THREE}: ", f"{ONE} {TWO}* {THREE}: "
+want.update({
+    "face_list_cmd": ASK,
+    "face_show_cmd": "08041001320e120c323334353637383930313233",
+    "face_delete_cmd": "08041002320b1209333435363738393031",
+    "face_list_in": (f_varint(1, 4) + f_varint(2, 0) + f_bytes(6, f_bytes(1, face(ONE, "Halka", 1, 0)
+        + face(TWO, "数字", 0, 1, f_varint(5, 65536) + f_bytes(7, b"#000") + f_varint(11, 2)) + face(THREE, "", 0, 1)))).hex(),
+    "face_list_parsed": f"{ONE}/Halka/true/false;{TWO}/数字/false/true;{THREE}//false/true",
+    "face_list_bare": f"{ONE}//false/false",
+    "face_list_empty": "",
+    "face_list_bad": ["nil"] * 6,
+    "face_answers": ["accepted", "refused 0", "unclear", "refused 3", "unclear", "unclear", "none"],
+    "face_summary": ["3 watch face(s)", f'  {ONE} "Halka" 3=1 4=0', f'  {TWO} "数字" 3=0 4=1 5=65536 7=4 bytes 11=2', f'  {THREE} "" 3=0 4=1'],
+    "face_run_read": [ASK, "finish", "keep", ON_ONE + "done"],
+    "face_run_show": [ASK, SHOW, "pause 1", ASK, "finish", "keep", ON_TWO + "done"],
+    "face_run_strays": [ASK, "-", SHOW, "-", "-", "-", "pause 1", "-", ASK, "finish", "keep", ON_ONE + "unchanged, accepted"],
+    "face_run_show_refused": [ASK, SHOW, "pause 1", ASK, "finish", "keep", ON_ONE + "unchanged, refused 0"],
+    "face_run_show_error": [ASK, SHOW, "pause 1", ASK, "finish", "keep", ON_ONE + "unchanged, refused 4"],
+    # no answer: the list is asked for again, the write is not sent again, and the connection is given up
+    "face_run_show_silent": [ASK, SHOW, ASK, "finish", "drop", ON_ONE + "unchanged, silent"],
+    "face_run_show_silent_done": [ASK, SHOW, ASK, "finish", "drop", ON_TWO + "done"],
+    "face_run_show_already": [ASK, "finish", "keep", ON_TWO + "done"],
+    "face_run_delete": [ASK, DELETE, "pause 1", ASK, "finish", "keep", f"{ONE}* {THREE}: done"],
+    "face_run_delete_kept": [ASK, DELETE, "pause 1", ASK, "finish", "keep", ON_ONE + "unchanged, accepted"],
+    # nothing may be sent
+    "face_run_delete_shown": [ASK, "finish", "keep", ON_TWO + "not sent, current"],
+    "face_run_delete_builtin": [ASK, "finish", "keep", ON_TWO + "not sent, builtIn"],
+    "face_run_delete_gone": [ASK, "finish", "keep", ON_ONE + "not sent, gone"],
+    "face_run_delete_twins": [ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "face_run_read_silent": [ASK, "finish", "drop", "nil: failed, silent"],
+    "face_run_read_error": [ASK, "finish", "keep", "nil: failed, refused 1"],
+    "face_run_lost_before": [ASK, "drop", "nil: failed, interrupted"],
+    # the write went out and nobody knows what became of it
+    "face_run_lost_sent": [ASK, DELETE, "drop", "nil: unknown, none"],
+    "face_run_lost_answered": [ASK, DELETE, "pause 1", "drop", "nil: unknown, accepted"],
+    "face_run_reread_silent": [ASK, DELETE, "pause 1", ASK, "finish", "drop", "nil: unknown, accepted"],
+})
 bad = [k for k in want if got.get(k) != want[k]]
 for k in want:
     print(("OK  " if k not in bad else "FAIL"), k)

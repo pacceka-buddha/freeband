@@ -12,7 +12,7 @@ Instructions for coding agents (and people) changing this repository. The README
   - A log the user shares has them in it (the band's name, the login bytes). Read it, don't paste it.
   - Model codes and firmware versions (`M2116W1`, `1.4.174`) are the same on every unit and belong in the notes.
 - **Code never depends on one band's address or ID.** The app finds a band by what is stored for it (`Band.mac`, `macSuffix`, its keys in the Keychain); nothing in the source names a particular device.
-- **Protocol code has no I/O.** `MiProtocol.swift`, `MiProtocolV1.swift`, `MiBind.swift` and `ActivityFiles.swift` use Foundation and Apple's crypto only (no CoreBluetooth, no SwiftUI), take bytes in and return bytes and events, so they build and test on the Mac. `BandLink.swift` does the Bluetooth.
+- **Protocol code has no I/O.** `MiProtocol.swift`, `MiProtocolV1.swift`, `MiBind.swift`, `MiWatchFaces.swift`, `BandExchange.swift` and `ActivityFiles.swift` use Foundation and Apple's crypto only (no CoreBluetooth, no SwiftUI), take bytes in and return bytes and events, so they build and test on the Mac. `BandLink.swift` does the Bluetooth.
 
 ## Supporting a new band, or a new part of the protocol
 
@@ -29,8 +29,8 @@ Instructions for coding agents (and people) changing this repository. The README
 ## Tests
 
 ```sh
-# protocol vectors (V2, V1 and the local bind); needs python3 with `cryptography`. TZ=UTC: notify_cmd's expected time is UTC.
-cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | python3 check_vectors.py
+# protocol vectors (V2, V1, the local bind, and the watch faces with the conversation around them); needs python3 with `cryptography`. TZ=UTC: notify_cmd's expected time is UTC.
+cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift ../../Freeband/Band/BandExchange.swift ../../Freeband/Band/MiWatchFaces.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | python3 check_vectors.py
 
 # the band's key: read from the Mi Fitness folder, or entered by hand
 cd ios/tests/keystore && swiftc ../../Freeband/Band/KeyStore.swift main.swift -o /tmp/keystore && /tmp/keystore
@@ -80,7 +80,7 @@ Where the facts come from, so they need not be looked up again:
 Other things that cost time once:
 
 - Turkish for new strings: `python3 -I ios/tools/add-turkish.py ios/Freeband/Resources/Localizable.xcstrings` with a JSON object on stdin; it keeps the catalog's formatting.
-- Screens with demo data in the simulator: `xcrun simctl launch <id> dev.cobanov.freeband -freeband-demo full -freeband-screen today|sleep|trends|band|score-recovery [-freeband-day -1]`, then `xcrun simctl io <id> screenshot`. Wait about 7 seconds first, or the picture catches the opening animation. `-freeband-scroll <section>` jumps to a section below the fold on Trends and Sleep (the section's English title on Trends; `need` or `hrv` on Sleep). `-freeband-demo` in a DEBUG build writes the demo rows into the simulator's real store.
+- Screens with demo data in the simulator: `xcrun simctl launch <id> dev.cobanov.freeband -freeband-demo full -freeband-screen today|sleep|trends|band|watch-faces|score-recovery [-freeband-day -1]`, then `xcrun simctl io <id> screenshot`. Wait about 7 seconds first, or the picture catches the opening animation. `-freeband-scroll <section>` jumps to a section below the fold on Trends and Sleep (the section's English title on Trends; `need` or `hrv` on Sleep). `-freeband-demo` in a DEBUG build writes the demo rows into the simulator's real store.
 - The maintainer's real data in the simulator: checkpoint a copy of the pulled database into one file (`sqlite3 copy/default.store "PRAGMA wal_checkpoint(TRUNCATE)"`), put it at `Library/Application Support/default.store` in the app's data container (`xcrun simctl get_app_container <id> dev.cobanov.freeband data`), and launch without `-freeband-demo`. Copying the `-wal` and `-shm` files along makes the store fail to open.
 - `python3 check_vectors.py` needs `cryptography`: `uv run -q --no-project --with cryptography python check_vectors.py`.
 

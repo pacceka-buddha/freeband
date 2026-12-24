@@ -37,10 +37,12 @@ final class BandLink: NSObject, ObservableObject {
         case check, appCheck, sync, live, send([Data]), notification(Data), hold, tap(TrialFace, ScoreSnapshot? = nil), liveSample(LiveSample)
         /// Asks the band how it would pair (docs/BIND.md step 1) and stops there.
         case bindProbe
+        /// Asks the band something, and changes it when there is a change to make.
+        case exchange(BandExchange)
 
         var canUseHold: Bool {
             switch self {
-            case .sync, .send, .notification: return true
+            case .sync, .send, .notification, .exchange: return true
             default: return false
             }
         }
@@ -67,6 +69,7 @@ final class BandLink: NSObject, ObservableObject {
             case .tap(let face, _): return face.title
             case .liveSample: return "Live sample"
             case .bindProbe: return "bind probe"
+            case .exchange(let exchange): return exchange.label
             }
         }
     }
@@ -212,6 +215,8 @@ final class BandLink: NSObject, ObservableObject {
     static let logLimit = 600
     /// Waits before the held session opens again after a failure; the last one repeats.
     static let holdRetryDelays: [TimeInterval] = [10, 30, 60, 120, 300]
+    /// How long an exchange waits for each answer.
+    static let answerLimit: TimeInterval = 10
 
     /// The state of the session the user started; a held session leaves it alone.
     @Published private(set) var phase: Phase = .idle
@@ -312,6 +317,8 @@ final class BandLink: NSObject, ObservableObject {
     private var authed = false
     private var finishing = false
     private var realtimeOn = false
+    /// Goes up with every step of an exchange, so a wait that is over does nothing.
+    private var exchangeTurn = 0
     private var pulse = SyncPulse()
 
     // activity-file sync (docs/ACTIVITY.md): list today, list past, then one file at a time
@@ -791,6 +798,11 @@ final class BandLink: NSObject, ObservableObject {
             after(2.0, thisRun) { [weak self] in self?.finish() }
             return
         }
+        if case .exchange(let exchange) = purpose {
+            stage = .reading
+            advance(exchange, exchange.start())
+            return
+        }
         stage = purpose == .live ? .live : .reading
         // A sync that reconnected for its next file (reconnectForNextFile) carries on fetching.
         let resuming = purpose == .sync && fileStage == .fetching
@@ -825,6 +837,52 @@ final class BandLink: NSObject, ObservableObject {
             self.note("time limit reached (\(Int(window)) s)")
             self.finish()
         }
+    }
+
+    // MARK: ask, change, ask again (BandExchange, docs/WATCH-FACES.md section 3)
+
+    private func advance(_ exchange: BandExchange, _ step: BandExchange.Step) {
+        exchangeTurn += 1
+        let turn = exchangeTurn
+        func later(_ seconds: TimeInterval, _ next: @escaping () -> BandExchange.Step) {
+            after(seconds, run) { [weak self] in
+                guard let self, self.active, !self.finishing, self.exchangeTurn == turn else { return }
+                self.advance(exchange, next())
+            }
+        }
+        switch step {
+        case .send(let command):
+            note("→ \(exchange.label) \(Self.logged(command))")
+            sendCommand(command, encrypted: true)
+            later(Self.answerLimit) { [weak self] in
+                self?.note("← \(exchange.label): no answer in \(Int(Self.answerLimit)) s")
+                return exchange.timedOut()
+            }
+        case .pause(let seconds):
+            later(seconds) { exchange.resume() }
+        case .finish:
+            finish()
+        }
+    }
+
+    /// The answer the exchange waits for; false when this isn't it.
+    private func takeAnswer(_ command: PBMessage, _ body: Data, for exchange: BandExchange) -> Bool {
+        guard authed, !finishing, let step = exchange.receive(command) else { return false }
+        if let lines = exchange.summary(command) {
+            for line in lines { note("← \(exchange.label): \(line)") }
+        } else {
+            note("← \(exchange.label) \(Self.logged(body))")
+        }
+        advance(exchange, step)
+        return true
+    }
+
+    /// A command whole, for the log. Weather (type 10) carries places, so only its size.
+    private static func logged(_ body: Data) -> String {
+        let command = PBMessage(body)
+        let name = command.map { "\($0.varints[1] ?? 0)/\($0.varints[2] ?? 0)" } ?? "not a command"
+        let isWeather = command?.varints[1] == 10 || body.starts(with: [0x08, 0x0A])
+        return isWeather ? "\(name), \(body.count) bytes" : "\(name) \(hexPrefix(body, limit: body.count))"
     }
 
     private func advanceAppCheck() {
@@ -937,6 +995,11 @@ final class BandLink: NSObject, ObservableObject {
             for uuid in Array(v1Channels.keys) { v1Channels[uuid]?.authenticated() }
             didAuthenticate()
 
+        case (4, 1):
+            // Sent by the band itself, most likely when a face is chosen on it (docs/WATCH-FACES.md
+            // section 2), or an answer that came too late.
+            note("← 4/1 watch face, not asked for (not answered) \(Self.hexPrefix(lastCommandBody))")
+
         case (2, 1):
             note("← 2/1 battery \(Self.hexPrefix(lastCommandBody))")
             if let charging = MiAuth.batteryCharging(command) {
@@ -1043,7 +1106,7 @@ final class BandLink: NSObject, ObservableObject {
             // Things the band asks or reports that Freeband leaves unanswered (docs/CAPABILITIES.md 9.7).
             let known: [String: String] = [
                 "16/3": "the band asks for the phone's location", "23/0": "the band asks for the phone's status",
-                "23/17": "the band registers for phone usage", "4/1": "the band changed its watch face",
+                "23/17": "the band registers for phone usage",
                 "2/18": "the band acknowledged Find", "7/16": "the band asks for the app's icon",
             ]
             if let what = known["\(type)/\(subtype)"] {
@@ -1216,6 +1279,7 @@ final class BandLink: NSObject, ObservableObject {
             }
             self.note("result: \(outcome.label)")
             self.lastOutcome = outcome
+            if case .exchange(let exchange) = self.purpose { exchange.close() }
             if let id = self.target?.id { self.onFinish?(id, outcome) }
             guard self.run == thisRun else { return }
             if keep, self.holdTarget != nil {
@@ -1242,6 +1306,7 @@ final class BandLink: NSObject, ObservableObject {
         if case .notification = purpose, !receipt.confirmed {
             return .partial(String(localized: "Sent without confirmation. Check the band before retrying."))
         }
+        if case .exchange(let exchange) = purpose, !exchange.answeredAll { return .partial(LinkError.timeout.message) }
         if purpose == .appCheck, let error = appCheck.error { return .partial(error) }
         if purpose.isSampling, case .stopped(let reason) = sampleState { return .partial(reason) }
         if purpose.isInstall {
@@ -1283,6 +1348,7 @@ final class BandLink: NSObject, ObservableObject {
         lastCompletedToken = run
         stage = .failed(error.message)
         lastOutcome = .failed(error)
+        if case .exchange(let exchange) = purpose { exchange.close() }
         if let id = target?.id { onFinish?(id, .failed(error)) }
         resumeHold()
     }
@@ -1500,7 +1566,10 @@ final class BandLink: NSObject, ObservableObject {
 
     /// One protobuf Command from the band, over either channel.
     private func handleCommandBytes(_ body: Data) {
-        guard let command = PBMessage(body) else { return }
+        guard let command = PBMessage(body) else {
+            if case .exchange(let exchange) = purpose, authed { note("← \(exchange.label) \(Self.logged(body))") }
+            return
+        }
         if purpose == .appCheck {
             guard active, !finishing else { return }
             if !authed {
@@ -1512,6 +1581,7 @@ final class BandLink: NSObject, ObservableObject {
             if appCheck.step != was { advanceAppCheck() }
             return
         }
+        if case .exchange(let exchange) = purpose, takeAnswer(command, body, for: exchange) { return }
         // Weather replies can contain locations. Keep them out of diagnostic hex dumps.
         if command.varints[1] == 10 {
             if purpose.isSampling, active, authed, !finishing {
