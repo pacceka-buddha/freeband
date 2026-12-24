@@ -259,6 +259,21 @@ Dosyada **olmayanlar:** bandın anahtarı ve Bluetooth adresi, webhook'lar, prof
 - İç içe alanlar açılır: `minutes` → `deep_min`, `light_min`, `rem_min`, `awake_min`; `confidence` → `sleep_confidence`, `recovery_confidence`, `strain_confidence`. `stages` ve `contributors` hücreleri JSON metnidir.
 - `type` sütunu yalnız `samples.csv`'dedir: orada iki tür var.
 
+### Cihazda denendi
+
+[ÖLÇÜM] iPhone, deneme sürümü 0.5.3 (190), 2026-12-25, Smart Band 9 ve Mi Fitness'tan içe aktarılmış gerçek bir geçmiş:
+
+- İki dosyada da 625 gün ve skor, 425 343 dakika, 657 uyku, 29 antrenman, 1643 tekil ölçüm, 95 canlı ve pil okuması var. Zip'ler 3,6 MB (CSV) ve 2,5 MB (JSON).
+- CSV ile JSON hücre hücre karşılaştırıldı: 4 733 865 değer, farklı olan yok.
+- 623 gün `mifitness`, 2 gün `mixed`.
+- 315 uykuda REM, 87 uykuda (29 gece, 58 kısa uyku) bütün evreler boş. Bir önceki deneme sürümü (188) bunları 0 yazıyordu; onun dosyalarında 0 "ölçülmedi" de demek olabilir.
+- Dosyalarda bandın Bluetooth adresi ve anahtarı yok.
+- Bu sürümde dosya adındaki `<tarih>` UTC günüydü: gece 3'te yapılan dosyanın adında bir önceki gün yazıyordu. Sonraki sürümlerde telefonun saat dilimindeki gündür.
+
+Bakılacak:
+
+- Birkaç günün adım, uyku ve skor değerleri uygulamanın ekranındakilerle aynı mı.
+
 ## Webhook imzası
 
 Her istek şu başlıklarla gelir:

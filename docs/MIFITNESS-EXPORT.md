@@ -125,6 +125,7 @@ The day's total in Freeband is the report's; the minutes are what the copy has.
 - **`ImportedDay`** is to an import what a raw file is to the band's records: one row per local day with that day's minutes, totals, sleeps and workouts. The rows the screens read (`MinuteDay`, `DaySummary`, `SleepRecord`, `Workout`) are made from it, so "Parse all files again" and a new parser version rebuild them.
 - Imported rows are marked by their source id, which starts with `mifitness` (`ImportSource.isImported`). A minute day made from both lists it next to the band's file ids.
 - **The band's own data wins.** A minute the band has a record for is the band's, whole. A reading the band has for the same second and kind is the band's. The band's daily summary replaces the imported one. An imported sleep or workout that overlaps one of the band's isn't used.
+- The CSV and JSON export has the imported days too, marked `mifitness`, or `mixed` where the band has a part of the day (`docs/API.md`, "Telefondan dışa aktarma").
 - Importing the same copy again changes nothing. Another copy adds to what is there.
 - **A day that is incomplete in one import never takes from the other.** Steps, calories, highs, lows and hours stood only grow over a day, so the larger (for lows the smaller) stays. Average and resting pulse, load and vitality are those of the import with more minutes. Of one night read twice, the longer stays. The order of the imports doesn't matter. [MEASURED] in one account the folder on the phone and Xiaomi's copy have different steps for 27 of 364 shared days. The larger one is at least what the minutes of both add up to on 26 of them.
 - "Remove band" and "Delete data on this phone" delete the import too; the app says so first.
@@ -188,7 +189,7 @@ To check on a device:
 - The days read back from the app's own backup file are the same as this repo's Python reading of the copy: 3,577,201 values (minutes, totals, sleeps, readings), none different; workouts were compared by number only.
 - Every day has a strain score; 571 have a sleep score and 570 a recovery score, of 577 days with a sleep.
 - The file picker opens in the re-signed copy, and the zip can be shared from Files.
-- The band had no records for the imported days, so "the band's own data wins" is checked by the tests only.
+- The band had no records for the imported days then, so "the band's own data wins" is checked by the tests only. On 2026-12-25 the same iPhone had 625 days, 2 of them with both imported and band data; what those two show was not compared with the band.
 
 The `DataBase` folder as a zip, same iPhone and day, into a store that already had the copy: 369 days, 370 sleeps and 29 workouts from 290,882 rows, none unreadable, steps equal to Mi Fitness's own on 360 of 360 days. Read in 1.0 s, stored in 1.2 s. 9 days were new or changed, as this repo's Python reading of the same database says: 5 after the copy's last day and 4 that the folder knew more of.
 
