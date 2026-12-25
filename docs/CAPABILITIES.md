@@ -114,7 +114,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 | 5.4 | Takvim | T→B | 12/1 | statik | izin (EventKit) | S–M | düşük | yok |
 | 5.5 | Dünya saati | T→B | 17/10, 11 | yok | kod tablosu yok | M | orta | yok |
 | 5.6 | Uyku modu programı | T→B | 17/8, 9 | runtime | kolay | S | düşük | yok |
-| 6 | Hava durumu | ↔ | 10/0–3, 5–8, 10 | statik | kolay (+ konum izni isteğe bağlı) | M | düşük | yok |
+| 6 | Hava durumu | ↔ | 10/0–3, 5–8, 10 | statik | kolay (+ konum izni isteğe bağlı) | M | düşük | **var** (Band 9), bantta çalıştı |
 | 7 | Müzik | ↔ | 18/0–2 | statik | oturum, yalnız Apple Music | M | düşük | yok |
 | 8.1 | Kullanıcı bilgisi, günlük hedefler | T→B | 8/0 | statik | kolay | S | düşük | yok |
 | 8.2 | Hedef bildirimi, ikincil hedef, vitality | T→B | 8/21–22, 42–43, 35–36 | runtime | kolay | S | düşük | yok |
@@ -389,7 +389,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
   - Veri: WeatherKit (ücretli geliştirici hesabı, yetki ve "Apple Weather" atfı ister) ya da Open-Meteo (anahtarsız, ücretsiz) [iOS/WEB, denenmedi].
   - Konum: CoreLocation "kullanırken" izni + önemli konum değişikliği, ya da kullanıcının seçtiği şehir. Konum izni istemeden şehir seçimi de yeter.
   - Zamanlama: her bağlantıda anlık + günlük + saatlik gönder. Bantın `Command{10,3}` isteği tutulan oturum ister; yoksa bant son gönderilen veriyi gösterir. `BGAppRefreshTask` ile periyodik gönderim mümkün ama bantla kısa bir oturum açmak gerekir [iOS, TAHMİN: arka plan görevinde BLE bağlantısının yetişmesi].
-- **Freeband'de var, bantta henüz denenmedi:** şimdilik yalnız Smart Band 9'da, seçilen şehir için Open-Meteo'dan [FB] `FB/Band/MiWeather.swift`, `FB/App/AppModel+Weather.swift`. Kaynaklar, kurallar (önce konum, en fazla 7 gün, ayarı okuma `Command{10,9}`) ve bantta bakılacaklar: `docs/WEATHER.md`.
+- **Freeband'de var, bantta çalıştı** [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-25]: şimdilik yalnız Smart Band 9'da, seçilen şehir için Open-Meteo'dan [FB] `FB/Band/MiWeather.swift`, `FB/App/AppModel+Weather.swift`. Kaynaklar, kurallar (önce konum, en fazla 7 gün, ayarı okuma `Command{10,9}`) ve bantta bakılacaklar: `docs/WEATHER.md`.
 - **Efor / risk:** M / düşük. Mi Fitness olmadan bantta hava ekranı boş kalır; görünür değeri yüksek.
 
 ## 7. Müzik kontrolü ve çalan parça
