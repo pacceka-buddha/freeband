@@ -4,10 +4,11 @@ import Foundation
 /// (HealthExportSource); what has no exact time is not in here.
 enum HealthExportMapping {
     /// The day's steps, and the only place that chooses them (docs/APPLE-HEALTH.md, section 5): one
-    /// sample a minute. Where the day's own total is higher than
-    /// what the minutes add up to, the rest is one sample over the longest stretch without any
-    /// record, so the day has its total and no minute is covered twice. Without minutes that
-    /// stretch is the whole day. `end`: when the total was read, or the day's end.
+    /// sample a minute. Where the day's own total is higher than what the minutes add up to, the
+    /// rest is one sample over the longest stretch without any record (without minutes, the whole
+    /// day), so no minute is covered twice. In that stretch Apple Health then leaves out what the
+    /// iPhone counted, so a rest of less than a step a minute is not written: a few steps would
+    /// hide a walk. `end`: when the total was read, or the day's end.
     static func steps(_ series: MinuteSeries?, total: Int?, start: Date, end: Date, namespace: UUID) -> [HealthExportSample] {
         let elapsed = min(max(Int((end.timeIntervalSince(start) / 60).rounded(.up)), 0), MinuteSeries.slots)
         var samples: [HealthExportSample] = []
@@ -24,7 +25,7 @@ enum HealthExportMapping {
                 gap = open ..< minute + 1
             }
         }
-        if let total, total > sum, !gap.isEmpty {
+        if let total, !gap.isEmpty, total - sum >= gap.count {
             let from = start.addingTimeInterval(TimeInterval(gap.lowerBound * 60))
             let to = min(start.addingTimeInterval(TimeInterval(gap.upperBound * 60)), end)
             if to.timeIntervalSince(from) >= 1 { samples.append(.init(namespace: namespace, kind: .steps, start: from, end: to, value: total - sum)) }

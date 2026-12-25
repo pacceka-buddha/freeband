@@ -4,9 +4,9 @@ import Foundation
 // samples a day gives. All values are made up.
 
 var failures = 0
-func check(_ name: String, _ ok: Bool) {
+func check(_ name: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
     if !ok { failures += 1 }
-    print("\(ok ? "ok  " : "FAIL") \(name)")
+    print("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : "  \(detail())")")
 }
 
 let namespace = UUID(uuidString: "A75B0BF5-4F98-4FF1-B70D-EA7A1993F44E")!
@@ -69,13 +69,86 @@ func mapped(_ s: MinuteSeries?, _ total: Int?, end: Int = 1440) -> [HealthExport
     HealthExportMapping.steps(s, total: total, start: start, end: at(end), namespace: namespace)
 }
 check("a minute each, none for zero", mapped(series([5: 10, 6: 0, 7: 3]), 13) == [steps(5, 10), steps(7, 3)])
-let more = mapped(series([600: 10], records: 500 ..< 700), 110)
+let more = mapped(series([600: 10], records: 500 ..< 700), 1010)
 check("the rest of the day's total goes where nothing was recorded",
-      more.count == 2 && more.map(\.value).reduce(0, +) == 110 && more[1].start == at(700) && more[1].end == at(1440))
-check("the total alone covers the day so far", mapped(nil, 500, end: 600).map { [$0.start, $0.end] } == [[at(0), at(600)]])
+      more.count == 2 && more.map(\.value).reduce(0, +) == 1010 && more[1].start == at(700) && more[1].end == at(1440))
+check("the total alone covers the day so far", mapped(nil, 900, end: 600).map { [$0.start, $0.end] } == [[at(0), at(600)]])
 check("a total below the minutes adds nothing", mapped(series([5: 10]), 4) == [steps(5, 10)])
 check("no room, no second count", mapped(series([5: 10], records: 0 ..< 1440), 40) == [steps(5, 10)])
 check("minutes after the total was read count", mapped(series([700: 4]), nil, end: 600) == [steps(700, 4)])
+check("a few steps are not spread over hours", mapped(series([600: 10], records: 500 ..< 700), 47) == [steps(600, 10)])
+check("nor over a day", mapped(nil, 500).isEmpty)
+check("a step a minute is enough", mapped(series([5: 10], records: 0 ..< 1400), 50).map(\.value) == [10, 40]
+      && mapped(series([5: 10], records: 0 ..< 1400), 49) == [steps(5, 10)])
+
+// MARK: the iPhone's steps next to the band's
+
+typealias Walk = (from: Double, to: Double, steps: Double)
+
+/// The total Apple Health gives for a day with two sources, as measured (docs/APPLE-HEALTH.md,
+/// section 5): in every quarter of an hour only the higher source that has something there counts.
+func healthTotal(_ higher: [Walk], _ lower: [Walk]) -> Double {
+    func part(_ walks: [Walk], from: Double) -> Double? {
+        let to = from + 15
+        var found = false, steps = 0.0
+        for w in walks where w.from < to && w.to > from {
+            let share: Double = (min(w.to, to) - max(w.from, from)) / (w.to - w.from)
+            found = true
+            steps += w.steps * share
+        }
+        return found ? steps : nil
+    }
+    var total = 0.0
+    for quarter in 0 ..< 96 {
+        let from = Double(quarter * 15)
+        total += part(higher, from: from) ?? part(lower, from: from) ?? 0
+    }
+    return total
+}
+func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.1 }
+
+// The rule above against what the simulator said, minutes from 10:00.
+func later(_ walks: [Walk]) -> [Walk] { walks.map { (w: Walk) -> Walk in (w.from + 600, w.to + 600, w.steps) } }
+func measured(_ phone: [Walk], _ band: [Walk], bandFirst: Double, phoneFirst: Double) -> Bool {
+    near(healthTotal(later(band), later(phone)), bandFirst) && near(healthTotal(later(phone), later(band)), phoneFirst)
+}
+let short: [Walk] = [(10, 11, 100), (40, 41, 100), (100, 101, 100)]
+let walk: [Walk] = [(0.2, 9.7, 950), (9.7, 20.1, 1050), (20.1, 30.4, 1000)]
+let twoWalks: [Walk] = [(150, 160, 1000), (200, 210, 1000)]
+let walkMinutes: [Walk] = (0 ..< 30).map { (m: Int) -> Walk in (Double(m), Double(m + 1), 100) }
+let manyOverHours: [Walk] = [(120, 360, 2000)], fewOverHours: [Walk] = [(120, 360, 37)]
+check("measured: overlap in part", measured([(0, 10, 100)], [(5, 15, 60)], bandFirst: 60, phoneFirst: 100))
+check("measured: apart, but in one quarter", measured([(0, 1, 100)], [(10, 11, 80)], bandFirst: 80, phoneFirst: 100))
+check("measured: hours over short ones", measured(short, [(0, 120, 600)], bandFirst: 600, phoneFirst: 675))
+check("measured: a day over short ones", measured([(100, 110, 1000), (300, 310, 1000), (500, 510, 1000)], [(-600, 839, 5000)],
+                                                  bandFirst: 5000, phoneFirst: 7791.5))
+check("measured: minutes", measured(walk + twoWalks, walkMinutes, bandFirst: 5038.8, phoneFirst: 5000))
+check("measured: 2000 steps over four hours", measured(walk + twoWalks, walkMinutes + manyOverHours, bandFirst: 5038.8, phoneFirst: 6750))
+check("measured: 37 steps over four hours", measured(walk + twoWalks, walkMinutes + fewOverHours, bandFirst: 3075.8, phoneFirst: 5032.4))
+
+/// What Apple Health makes of the day: Freeband's samples as the higher source, and as the lower one.
+func together(_ s: MinuteSeries?, _ total: Int?, phone: [Walk]) -> (bandFirst: Double, phoneFirst: Double) {
+    let band: [Walk] = mapped(s, total).map { (e: HealthExportSample) -> Walk in
+        (e.start.timeIntervalSince(start) / 60, e.end.timeIntervalSince(start) / 60, Double(e.value))
+    }
+    return (healthTotal(band, phone), healthTotal(phone, band))
+}
+// 3000 steps on a walk with both, from 10:00.
+let both = later(walk), third: [Walk] = [(900, 910, 1000)], fourth: [Walk] = [(1100, 1110, 1000)]
+let onWalk = Dictionary(uniqueKeysWithValues: (600 ..< 630).map { ($0, 100) })
+let worn = together(series(onWalk, records: 0 ..< 1440), 3000, phone: both)
+check("a walk with both counts once", (3000 ... 3040).contains(worn.bandFirst) && (3000 ... 3040).contains(worn.phoneFirst))
+let alone = together(series(onWalk, records: 0 ..< 1440), 3000, phone: both + third)
+check("a walk with the iPhone only is added", (4000 ... 4040).contains(alone.bandFirst) && (4000 ... 4040).contains(alone.phoneFirst))
+let left = together(series(onWalk, records: 0 ..< 1440), 3000, phone: [])
+check("the iPhone at home changes nothing", left.bandFirst == 3000 && left.phoneFirst == 3000)
+let taken = together(series(onWalk, records: 0 ..< 700), 3040, phone: both + third + fourth)
+check("a few steps without a minute don't push out the iPhone's walks",
+      (5000 ... 5040).contains(taken.bandFirst) && (5000 ... 5040).contains(taken.phoneFirst), "\(taken)")
+let lost = together(series(onWalk, records: 0 ..< 700), 5100, phone: both + third + fourth)
+check("lost minutes with many steps count as the band's", (5100 ... 5140).contains(lost.bandFirst), "\(lost)")
+let dayOnly = together(nil, 8000, phone: both + third)
+check("a day with a total only has that total", near(dayOnly.bandFirst, 8000), "\(dayOnly)")
 
 // MARK: readings, sleep, HRV
 
