@@ -290,6 +290,106 @@ want.update({
     "face_run_lost_answered": [ASK, DELETE, "pause 1", "drop", "nil: unknown, accepted"],
     "face_run_reread_silent": [ASK, DELETE, "pause 1", ASK, "finish", "drop", "nil: unknown, accepted"],
 })
+# Alarms (docs/ALARMS.md): list 17/0, add 17/1, change 17/2, delete 17/4, payload in field 19.
+# `more`: seconds, a label and a field 9 in the details and a field 3 next to them. `added`: a days field the
+# alarm didn't have, which goes to the end.
+def adetails(h, m, mode, days=None, on=1, smart=2, more=False, added=None):
+    d = f_bytes(2, f_varint(1, h) + f_varint(2, m) + (f_varint(3, 30) if more else b"")) + f_varint(3, mode)
+    if days is not None: d += f_varint(4, days)
+    d += f_varint(5, on)
+    if more: d += f_bytes(6, "Koşu".encode())
+    d += f_varint(7, smart)
+    if more: d += f_varint(9, 300)
+    return d if added is None else d + f_varint(4, added)
+def alarm(id, *a, more=False, **k):
+    return f_varint(1, id) + f_bytes(2, adetails(*a, more=more, **k)) + (f_varint(3, 8) if more else b"")
+def acmd(sub, payload=None): return (f_varint(1, 17) + f_varint(2, sub) + (b"" if payload is None else f_bytes(19, payload))).hex()
+def alist(*alarms): return acmd(0, f_bytes(1, b"".join(f_bytes(1, a) for a in alarms) + f_varint(2, 10) + f_varint(3, 1) + f_varint(4, 1)))
+def aadd(*a, **k): return acmd(1, f_bytes(2, adetails(*a, **k)))
+def aedit(*a, **k): return acmd(2, f_bytes(3, alarm(*a, **k)))
+def adelete(id): return acmd(4, f_bytes(5, f_varint(1, id)))
+A_ASK = "08111000"
+A_ADD, A_EDIT, A_DELETE = aadd(6, 45, 5, days=1 + 4, smart=1), aedit(0, 8, 0, 5, days=31, smart=1), adelete(0)
+NIGHT, WORK, LATE = "0:5 once off", "7:30 days(31) on smart", "23:59 daily on"
+NEW, LATER = "6:45 days(5) on smart", "8:0 days(31) on smart"
+def seven(rest): return f"[1=7:0 {rest}] of 10"
+def changed(cmd, *end): return [A_ASK, cmd, "pause 1", A_ASK, "finish", "keep", *end]
+want.update({
+    "alarm_list_cmd": A_ASK,
+    "alarm_add_cmds": [aadd(0, 0, 0, smart=1), aadd(0, 5, 1), aadd(23, 59, 0, on=0), "081110019a0110120e12040806102d1805200528013801"],
+    "alarm_add_days": [aadd(12, 0, 5, days=n) for n in (1, 2, 4, 8, 16, 32, 64)],
+    "alarm_delete_cmds": ["081110049a01042a020800", "081110049a01052a0308ac02"],
+    "alarm_repeats_on": ["nil", "days(1)", "days(64)", "days(96)", "days(126)", "daily", "nil", "nil"],
+    # 0 is Monday; the week starts on Sunday, Monday, ... Saturday
+    "alarm_week": ["6012345", "0123456", "1234560", "2345601", "3456012", "4560123", "5601234"],
+    "alarm_day_names": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    # the alarm with the label, the seconds and the unknown fields: everything else goes back as it came
+    "alarm_edit_time": aedit(2, 6, 0, 0, on=0, more=True),
+    "alarm_edit_days": aedit(2, 0, 5, 5, on=0, more=True, added=64),
+    "alarm_edit_daily": aedit(2, 0, 5, 1, on=0, more=True),
+    "alarm_edit_on": aedit(2, 0, 5, 0, on=1, more=True),
+    "alarm_edit_smart": aedit(2, 0, 5, 0, on=0, smart=1, more=True),
+    "alarm_edit_all": aedit(2, 23, 0, 5, smart=1, more=True, added=3),
+    "alarm_edit_nothing": "finish",
+    "alarm_edit_work": aedit(0, 7, 30, 0),
+    "alarm_list_in": alist(alarm(2, 0, 5, 0, on=0, more=True), alarm(0, 7, 30, 5, days=31, smart=1), alarm(5, 23, 59, 1)),
+    "alarm_list_parsed": f"[2={NIGHT}; 0={WORK}; 5={LATE}] of 10",
+    "alarm_list_empty": "[] of 10",
+    "alarm_list_no_limit": f"[5={LATE}] of ?",
+    "alarm_list_band10": "[2=6:30 once off; 0=7:0 days(3) on smart] of 10",
+    "alarm_list_repeats": [seven(r + " on") for r in ("once", "once", "daily", "other(2, nil)", "other(3, nil)", "days(31)", "days(1)", "days(64)", "daily",
+                           "other(5, Optional(0))", "other(5, nil)", "other(5, Optional(128))", "other(6, Optional(2))", "other(15, nil)")],
+    "alarm_list_smart": [seven("daily on" + s) for s in (" smart", "", "", "", "")],
+    "alarm_list_bad": ["nil"] * 19,
+    "alarm_list_one_bad": "nil",
+    "alarm_summary": ["3 alarm(s), room for 10 3=1 4=1", "  id 2 00:05 mode 0 days - on 0 smart 2 6=5 bytes 9=300 3=8",
+                      "  id 0 07:30 mode 5 days 31 on 1 smart 1", "  id 5 23:59 mode 1 days - on 1 smart 2"],
+    "alarm_summary_none": True,
+    "alarm_answers": ["accepted", "accepted", "unclear", "accepted", "refused 4", "refused 3"],
+    "alarm_answers_edit": ["accepted", "accepted", "none", "unclear", "refused 5"],
+    "alarm_run_read": [A_ASK, "finish", "keep", "2 0 5: done"],
+    "alarm_run_read_bad": [A_ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "alarm_run_read_silent": [A_ASK, "finish", "drop", "nil: failed, silent"],
+    "alarm_run_read_error": [A_ASK, "finish", "keep", "nil: failed, refused 1"],
+    "alarm_run_add": changed(A_ADD, "2 1 0 5: done"),
+    "alarm_run_add_strays": [A_ASK, "-", A_ADD, "-", "-", "-", "pause 1", "-", A_ASK, "-", "finish", "keep", "2 1 0 5: done"],
+    "alarm_run_add_ninth": [A_ASK, A_ADD, "drop", "nil: unknown, none"],
+    "alarm_run_add_kept_out": changed(A_ADD, "2 0 5: unchanged, refused 1"),
+    "alarm_run_add_yes_only": changed(A_ADD, "2 0 5: unchanged, accepted"),
+    # no answer: asked again, not sent again, and the connection is given up
+    "alarm_run_add_silent": [A_ASK, A_ADD, A_ASK, "finish", "drop", "2 0 5: unchanged, silent"],
+    "alarm_run_add_silent_done": [A_ASK, A_ADD, A_ASK, "finish", "drop", "2 1 0 5: done"],
+    "alarm_run_add_renumbered": changed(A_ADD, "0 1 2 3: done"),
+    "alarm_run_add_other_time": changed(A_ADD, f"2 1 0 5: different, missing [{NEW}], unexpected [6:30 once off]"),
+    "alarm_run_add_not_smart": changed(A_ADD, f"2 1 0 5: different, missing [{NEW}], unexpected [6:45 days(5) on]"),
+    "alarm_run_add_loses_one": changed(A_ADD, f"2 1 5: different, missing [{WORK}], unexpected []"),
+    "alarm_run_full": [A_ASK, "finish", "keep", "0 1 2 3 4 5 6 7 8 9: not sent, full(10)"],
+    "alarm_run_no_limit": [A_ASK, "finish", "keep", "5: not sent, noLimit"],
+    "alarm_run_unreadable": [A_ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "alarm_run_changed_gone": [A_ASK, "finish", "keep", "2 5: not sent, changed"],
+    "alarm_run_changed_new": [A_ASK, "finish", "keep", "2 1 0 5: not sent, changed"],
+    "alarm_run_changed_off": [A_ASK, "finish", "keep", "2 0 5: not sent, changed"],
+    "alarm_run_changed_other": [" | ".join([A_ASK, "finish", "keep", "2 0 5: not sent, changed"])] * 3,
+    "alarm_run_other_type": [A_ASK, "-", A_ADD, "-", "pause 1", A_ASK, "-", "finish", "keep", "2 1 0 5: done"],
+    "alarm_run_changed_number": [A_ASK, "finish", "keep", "0 2 5: not sent, changed"],
+    "alarm_run_never_seen": [A_ASK, "finish", "keep", "2 5: not sent, changed"],
+    "alarm_run_reordered": [A_ASK, aedit(0, 8, 0, 5, days=31, smart=1, more=True), "drop", "nil: unknown, none"],
+    "alarm_run_edit": changed(A_EDIT, "2 0 5: done"),
+    "alarm_run_edit_five": changed(A_EDIT, "2 0 5: done"),
+    "alarm_run_edit_strays": [A_ASK, "-", A_EDIT, "-", "-", "-", "pause 1", "-", A_ASK, "-", "finish", "keep", "2 0 5: done"],
+    "alarm_run_edit_refused": changed(A_EDIT, "2 0 5: unchanged, refused 3"),
+    "alarm_run_edit_bare": changed(A_EDIT, "2 0 5: unchanged, unclear"),
+    "alarm_run_edit_nothing": [A_ASK, "finish", "keep", "2 0 5: done"],
+    "alarm_run_edit_added": changed(A_EDIT, f"2 0 5 1: different, missing [], unexpected [{WORK}]"),
+    "alarm_run_delete": changed(A_DELETE, "2 5: done"),
+    "alarm_run_delete_other": changed(A_DELETE, f"2 0: different, missing [{LATE}], unexpected [{WORK}]"),
+    "alarm_run_delete_kept": changed(A_DELETE, "2 0 5: unchanged, accepted"),
+    "alarm_run_lost_before": [A_ASK, "drop", "nil: failed, interrupted"],
+    "alarm_run_lost_sent": [A_ASK, A_DELETE, "drop", "nil: unknown, none"],
+    "alarm_run_lost_answered": [A_ASK, A_DELETE, "pause 1", "drop", "nil: unknown, accepted"],
+    "alarm_run_reread_silent": [A_ASK, A_DELETE, "pause 1", A_ASK, "finish", "drop", "nil: unknown, accepted"],
+    "alarm_run_reread_bad": changed(A_DELETE, "nil: unknown, accepted"),
+})
 # Weather (docs/WEATHER.md 2 and 3): type 10, payload in field 12. Highest first, sint32, °C, "+00:00" for UTC.
 # The input is written again here: noon is 2026-12-25 11:07:59 UTC, nine days from the 24th on.
 from datetime import datetime, timedelta, timezone
