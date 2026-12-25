@@ -74,11 +74,27 @@ To look before installing: Feather › Settings › Certificates › hold the ce
 
 ## 5. Next to the iPhone's own steps
 
-What is known, for the question of steps counted by both the iPhone and the band. Nothing is built for it.
+The iPhone counts steps too. Nothing is built for that yet; this is what is known.
 
-- Apple Health keeps every source's samples. Its own daily total does not add up sources that cover the same time; it takes the source that is higher under Data Sources & Access. An app gets the same from a statistics query ([HKStatisticsQuery](https://developer.apple.com/documentation/healthkit/hkstatisticsquery)).
-- So samples of a minute merge well: where the iPhone lay on a table the band's minutes count. A sample over a whole day overlaps everything the iPhone has. This is why totals are split into minutes and a remainder.
-- `[UNVERIFIED]` How Health treats the remainder sample, and an app that adds up all samples itself.
+**What Apple says**
+
+- `[CODE]` A statistics query merges the data of all sources unless it is asked for each source separately ([HKStatistics](https://developer.apple.com/documentation/healthkit/hkstatistics), [separateBySource](https://developer.apple.com/documentation/healthkit/hkstatisticsoptions/separatebysource)). The page doesn't say how.
+- `[CODE]` The Health app has an order of sources for each kind of data, and the one at the top wins. A newly added app goes to the top, above the iPhone. The user changes the order, or turns a source off, under Steps › Data Sources & Access › Edit ([Apple Support](https://support.apple.com/en-us/108779)). So Freeband's steps come before the iPhone's until someone changes that.
+- `[CODE]` A sample query returns every matching sample; its page says nothing about merging ([HKSampleQuery](https://developer.apple.com/documentation/healthkit/hksamplequery)).
+
+**What Apple does not say**
+
+- `[UNVERIFIED]` What happens when two sources cover the same time only in part, and whether statistics queries follow the order in the Health app. Two forum threads are about this, [772068](https://developer.apple.com/forums/thread/772068) and [842919](https://developer.apple.com/forums/thread/842919) (sleep). They were only seen in a search summary: the first is said to have Apple staff say that statistics queries remove duplicates, the second a developer who found that samples of the lower source are cut or split.
+- `[UNVERIFIED]` What an app shows that adds up the samples itself. It would count both.
+
+**What that means for the samples**
+
+- Minutes are the safest shape: whatever the rule is, a minute can only stand against the same minute of the iPhone.
+- The remainder sample (section 1) is the risky one. It can cover hours, and as the higher source it might push out all the iPhone counted in that time. A day without minutes is one such sample over the whole day.
+
+**Where to change it.** `HealthExportMapping.steps` alone decides which step samples a day gets. It takes the day's minutes and total and returns samples, with no store and no HealthKit, and `ios/tests/health-export/main.swift` ("a day's steps") tests it. `HealthExportSource.samples` calls it once per day. Samples it no longer returns are removed from Apple Health when that day is looked at again; raise `HealthExportSource.version` so that every day is.
+
+**How to measure it.** A simulator with two apps that write overlapping steps, and a statistics query over them, would answer both open points without a phone.
 
 ## 6. To check on an iPhone
 
