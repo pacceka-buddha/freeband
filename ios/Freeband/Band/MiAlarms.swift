@@ -275,7 +275,7 @@ enum MiAlarms {
     /// user decided on. `onEnd` gets the band's latest list (nil when it couldn't be read) and what
     /// became of the change.
     static func exchange(_ change: Change?, seen: [Alarm], onEnd: @escaping (List?, Result) -> Void) -> BandExchange {
-        // The sources don't agree on whether a change is answered with 17/2 or 17/5.
+        // A Band 9 answers a change with 17/2; some sources name 17/5 (docs/ALARMS.md 2.2).
         var others: Set<UInt64> = []
         if case .edit? = change { others = [5] }
         return BandExchange("alarms", question: listCommand, change: { message in

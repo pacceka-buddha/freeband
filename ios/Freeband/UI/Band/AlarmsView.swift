@@ -58,7 +58,6 @@ struct AlarmsView: View {
                 } else if busy {
                     Footnote(String(localized: "Reading from the band…"))
                 }
-                Footnote(String(localized: "Setting alarms from Freeband hasn't been tried on a Smart Band 9 yet. Check each one on the band, and set a second alarm elsewhere when it matters."))
                 if !busy, alarms.list != nil || alarms.message != nil {
                     Button(String(localized: "Read the alarms again")) { update() }
                         .buttonStyle(.fbTertiary)
