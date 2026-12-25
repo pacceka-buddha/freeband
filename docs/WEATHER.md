@@ -4,7 +4,7 @@ What Freeband sends so the band's own weather screen has something to show, wher
 
 Marks: `[CODE]` read in a source, `[REPORTED]` seen by someone else on a device, `[MEASURED]` seen on a device with Freeband, `[UNVERIFIED]` inferred or not tried yet.
 
-**State on 2026-12-25: nothing Freeband sends for this has been tried on a Smart Band 9.** Section 7 is the list for the first run.
+**State on 2026-12-25: works on a Smart Band 9** (`M2345B1`, firmware 3.1.35, build 212): the band shows the weather of the picked city. The details in section 7 are not compared one by one yet.
 
 ## 1. Sources
 
@@ -91,6 +91,7 @@ That 1 is the sun behind clouds and 2 is only clouds was seen on a Watch S4. [RE
 
 - 10/1, 10/2, 10/6, 10/7, 10/8 and 10/10 are answered with a status: 0 done, 1 not supported, others in `docs/WATCH-FACES.md` section 2. [CODE] `GB :107-241`
 - Nothing is known about an answer to 10/0. `GB` has no case for it, and on the Band 10 Pro none was seen in the first try (`docs/FREEBAND-LIVE.md`). Freeband doesn't take a missing one as a failure.
+- [MEASURED] A Band 9 answers 10/6, 10/7 and 10/10 with status 0, and 10/0, 10/1 and 10/2 not at all within 4 seconds. The weather is on the band all the same, so those three missing answers mean nothing there.
 
 ### 2.5 Known about the Smart Band 9
 
@@ -99,6 +100,9 @@ That 1 is the sun behind clouds and 2 is only clouds was seen on a Watch S4. [RE
 - [REPORTED] A Band 9 **Pro** clears its weather at midnight and waits for new data. Mi Fitness sends seven days, every 30 minutes. `MI KA-515586`. [UNVERIFIED] whether the Band 9 does the same.
 - [REPORTED] A band never fetches weather itself. `MI KA-170930`
 
+- [MEASURED] It had 9 places from before, answered 10/5 with all of them, and took a tenth. With that one put first (10/6) it shows its weather.
+- [MEASURED] It asks for weather by itself (10/3): several times in a row after connecting, and twice in the ten minutes after the first weather. One of the two updates that followed got no answer to anything (`weather: unconfirmed`), at a time when another app seemed to use the same connection; the next one went through.
+
 ## 3. What Freeband sends
 
 `MiWeather` builds the messages and `WeatherPush` is the conversation (`ios/Freeband/Band/MiWeather.swift`, no Bluetooth in it):
@@ -106,7 +110,7 @@ That 1 is the sun behind clouds and 2 is only clouds was seen on a Watch S4. [RE
 1. Ask for the places (10/5). No answer in 5 s, or an error other than 1: stop, nothing is sent.
 2. Remove the city Freeband put there before, if the user has picked another one since (10/8). Add the city if it isn't in the list (10/7). Places Freeband didn't add are left alone.
 3. If something changed, ask for the places again. If the city still isn't there, stop: the band wouldn't show its weather.
-4. If the city isn't the first in the list, send the list with it in front (10/6). [UNVERIFIED] that the Band 9 shows the first one.
+4. If the city isn't the first in the list, send the list with it in front (10/6). [MEASURED] The Band 9 shows the first one.
 5. Send the unit (10/10), the current conditions, 7 days and 23 hours, one after the other, and wait up to 4 s for the answers.
 
 With status 1 to 10/5, steps 2 to 4 are only "add the city".
@@ -192,16 +196,19 @@ weather: sent
 
 ## 7. To check on the device
 
+Ticked: checked with build 212 on 2026-12-25.
+
 Smart Band 9, weather app and a watch face with weather, against the Weather page:
 
-- [ ] `weather: sent` in the log, and the status of each of the four messages.
-- [ ] The weather app shows the picked city, and the same current temperature.
+- [x] `weather: sent` in the log, and the status of each of the four messages: section 2.4.
+- [x] The band shows the picked city's weather.
+- [ ] The same current temperature as the Weather page.
 - [ ] The next days: today first, highest and lowest the right way round, 7 days.
 - [ ] Hours: whether there are any, and whether the first is the current one.
 - [ ] A city below zero: the minus sign is there. Pick one that is cold on that day.
 - [ ] A city with another time zone: the update time, and sunrise and sunset. Freeband sends the phone's time for them, as `GB` does.
 - [ ] °F: the band changes, also after going back to °C.
-- [ ] With places from Mi Fitness still on the band: whether the picked city comes first.
+- [x] With other places still on the band, the picked city comes first.
 - [ ] A second city: the first one Freeband added is gone from the band.
 - [ ] After midnight without a sync: whether the band still shows weather.
 - [ ] Stay connected: whether opening the weather app on the band makes a 10/3 line in the log.
