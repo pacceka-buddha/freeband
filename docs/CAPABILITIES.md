@@ -109,7 +109,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 | 4.2 | Telefonu bul | ↔ | 2/17 | statik | oturum + ses | M | orta | yok |
 | 4.3 | Titreşim desenleri, anlık desen | T→B | 2/46, 47, 58, 59, 60, 61 | B10 statik, Pro yok | kolay | M | düşük | yok |
 | 5.1 | Saat, saat dilimi, 12/24 | T→B | 2/3 | statik | kolay | S | düşük | yok |
-| 5.2 | Alarmlar | T→B | 17/0, 1, 2, 4 | statik + runtime | kolay | S | düşük | yok |
+| 5.2 | Alarmlar | T→B | 17/0, 1, 2, 4 | statik + runtime | kolay | S | düşük | **var** (Band 9), cihazda denenmedi |
 | 5.3 | Hatırlatıcılar | T→B | 17/14, 15, 17, 18 | runtime | kolay | S | düşük | yok |
 | 5.4 | Takvim | T→B | 12/1 | statik | izin (EventKit) | S–M | düşük | yok |
 | 5.5 | Dünya saati | T→B | 17/10, 11 | yok | kod tablosu yok | M | orta | yok |
@@ -309,6 +309,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 ### 5.2 Alarmlar
 
 - **Ne yapar:** Bantın kendi titreşimli alarmlarını listeler, ekler, düzenler, siler; akıllı uyandırma.
+- **Freeband'de var, bantta henüz denenmedi:** şimdilik yalnız Smart Band 9'da [FB] `FB/Band/MiAlarms.swift`, `FB/UI/Band/AlarmsView.swift`. Kaynaklar, cevaplar, kurallar ve bantta bakılacaklar: `docs/ALARMS.md`. Oradaki yeni bilgi: id'ler Band 10'da 0'dan başlıyor, düzenlemenin cevabı 17/2 ya da 17/5.
 - **Yön:** telefon → bant (bant listeyi döner).
 - **Mesaj:** [KOD] `P/xiaomi/wear_clock.proto:7-63`, `X/services/XiaomiScheduleService.java:68-90`, `:439-606`
   - GET `Command{17,0}` → `schedule(19).alarms(1).{alarm 1[].{id 1 (1'den başlar), alarmDetails 2}, maxAlarms 2 (10), unknown3 3, unknown4 4}`.

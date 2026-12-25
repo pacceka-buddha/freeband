@@ -701,6 +701,346 @@
         }
       }
     },
+    "Once": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir kez"
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her gün"
+          }
+        }
+      }
+    },
+    "A repeat set on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta ayarlanmış bir tekrar"
+          }
+        }
+      }
+    },
+    "The band lists the alarm %@, turned on.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ alarmını listeliyor, açık."
+          }
+        }
+      }
+    },
+    "The band lists the alarm %@, turned off.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ alarmını listeliyor, kapalı."
+          }
+        }
+      }
+    },
+    "The band no longer lists the alarm %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant artık %@ alarmını listelemiyor."
+          }
+        }
+      }
+    },
+    "The band refused the change. Its alarms are as they were.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant değişikliği reddetti. Alarmları eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band didn't answer. Its alarms are as they were.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi. Alarmları eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band answered, but its alarms are as they were.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi, ama alarmları eskisi gibi."
+          }
+        }
+      }
+    },
+    "%@, turned off": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, kapalı"
+          }
+        }
+      }
+    },
+    "The band's alarms are not what they should be now. Check them on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki alarmlar şu an olması gerektiği gibi değil. Onları bantta kontrol et."
+          }
+        }
+      }
+    },
+    "Not expected: %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beklenmeyen: %@."
+          }
+        }
+      }
+    },
+    "The band's alarms couldn't be read after the change. Read them again before you rely on one.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklikten sonra bandın alarmları okunamadı. Birine güvenmeden önce onları yeniden oku."
+          }
+        }
+      }
+    },
+    "The alarms on the band were no longer the ones shown here, so nothing was changed. These are the alarms now.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki alarmlar artık burada gösterilenler değildi, bu yüzden hiçbir şey değiştirilmedi. Şu anki alarmlar bunlar."
+          }
+        }
+      }
+    },
+    "The band has room for %lld alarms, and all of it is used. Delete one first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta %lld alarmlık yer var ve hepsi dolu. Önce birini sil."
+          }
+        }
+      }
+    },
+    "The band didn't say how many alarms it has room for, so Freeband doesn't add one.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kaç alarmlık yeri olduğunu bildirmedi, bu yüzden Freeband alarm eklemiyor."
+          }
+        }
+      }
+    },
+    "Freeband doesn't understand the band's list of alarms, so it doesn't change any. The log in Diagnostics has the list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın alarm listesini anlayamadı, bu yüzden hiçbirini değiştirmiyor. Liste, Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "The band refused to list its alarms (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant alarmlarını listelemeyi reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "No alarms on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta alarm yok"
+          }
+        }
+      }
+    },
+    "This list may be out of date.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu liste güncel olmayabilir."
+          }
+        }
+      }
+    },
+    "There is room for %lld.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld alarmlık yer var."
+          }
+        }
+      }
+    },
+    "Setting alarms from Freeband hasn't been tried on a Smart Band 9 yet. Check each one on the band, and set a second alarm elsewhere when it matters.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'den alarm kurmak henüz bir Smart Band 9'da denenmedi. Her birini bantta kontrol et; önemliyse başka bir yerde ikinci bir alarm kur."
+          }
+        }
+      }
+    },
+    "Read the alarms again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmları yeniden oku"
+          }
+        }
+      }
+    },
+    "New alarm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni alarm"
+          }
+        }
+      }
+    },
+    "Change alarm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmı değiştir"
+          }
+        }
+      }
+    },
+    "Opens the alarm to change it": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değiştirmek için alarmı açar"
+          }
+        }
+      }
+    },
+    "Smart wake": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıllı uyandırma"
+          }
+        }
+      }
+    },
+    "Repeat": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar"
+          }
+        }
+      }
+    },
+    "Chosen days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçilen günler"
+          }
+        }
+      }
+    },
+    "As on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki gibi"
+          }
+        }
+      }
+    },
+    "Alarm on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm açık"
+          }
+        }
+      }
+    },
+    "With smart wake, the band looks for light sleep in the 10 minutes before the alarm and may wake you then.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıllı uyandırma açıkken bant, alarmdan önceki 10 dakikada hafif uyku arar ve seni o sırada uyandırabilir."
+          }
+        }
+      }
+    },
+    "Delete alarm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmı sil"
+          }
+        }
+      }
+    },
+    "The alarm %@ is deleted from the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ alarmı banttan silinir."
+          }
+        }
+      }
+    },
     "Alert": {
       "localizations": {
         "tr": {
