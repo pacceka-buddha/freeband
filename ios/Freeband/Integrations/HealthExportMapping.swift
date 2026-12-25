@@ -1,9 +1,10 @@
 import Foundation
 
 /// The band's records as Apple Health samples. The caller decides which records can be trusted
-/// (HealthExportWorker); what has no exact time is not in here.
+/// (HealthExportSource); what has no exact time is not in here.
 enum HealthExportMapping {
-    /// The day's steps: one sample a minute. Where the day's own total is higher than
+    /// The day's steps, and the only place that chooses them (docs/APPLE-HEALTH.md, section 5): one
+    /// sample a minute. Where the day's own total is higher than
     /// what the minutes add up to, the rest is one sample over the longest stretch without any
     /// record, so the day has its total and no minute is covered twice. Without minutes that
     /// stretch is the whole day. `end`: when the total was read, or the day's end.
