@@ -54,6 +54,7 @@ The answer to a write:
 
 What is known from devices:
 
+- [MEASURED] Smart Band 9 (`M2345B1`, 3.1.35), Freeband build 212, 2026-12-25: 4/0 lists 4 faces, all with fields 3, 4, 5, 6, 9, 11 and 18, two also with 13. A switch (4/1) was tried twice, to another face and back. Both times the answer came within a second and was `08 04 10 01 32 02 20 01`, so `success 4` is 1 and there is no status, and the list asked for one second later marked the new face. No other 4/1 came with it.
 - [REPORTED] 4/0 works on a Band 9: 11 faces, one of them current (`B9 docs/PRODUCT-RESEARCH.md:44`). Its 4/1 is written and was never confirmed on a band (same line, and `README.md:83`). It has no delete.
 - [MEASURED] 4/0 works on a Band 10 Pro (`M2552B1`, 3.201.026): 16 faces (`docs/FREEBAND-APP-CHECK.md`).
 - [REPORTED] 4/0, 4/1 and 4/2 work on a Band 8 (`M2239B1`, 2.3.14) over BLE V1, where the answer to a switch sometimes doesn't come. From the text of upstream pull request 15.
@@ -65,7 +66,7 @@ What is known from devices:
 1. Ask the question (here 4/0).
 2. With no change wanted, that's all. Otherwise the feature looks at this fresh answer and gives the command to send, or none when the change no longer makes sense.
 3. Send the change and wait for its answer: yes, no, unclear, or none within 10 seconds.
-4. Wait one second, then ask the question again, whatever the answer was. The pause is a guess at how long the band needs before its list is up to date. [UNVERIFIED]
+4. Wait one second, then ask the question again, whatever the answer was. The pause was a guess at how long the band needs before its list is up to date. [MEASURED] It is long enough on a Band 9.
 5. What the screen shows is the second answer. "Yes" to the change alone is never shown as done.
 
 Nothing is sent a second time. A command without an answer ends the wait; the user decides whether to try again. (The channel's own resending after a NACK stays: there the band says it did not get the frame.)
@@ -85,14 +86,17 @@ After any missing answer the session is closed instead of being handed to Stay c
 
 ## 5. To check on the device
 
+Ticked: checked on a Smart Band 9 (firmware 3.1.35) with build 212 on 2026-12-25.
+
 The log (Settings › Diagnostics › Share log) has every answer: the list as one line per face with all its fields, the answers to 4/1 and 4/2 whole as hex, and any list that isn't understood whole as hex. A face's id and name are the same on every band and say nothing about whose it is.
 
 - [ ] The list has the same faces as the band, and the right one is marked as shown.
-- [ ] Which faces have `can be deleted`. Are the ones that came with the band without it?
-- [ ] What names look like on a Chinese firmware, and whether any is empty.
-- [ ] The answer to 4/1: `success 4`, only a status, or something else, and how long it takes.
-- [ ] Whether the list is already right one second after a switch.
-- [ ] Whether the band also sends a 4/1 with an id after a switch from the phone, and when a face is chosen on the band (needs Stay connected).
+- [ ] Which faces have `can be deleted`. All 4 in the list had it. Are the ones that came with the band without it, or not in the list?
+- [x] What names look like, and whether any is empty: Chinese names for Xiaomi's faces, none empty.
+- [x] The answer to 4/1: `success 4`, within a second.
+- [x] The list is already right one second after a switch.
+- [x] The band sends no 4/1 with an id after a switch from the phone.
+- [ ] Whether it sends one when a face is chosen on the band (needs Stay connected).
 - [ ] The answer to 4/2, and that the face is gone from the band's own list too.
 - [ ] A switch with the band out of reach halfway ends as "don't know", not as done.
 
