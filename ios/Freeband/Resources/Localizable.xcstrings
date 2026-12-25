@@ -701,6 +701,346 @@
         }
       }
     },
+    "Once": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir kez"
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her gün"
+          }
+        }
+      }
+    },
+    "A repeat set on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta ayarlanmış bir tekrar"
+          }
+        }
+      }
+    },
+    "The band lists the alarm %@, turned on.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ alarmını listeliyor, açık."
+          }
+        }
+      }
+    },
+    "The band lists the alarm %@, turned off.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ alarmını listeliyor, kapalı."
+          }
+        }
+      }
+    },
+    "The band no longer lists the alarm %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant artık %@ alarmını listelemiyor."
+          }
+        }
+      }
+    },
+    "The band refused the change. Its alarms are as they were.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant değişikliği reddetti. Alarmları eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band didn't answer. Its alarms are as they were.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi. Alarmları eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band answered, but its alarms are as they were.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi, ama alarmları eskisi gibi."
+          }
+        }
+      }
+    },
+    "%@, turned off": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, kapalı"
+          }
+        }
+      }
+    },
+    "The band's alarms are not what they should be now. Check them on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki alarmlar şu an olması gerektiği gibi değil. Onları bantta kontrol et."
+          }
+        }
+      }
+    },
+    "Not expected: %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beklenmeyen: %@."
+          }
+        }
+      }
+    },
+    "The band's alarms couldn't be read after the change. Read them again before you rely on one.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklikten sonra bandın alarmları okunamadı. Birine güvenmeden önce onları yeniden oku."
+          }
+        }
+      }
+    },
+    "The alarms on the band were no longer the ones shown here, so nothing was changed. These are the alarms now.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki alarmlar artık burada gösterilenler değildi, bu yüzden hiçbir şey değiştirilmedi. Şu anki alarmlar bunlar."
+          }
+        }
+      }
+    },
+    "The band has room for %lld alarms, and all of it is used. Delete one first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta %lld alarmlık yer var ve hepsi dolu. Önce birini sil."
+          }
+        }
+      }
+    },
+    "The band didn't say how many alarms it has room for, so Freeband doesn't add one.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kaç alarmlık yeri olduğunu bildirmedi, bu yüzden Freeband alarm eklemiyor."
+          }
+        }
+      }
+    },
+    "Freeband doesn't understand the band's list of alarms, so it doesn't change any. The log in Diagnostics has the list.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın alarm listesini anlayamadı, bu yüzden hiçbirini değiştirmiyor. Liste, Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "The band refused to list its alarms (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant alarmlarını listelemeyi reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "No alarms on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta alarm yok"
+          }
+        }
+      }
+    },
+    "This list may be out of date.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu liste güncel olmayabilir."
+          }
+        }
+      }
+    },
+    "There is room for %lld.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld alarmlık yer var."
+          }
+        }
+      }
+    },
+    "Setting alarms from Freeband hasn't been tried on a Smart Band 9 yet. Check each one on the band, and set a second alarm elsewhere when it matters.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'den alarm kurmak henüz bir Smart Band 9'da denenmedi. Her birini bantta kontrol et; önemliyse başka bir yerde ikinci bir alarm kur."
+          }
+        }
+      }
+    },
+    "Read the alarms again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmları yeniden oku"
+          }
+        }
+      }
+    },
+    "New alarm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni alarm"
+          }
+        }
+      }
+    },
+    "Change alarm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmı değiştir"
+          }
+        }
+      }
+    },
+    "Opens the alarm to change it": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değiştirmek için alarmı açar"
+          }
+        }
+      }
+    },
+    "Smart wake": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıllı uyandırma"
+          }
+        }
+      }
+    },
+    "Repeat": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar"
+          }
+        }
+      }
+    },
+    "Chosen days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçilen günler"
+          }
+        }
+      }
+    },
+    "As on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki gibi"
+          }
+        }
+      }
+    },
+    "Alarm on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm açık"
+          }
+        }
+      }
+    },
+    "With smart wake, the band looks for light sleep in the 10 minutes before the alarm and may wake you then.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akıllı uyandırma açıkken bant, alarmdan önceki 10 dakikada hafif uyku arar ve seni o sırada uyandırabilir."
+          }
+        }
+      }
+    },
+    "Delete alarm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarmı sil"
+          }
+        }
+      }
+    },
+    "The alarm %@ is deleted from the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ alarmı banttan silinir."
+          }
+        }
+      }
+    },
     "Alert": {
       "localizations": {
         "tr": {
@@ -7816,6 +8156,636 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kadran"
+          }
+        }
+      }
+    },
+    "Watch face %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran %@"
+          }
+        }
+      }
+    },
+    "Weather": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava durumu"
+          }
+        }
+      }
+    },
+    "Weather on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta hava durumu"
+          }
+        }
+      }
+    },
+    "City": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir"
+          }
+        }
+      }
+    },
+    "Choose": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seç"
+          }
+        }
+      }
+    },
+    "Change": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değiştir"
+          }
+        }
+      }
+    },
+    "Choose a city": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir seç"
+          }
+        }
+      }
+    },
+    "City name": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir adı"
+          }
+        }
+      }
+    },
+    "Open-Meteo gets the city's rounded coordinates and the text you search for, nothing about you or the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo yalnızca şehrin yuvarlanmış koordinatlarını ve aradığın metni alır; seninle ya da bantla ilgili hiçbir şey almaz."
+          }
+        }
+      }
+    },
+    "On the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta"
+          }
+        }
+      }
+    },
+    "Temperature": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıcaklık"
+          }
+        }
+      }
+    },
+    "New weather goes to the band after a sync, about once an hour at most. With the app closed, iOS decides when that is; Stay connected makes it more regular.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni hava durumu, senkrondan sonra ve en fazla saatte bir kez banda gider. Uygulama kapalıyken bunun zamanını iOS belirler; Bağlı kal bunu daha düzenli yapar."
+          }
+        }
+      }
+    },
+    "Weather data by [Open-Meteo.com](https://open-meteo.com/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband rounds the values and uses the band's own weather types.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava durumu verileri: [Open-Meteo.com](https://open-meteo.com/), lisans [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband değerleri yuvarlar ve bandın kendi hava türlerini kullanır."
+          }
+        }
+      }
+    },
+    "Nothing sent yet": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz bir şey gönderilmedi"
+          }
+        }
+      }
+    },
+    "Sending the weather…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava durumu gönderiliyor…"
+          }
+        }
+      }
+    },
+    "Highest %@, lowest %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En yüksek %1$@, en düşük %2$@"
+          }
+        }
+      }
+    },
+    "Sent %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderildi: %@"
+          }
+        }
+      }
+    },
+    "The band didn't confirm it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bunu onaylamadı."
+          }
+        }
+      }
+    },
+    "The band took the current weather but not the coming days.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şu anki hava durumunu aldı, önümüzdeki günleri almadı."
+          }
+        }
+      }
+    },
+    "No city found. Check the spelling, or try a larger city nearby.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir bulunamadı. Yazımı kontrol et ya da yakındaki daha büyük bir şehri dene."
+          }
+        }
+      }
+    },
+    "City search by [Open-Meteo.com](https://open-meteo.com/) with names from [GeoNames](https://www.geonames.org/).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir arama: [Open-Meteo.com](https://open-meteo.com/); adlar [GeoNames](https://www.geonames.org/) kaynağından."
+          }
+        }
+      }
+    },
+    "Open-Meteo can't be reached. Check the internet connection.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo'ya ulaşılamıyor. İnternet bağlantısını kontrol et."
+          }
+        }
+      }
+    },
+    "Open-Meteo has a problem at the moment. Try again later.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo'da şu an bir sorun var. Daha sonra yeniden dene."
+          }
+        }
+      }
+    },
+    "Open-Meteo's answer couldn't be read.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo'nun yanıtı okunamadı."
+          }
+        }
+      }
+    },
+    "The band couldn't be reached. It gets the weather after the next sync.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banda ulaşılamadı. Hava durumunu bir sonraki senkrondan sonra alacak."
+          }
+        }
+      }
+    },
+    "The band didn't take the city.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şehri kabul etmedi."
+          }
+        }
+      }
+    },
+    "The band didn't answer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant yanıt vermedi."
+          }
+        }
+      }
+    },
+    "The band didn't take the weather.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant hava durumunu kabul etmedi."
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık"
+          }
+        }
+      }
+    },
+    "Partly cloudy": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parçalı bulutlu"
+          }
+        }
+      }
+    },
+    "Overcast": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapalı"
+          }
+        }
+      }
+    },
+    "Fog": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sis"
+          }
+        }
+      }
+    },
+    "Light rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hafif yağmur"
+          }
+        }
+      }
+    },
+    "Rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yağmur"
+          }
+        }
+      }
+    },
+    "Heavy rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şiddetli yağmur"
+          }
+        }
+      }
+    },
+    "Freezing rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dondurucu yağmur"
+          }
+        }
+      }
+    },
+    "Showers": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sağanak"
+          }
+        }
+      }
+    },
+    "Light snow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hafif kar"
+          }
+        }
+      }
+    },
+    "Snow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kar"
+          }
+        }
+      }
+    },
+    "Heavy snow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yoğun kar"
+          }
+        }
+      }
+    },
+    "Snow showers": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kar sağanağı"
+          }
+        }
+      }
+    },
+    "Thunderstorm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gök gürültülü fırtına"
+          }
+        }
+      }
+    },
+    "Thunderstorm with hail": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolulu fırtına"
+          }
+        }
+      }
+    },
+    "%@ is deleted from the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan silindi."
+          }
+        }
+      }
+    },
+    "The band now shows %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant artık %@ kadranını gösteriyor."
+          }
+        }
+      }
+    },
+    "The band refused to delete %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranını silmeyi reddetti."
+          }
+        }
+      }
+    },
+    "The band refused to show %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranını göstermeyi reddetti."
+          }
+        }
+      }
+    },
+    "The band didn't answer, and still has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi, %@ kadranı hâlâ bantta."
+          }
+        }
+      }
+    },
+    "The band didn't answer, and isn't showing %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi ve %@ kadranını göstermiyor."
+          }
+        }
+      }
+    },
+    "The band answered, but still has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi, ama %@ kadranı hâlâ bantta."
+          }
+        }
+      }
+    },
+    "The band answered, but isn't showing %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi, ama %@ kadranını göstermiyor."
+          }
+        }
+      }
+    },
+    "The band's list couldn't be read after the change. Read it again to see whether it worked.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklikten sonra bandın listesi okunamadı. İşe yarayıp yaramadığını görmek için listeyi yeniden oku."
+          }
+        }
+      }
+    },
+    "The band no longer has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kadranı artık bantta yok."
+          }
+        }
+      }
+    },
+    "The band is showing %@ now, so it can't be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şu anda %@ kadranını gösteriyor, bu yüzden silinemez."
+          }
+        }
+      }
+    },
+    "%@ is built into the band and can't be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bandın kendi kadranı, silinemez."
+          }
+        }
+      }
+    },
+    "Freeband doesn't understand the band's list of watch faces. The log in Diagnostics has it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın kadran listesini anlayamadı. Liste, Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "The band refused to list its watch faces (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant kadranlarını listelemeyi reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "Tap a face to show it on the band. The face on show and the ones built into the band have no bin: they can't be deleted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta göstermek için bir kadrana dokun. Gösterilen kadranın ve bandın kendi kadranlarının yanında çöp kutusu yok: silinemezler."
+          }
+        }
+      }
+    },
+    "On the band now": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu anda bantta"
+          }
+        }
+      }
+    },
+    "Read the list again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listeyi yeniden oku"
+          }
+        }
+      }
+    },
+    "Delete %@ from the band?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan silinsin mi?"
+          }
+        }
+      }
+    },
+    "Delete %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sil: %@"
+          }
+        }
+      }
+    },
+    "Freeband can't put it back. To have it again, install it with Mi Fitness.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband onu geri yükleyemez. Yeniden istersen Mi Fitness ile yükle."
           }
         }
       }
