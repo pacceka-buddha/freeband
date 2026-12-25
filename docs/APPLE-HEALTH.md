@@ -113,7 +113,9 @@ The 39 steps too many are the end of a phone sample that reaches into the next q
 
 ## 6. To check on an iPhone
 
-- [ ] The time and the counts of a first export and of a repeat right after it.
+`[MEASURED]` on an iPhone with a Smart Band 9 on 2026-12-25 (build 212, signed with Feather, a certificate that has HealthKit): the first export wrote 743 entries of 5 days in 0.3 s, a repeat right after it wrote none, and "Check for duplicates" found 743 of 743, none twice. The time asleep and the end of the night in the Health app were the ones in Freeband.
+
+- [x] The time and the counts of a first export and of a repeat right after it.
 - [ ] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
 - [ ] After reinstalling and restoring a backup: whether iOS still takes the old entries for this app's own.
 - [ ] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
