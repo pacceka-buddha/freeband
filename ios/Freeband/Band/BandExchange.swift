@@ -56,6 +56,7 @@ final class BandExchange: Equatable {
     let label: String
     private let question: Data
     private let change: ((PBMessage) -> Data?)?
+    private let otherReplies: Set<UInt64>
     private let readAnswer: (PBMessage) -> Answer?
     /// What the log says about a message from the band; nil to log it whole.
     let summary: (PBMessage) -> [String]?
@@ -71,15 +72,17 @@ final class BandExchange: Equatable {
     /// - Parameters:
     ///   - question: the command that asks for the state; its answer has the same type and subtype.
     ///   - change: from the state, the command that changes it; nil to change nothing after all.
+    ///   - otherReplies: subtypes the reply to the change may have instead of the change's own.
     ///   - answer: reads the reply to the change; nil when that message is not a reply.
     ///   - summary: the lines the log gets for a message it understands.
     ///   - onEnd: called once, when the session is over.
     init(_ label: String, question: Data, change: ((PBMessage) -> Data?)? = nil,
-         answer: @escaping (PBMessage) -> Answer?, summary: @escaping (PBMessage) -> [String]?,
+         otherReplies: Set<UInt64> = [], answer: @escaping (PBMessage) -> Answer?, summary: @escaping (PBMessage) -> [String]?,
          onEnd: @escaping (Report) -> Void) {
         self.label = label
         self.question = question
         self.change = change
+        self.otherReplies = otherReplies
         readAnswer = answer
         self.summary = summary
         self.onEnd = onEnd
@@ -99,10 +102,16 @@ final class BandExchange: Equatable {
         return send(question)
     }
 
+    /// It is about the same thing as the question.
+    func isRelated(_ message: PBMessage) -> Bool {
+        message.varints[1] == PBMessage(question)?.varints[1]
+    }
+
     /// A command from the band. nil when it isn't the awaited answer.
     func receive(_ message: PBMessage) -> Step? {
-        guard let expected = PBMessage(pending), message.varints[1] == expected.varints[1],
-              (message.varints[2] ?? 0) == (expected.varints[2] ?? 0) else { return nil }
+        guard isRelated(message), let expected = PBMessage(pending) else { return nil }
+        let subtype = message.varints[2] ?? 0
+        guard subtype == expected.varints[2] ?? 0 || stage == .changing && otherReplies.contains(subtype) else { return nil }
         switch stage {
         case .asking, .askingAgain:
             if let status = message.varints[100], status != 0 {

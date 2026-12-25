@@ -894,7 +894,12 @@ final class BandLink: NSObject, ObservableObject {
 
     /// The answer the exchange waits for; false when this isn't it.
     private func takeAnswer(_ command: PBMessage, _ body: Data, for exchange: BandExchange) -> Bool {
-        guard authed, !finishing, let step = exchange.receive(command) else { return false }
+        guard authed, !finishing else { return false }
+        guard let step = exchange.receive(command) else {
+            // It may be the answer after all, with a subtype no source names.
+            if exchange.isRelated(command) { note("← \(exchange.label), not awaited: \(BandLogText.text(body))") }
+            return false
+        }
         if let lines = exchange.summary(command) {
             for line in lines { note("← \(exchange.label): \(line)") }
         } else {
