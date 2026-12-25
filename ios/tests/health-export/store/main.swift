@@ -106,7 +106,8 @@ let importedCount = 620
 func moment(_ day: DayKey, _ minute: Int) -> Date { day.start(offsetMinutes: tz).addingTimeInterval(TimeInterval(minute * 60)) }
 
 /// About 75 minutes with steps and 335 with a heart rate, a night, the day's totals. On every
-/// 50th day the total is higher than the minutes; every tenth night has no stages.
+/// 50th day the total is higher than the minutes by 400, and on another by 37, which is less than a
+/// step a minute of the 103 without a record. Every tenth night has no stages.
 func importedDay(_ n: Int) -> ImportedDayDraft {
     let day = firstDay.adding(days: n)
     var s = MinuteSeries(day: day, tzOffsetMinutes: tz)
@@ -121,7 +122,7 @@ func importedDay(_ n: Int) -> ImportedDayDraft {
     }
     var records = ImportedRecords()
     records.summary = DaySummaryDraft(day: day, tzOffsetMinutes: tz, sourceFileID: ImportSource.summaryID(day), fileVersion: 0,
-                                      steps: s.steps.compactMap { $0 }.reduce(0, +) + (n % 50 == 49 ? 37 : 0), activeCalories: 300 + n % 40,
+                                      steps: s.steps.compactMap { $0 }.reduce(0, +) + (n % 50 == 49 ? 400 : n % 50 == 24 ? 37 : 0), activeCalories: 300 + n % 40,
                                       hrResting: 52 + n % 9)
     records.sleeps = [SleepDraft(sourceFileID: ImportSource.sleepID(bed), kind: .imported, fileVersion: 0, day: day, tzOffsetMinutes: tz,
                                  bedTime: bed, wakeTime: wake, deepMinutes: 90, lightMinutes: 290, remMinutes: 60, awakeMinutes: 10,
@@ -134,7 +135,7 @@ func importedDay(_ n: Int) -> ImportedDayDraft {
 }
 
 /// Counted from the days themselves, not from what the export does.
-let stepTotal = (0 ..< importedCount).map { importedDay($0).records.summary!.steps! }.reduce(0, +)
+let stepTotal = (0 ..< importedCount).map { importedDay($0).records.summary!.steps! - ($0 % 50 == 24 ? 37 : 0) }.reduce(0, +)
 let expectedCounts: [HealthExportKind: Int] = [
     .steps: importedCount * 75 + importedCount / 50, .heartRate: importedCount * 336, .activeEnergy: importedCount,
     .restingHeartRate: importedCount, .sleep: importedCount / 10 * 9 * 5 + importedCount / 10,
@@ -258,6 +259,7 @@ let expectedCounts: [HealthExportKind: Int] = [
         check("no time is covered twice", overlaps(health) == 0, "\(overlaps(health))")
         check("the steps of every day add up", sum(health, .steps) == stepTotal, "\(sum(health, .steps)) \(stepTotal)")
         check("and of one day whose minutes have fewer", sum(health, .steps, firstDay.adding(days: 49)) == importedDay(49).records.summary!.steps!)
+        check("a few steps without a minute stay out", sum(health, .steps, firstDay.adding(days: 24)) == importedDay(24).records.summary!.steps! - 37)
         let versions = Dictionary(grouping: health.sent, by: \.id).mapValues { Set($0.map(\.version)).count }
         check("nothing was sent under a second version", versions.values.allSatisfy { $0 == 1 })
         let twice = health.sent.count - versions.count
@@ -266,6 +268,27 @@ let expectedCounts: [HealthExportKind: Int] = [
         health.forgetCalls()
         await again(next)
         check("a repeat run sends nothing", health.sent.isEmpty && health.deleted.isEmpty && next.runs.last?.kind == .again && next.runs.last?.days == 0)
+
+        // An earlier version wrote those few steps over the stretch without a record.
+        let odd = firstDay.adding(days: 24), ns = band.healthExportNamespace!
+        let old = HealthExportSample(namespace: ns, kind: .steps, start: moment(odd, 1337), end: moment(odd, 1440).addingTimeInterval(-1), value: 37)
+        try await health.save([HealthExportWrite(sample: old, version: 1)])
+        for row in try context.fetch(FetchDescriptor<HealthExportDay>()) {
+            if row.utcDay == HealthExportEntry.utcDay(old.start) {
+                row.entries.append(HealthExportEntry.pack([HealthExportEntry(namespace: ns, kind: .steps, start: old.start, end: old.end,
+                                                                             value: 37, version: 1, state: .saved)]))
+            }
+            row.stamp = 0
+        }
+        try context.save()
+        let clean = health.objects.filter { $0.key != old.identifier }
+        health.forgetCalls()
+        await again(next)
+        check("after an update that one entry goes, and nothing else changes",
+              health.deleted == [old.identifier] && health.sent.isEmpty && health.objects == clean, "\(health.deleted.count) \(health.sent.count)")
+        health.forgetCalls()
+        await again(next)
+        check("and a repeat sends nothing", health.sent.isEmpty && health.deleted.isEmpty && next.runs.last?.days == 0)
 
         let before = health.objects
         // iOS ends the app after Apple Health took the entries and before Freeband noted it.
@@ -422,10 +445,11 @@ let expectedCounts: [HealthExportKind: Int] = [
         // A flight: files of one day with two offsets.
         row.sourceFileIDs.append(file(day, detail: 0, offset: 330))
         row.updatedAt = Date()
+        for total in try context.fetch(FetchDescriptor<DaySummary>()) { total.steps = 4200 }
         try context.save()
         await again(s)
         let steps = health.objects.values.filter { $0.kind == .steps }
-        check("a day with two time zones keeps its total only", steps.count == 1 && steps[0].value == 110, "\(steps)")
+        check("a day with two time zones keeps its total only", steps.count == 1 && steps[0].value == 4200, "\(steps)")
         check("less than 24 hours long", steps.allSatisfy { $0.end.timeIntervalSince($0.start) < 86_400 })
 
         // Data deleted here stays there, and older days don't come back.

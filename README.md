@@ -79,6 +79,8 @@ The docs are in Turkish, except `docs/BLE-V1.md`, `docs/STAY-CONNECTED.md`, `doc
 
 Optional, under Band → Freeband settings → Integrations → Apple Health. Freeband writes steps, active calories, heart rate, resting heart rate, HRV, blood oxygen and sleep stages from the history on the phone, then what each sync brings, while the app is open. It asks for write access only. Imported Mi Fitness days go along when you say so.
 
+Your iPhone's own steps are not counted twice: for every quarter of an hour Apple Health takes one source, Freeband's when it was added after the iPhone.
+
 Let one app write a band's data. If Mi Fitness or a second copy of Freeband writes it too, Apple Health has everything twice. What is written, and how entries stay unique: [docs/APPLE-HEALTH.md](docs/APPLE-HEALTH.md).
 
 ## Repository

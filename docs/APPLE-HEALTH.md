@@ -1,6 +1,6 @@
 # Export to Apple Health
 
-What Freeband writes to Apple Health, when, and how it keeps every entry there once. `[CODE]` is this repository or Apple's documentation, `[MEASURED]` was seen in the iOS 27.3 simulator on 2026-12-25, with 620 made-up days in its real Apple Health store, `[UNVERIFIED]` is not checked yet. HRV has its own notes: `docs/HEALTH-HRV.md`.
+What Freeband writes to Apple Health, when, and how it keeps every entry there once. `[CODE]` is this repository or Apple's documentation, `[MEASURED]` was seen in the iOS simulator on 2026-12-25, in its real Apple Health store with made-up numbers (iOS 27.3 and 620 days; section 5 names its own), `[UNVERIFIED]` is not checked yet. HRV has its own notes: `docs/HEALTH-HRV.md`.
 
 The parts: `HealthExportSource` (one band's stored days as samples, and the ledger), `HealthExportMapping` and `HealthExportPlan` (no store, no HealthKit), `HealthExporter` (one run), `HealthExportService` (when, and what the screen shows), `HealthKitWriter` (the only file that calls HealthKit).
 
@@ -10,7 +10,7 @@ The source is the stored rows the screens show, not the band's raw files, so imp
 
 | Kind | Samples |
 |---|---|
-| Steps | One a minute. Where the day's total is higher than its minutes, the rest is one sample over the longest stretch without any record; without minutes, one sample for the day |
+| Steps | One a minute. Where the day's total is higher than its minutes, the rest is one sample over the longest stretch without any record (without minutes, the whole day), but only when it comes to a step a minute there or more (section 5) |
 | Active calories | The day's total, one sample |
 | Resting heart rate | The band's value, one sample over the day |
 | Heart rate, blood oxygen | One reading a minute: from the minutes, else a reading started on the band, else the night's series. Live heart rates where the band has no record of the minute |
@@ -74,32 +74,47 @@ To look before installing: Feather › Settings › Certificates › hold the ce
 
 ## 5. Next to the iPhone's own steps
 
-The iPhone counts steps too. Nothing is built for that yet; this is what is known.
+The iPhone counts steps too. Apple Health doesn't add the two up, so Freeband writes what the band counted and doesn't read the iPhone's steps.
 
-**What Apple says**
+**How Apple Health adds up two sources.** `[MEASURED]` in the simulators of iOS 26.5 and 27.3 on 2026-12-25, with the same numbers in both for everything in the table. The changed order, the edges of the quarters and the sample of 0 steps were tried on 27.3 only. Two small apps wrote steps with made-up numbers: "phone" stands for the iPhone, "band" for Freeband.
 
-- `[CODE]` A statistics query merges the data of all sources unless it is asked for each source separately ([HKStatistics](https://developer.apple.com/documentation/healthkit/hkstatistics), [separateBySource](https://developer.apple.com/documentation/healthkit/hkstatisticsoptions/separatebysource)). The page doesn't say how.
-- `[CODE]` The Health app has an order of sources for each kind of data, and the one at the top wins. A newly added app goes to the top, above the iPhone. The user changes the order, or turns a source off, under Steps › Data Sources & Access › Edit ([Apple Support](https://support.apple.com/en-us/108779)). So Freeband's steps come before the iPhone's until someone changes that.
-- `[CODE]` A sample query returns every matching sample; its page says nothing about merging ([HKSampleQuery](https://developer.apple.com/documentation/healthkit/hksamplequery)).
+- A day's total is made in quarters of an hour (0, 15, 30, 45). In each quarter only the higher source that has a sample there counts, with everything it has in that quarter; the other source is left out, also where the two don't touch. A sample that reaches over several quarters is split by time.
+- The source added last is the higher one, whichever app asks. The Health app shows the same order under Steps › Data Sources & Access, and Apple describes it ([Apple Support](https://support.apple.com/en-us/108779)): a new app goes to the top, above the iPhone.
+- Totals follow the order in the Health app: with "phone" dragged to the top there, past days gave the numbers of "phone higher" at once, to both apps.
+- Hourly totals follow the same quarters. Asked for single minutes, HealthKit compares minute by minute, so an app that adds up minutes gets another number than the day's total.
+- Samples of one source that overlap each other are added up. A sample of 0 steps counts as having something.
 
-**What Apple does not say**
+| Phone | Band | Band higher | Phone higher |
+|---|---|---|---|
+| 100 in minute 0 | 80 in minute 10 | 80 | 100 |
+| 100 in minutes 0-10 | 60 in minutes 5-15 | 60 | 100 |
+| 3 × 100, a minute each | 600 in 2 hours | 600 | 675 |
+| 3 walks, 3000 | 5000 in one sample for the day | 5000 | 7792 |
+| A walk, 3000, then two more, 2000 | The first walk, 3000, by the minute | 5039 | 5000 |
+| The same | The same and 2000 in one sample over 4 hours | 5039 | 6750 |
+| The same | The same and 37 in one sample over 4 hours | **3076** | 5032 |
 
-- `[UNVERIFIED]` What happens when two sources cover the same time only in part, and whether statistics queries follow the order in the Health app. Two forum threads are about this, [772068](https://developer.apple.com/forums/thread/772068) and [842919](https://developer.apple.com/forums/thread/842919) (sleep). They were only seen in a search summary: the first is said to have Apple staff say that statistics queries remove duplicates, the second a developer who found that samples of the lower source are cut or split.
-- `[UNVERIFIED]` What an app shows that adds up the samples itself. It would count both.
+The 39 steps too many are the end of a phone sample that reaches into the next quarter.
 
-**What that means for the samples**
+**What that means for the samples.**
 
-- Minutes are the safest shape: whatever the rule is, a minute can only stand against the same minute of the iPhone.
-- The remainder sample (section 1) is the risky one. It can cover hours, and as the higher source it might push out all the iPhone counted in that time. A day without minutes is one such sample over the whole day.
+- Minutes are right as they are, whichever source is higher: a walk with both counts once, a walk with only one of them counts too. So nothing has to be read from the iPhone, and Freeband still asks for write access only.
+- The rest of a day's total (section 1) was the problem: as the higher source, a few steps over hours push out every walk the iPhone counted in that time (the last row). Imported days have such small rests now and then, over many hours. A rest of less than a step a minute is therefore not written. Such a day has a few steps fewer in Apple Health than in Freeband.
+- A larger rest means that minutes got lost while the band was worn, for example because Mi Fitness took the file. It is written: the band's count then stands for that time, and the day has its total also when the iPhone was at home.
 
-**Where to change it.** `HealthExportMapping.steps` alone decides which step samples a day gets. It takes the day's minutes and total and returns samples, with no store and no HealthKit, and `ios/tests/health-export/main.swift` ("a day's steps") tests it. `HealthExportSource.samples` calls it once per day. Samples it no longer returns are removed from Apple Health when that day is looked at again; raise `HealthExportSource.version` so that every day is.
+**What stays.**
 
-**How to measure it.** A simulator with two apps that write overlapping steps, and a statistics query over them, would answer both open points without a phone.
+- When the iPhone is the higher source (the order was changed, or a new iPhone was added later), a day with a large rest or without minutes counts too much, like the 6750 and 7792 above. Freeband can't see the order. To put it right: Health › Steps › Data Sources & Access › Edit, and Freeband to the top.
+- In a quarter where the band has only a few steps and the iPhone many (the band taken off in the middle of a walk), the band's few count.
+- An app that adds up the samples itself counts both. `[CODE]` A sample query returns every sample ([HKSampleQuery](https://developer.apple.com/documentation/healthkit/hksamplequery)).
+- `[UNVERIFIED]` The same on an iPhone with its own step counter: the simulator has none.
+
+`HealthExportMapping.steps` alone decides which step samples a day gets, without a store or HealthKit. `ios/tests/health-export/main.swift` has the rule above, checks it against these numbers, and uses it on days with both. After a change raise `HealthExportSource.version`: every day is then looked at again, and samples that are no longer wanted are removed.
 
 ## 6. To check on an iPhone
 
 - [ ] The time and the counts of a first export and of a repeat right after it.
 - [ ] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
 - [ ] After reinstalling and restoring a backup: whether iOS still takes the old entries for this app's own.
-- [ ] The Steps total in Health on a day with iPhone and band steps.
+- [ ] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
 - [ ] A copy signed without the entitlement: it starts, syncs, and says so.

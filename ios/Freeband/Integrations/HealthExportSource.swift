@@ -26,7 +26,8 @@ struct HealthExportSource: Sendable {
     enum Failure: Error { case ledger }
 
     /// Bump when the same rows yield other samples: every day is then looked at again.
-    private static let version = 1
+    /// 2: a small rest of a day's steps is no longer spread over hours.
+    private static let version = 2
 
     /// The kinds an activity file (type 0) says something about, by its subtype and detail type.
     private static func kinds(ofFile subtype: Int, _ detail: Int) -> [HealthExportKind] {
