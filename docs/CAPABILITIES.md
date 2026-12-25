@@ -389,6 +389,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
   - Veri: WeatherKit (ücretli geliştirici hesabı, yetki ve "Apple Weather" atfı ister) ya da Open-Meteo (anahtarsız, ücretsiz) [iOS/WEB, denenmedi].
   - Konum: CoreLocation "kullanırken" izni + önemli konum değişikliği, ya da kullanıcının seçtiği şehir. Konum izni istemeden şehir seçimi de yeter.
   - Zamanlama: her bağlantıda anlık + günlük + saatlik gönder. Bantın `Command{10,3}` isteği tutulan oturum ister; yoksa bant son gönderilen veriyi gösterir. `BGAppRefreshTask` ile periyodik gönderim mümkün ama bantla kısa bir oturum açmak gerekir [iOS, TAHMİN: arka plan görevinde BLE bağlantısının yetişmesi].
+- **Freeband'de var, bantta henüz denenmedi:** şimdilik yalnız Smart Band 9'da, seçilen şehir için Open-Meteo'dan [FB] `FB/Band/MiWeather.swift`, `FB/App/AppModel+Weather.swift`. Kaynaklar, kurallar (önce konum, en fazla 7 gün, ayarı okuma `Command{10,9}`) ve bantta bakılacaklar: `docs/WEATHER.md`.
 - **Efor / risk:** M / düşük. Mi Fitness olmadan bantta hava ekranı boş kalır; görünür değeri yüksek.
 
 ## 7. Müzik kontrolü ve çalan parça
