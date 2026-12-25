@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     @Published var calibration: CalibrationReport?
     /// Parsing or scoring is running (reparse all, launch).
     @Published private(set) var ingestBusy = false
+    /// Weather for the band (AppModel+Weather.swift).
+    let weather: WeatherCenter
 
     /// Fires with the new day's midnight when the day changes while the app runs.
     let dayChanged = PassthroughSubject<Date, Never>()
@@ -69,6 +71,7 @@ final class AppModel: ObservableObject {
         link = BandLink(restoresState: !isDemo)
         findPhoneAlert = isDemo ? nil : FindPhoneAlert()
         ingest = ActivityIngest(context: context)
+        weather = WeatherCenter(isDemo: DemoData.isActive)
         link.onSample = { [weak self] id, draft in self?.record(id, draft) }
         link.onFinish = { [weak self] id, outcome in self?.sessionEnded(id, outcome) }
         link.onIdentified = { [weak self] id, keyIndex, name in self?.identified(id, keyIndex, name) }
@@ -107,6 +110,7 @@ final class AppModel: ObservableObject {
             if checkingApps { return }
             updateHold()
             watchHeldSession()
+            watchWeather()
             if ProcessInfo.processInfo.arguments.contains("-connection-review") {
                 Task { await self.captureConnectionReview() }
             }
@@ -120,6 +124,7 @@ final class AppModel: ObservableObject {
         guard !isDemo else { return }
         updateHold()
         watchHeldSession()
+        watchWeather()
         Task { await self.launchMaintenance() }
     }
 
@@ -391,6 +396,7 @@ final class AppModel: ObservableObject {
             try? context.save()
         }
         let completedSync = link.purpose == .sync && outcome == .complete
+        if completedSync { sendWeatherIfDue("after sync", retrying: true) }
         let device = Payload.Device(band)
         Task {
             await waitForIngest()
