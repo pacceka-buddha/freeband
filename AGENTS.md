@@ -49,15 +49,13 @@ cd ios/tests/mifitness && F=../../Freeband && python3 mifitness_ref.py make /tmp
 # the CSV and JSON export: made-up stores written with the app's code, against a second reading of the stored rows in Python. TZ=Europe/Berlin: the days it expects are Berlin's.
 cd ios/tests/export && F=../../Freeband && swiftc -O -D DEBUG ../ingest/store/stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift $F/Integrations/*.swift main.swift -o /tmp/export && TZ=Europe/Berlin /tmp/export /tmp/export-sample | python3 export_ref.py check /tmp/export-sample
 
-<<<<<<< HEAD
 # the Apple Health export: plan and mapping, then 620 made-up days against a stand-in for Apple Health, then a store from before the export
 cd ios/tests/health-export && F=../../Freeband && swiftc $F/Analytics/*.swift $F/Integrations/HealthExportPlan.swift $F/Integrations/HealthExportMapping.swift main.swift -o /tmp/health-export && /tmp/health-export
 cd ios/tests/health-export/store && F=../../../Freeband && swiftc -O -D DEBUG -parse-as-library ../../ingest/store/stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift $F/Integrations/*.swift main.swift -o /tmp/health-store && /tmp/health-store
 cd ios/tests/health-export/migration && sh test.sh
-=======
+
 # Open-Meteo's answers and when weather is due: made-up answers, and what Python reads from them
 cd ios/tests/weather && python3 check.py make /tmp/weather-sample && swiftc ../../Freeband/Weather/*.swift main.swift -o /tmp/weather && /tmp/weather /tmp/weather-sample | python3 check.py check
->>>>>>> origin/issue-12-alarms
 
 # analytics
 cd ios/tests/analytics && swiftc ../../Freeband/Analytics/*.swift main.swift -o /tmp/an && /tmp/an
