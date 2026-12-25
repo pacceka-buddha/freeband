@@ -290,6 +290,90 @@ want.update({
     "face_run_lost_answered": [ASK, DELETE, "pause 1", "drop", "nil: unknown, accepted"],
     "face_run_reread_silent": [ASK, DELETE, "pause 1", ASK, "finish", "drop", "nil: unknown, accepted"],
 })
+# Weather (docs/WEATHER.md 2 and 3): type 10, payload in field 12. Highest first, sint32, °C, "+00:00" for UTC.
+# The input is written again here: noon is 2026-12-25 11:07:59 UTC, nine days from the 24th on.
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+def whole(x): return int(Decimal(str(x)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+def wcmd(sub, payload=None, status=None):
+    return f_varint(1, 10) + f_varint(2, sub) + (b"" if payload is None else f_bytes(12, payload)) + (b"" if status is None else f_varint(100, status))
+def wvalue(unit, n): return f_bytes(1, unit.encode()) + f_sint(2, n)
+def wrange(a, b): return f_sint(1, a) + f_sint(2, b)
+def stamp(moment, hours):
+    return moment.astimezone(timezone(timedelta(hours=hours))).strftime("%Y-%m-%dT%H:%M:%S") + f"+{hours:02d}:00"
+BEAUFORT = [(0.3, 0), (1.6, 1), (3.4, 2), (5.5, 3), (8.0, 4), (10.8, 5), (13.9, 6), (17.2, 7), (20.8, 8), (24.5, 9), (28.5, 10), (32.7, 11)]
+def beaufort(v): return next((n for end, n in BEAUFORT if v < end), 12)
+# section 4's table: Open-Meteo's code -> the band's
+BAND = {0: 0, 1: 0, 2: 1, 3: 2, 45: 18, 48: 18, 51: 7, 53: 7, 55: 7, 56: 19, 57: 19, 61: 7, 63: 8, 65: 9, 66: 19, 67: 19, 71: 14, 73: 15, 75: 16,
+        77: 14, 80: 3, 81: 3, 82: 9, 85: 13, 86: 16, 95: 4, 96: 5, 97: 4, 99: 5}
+NO_AIR, NOON, MIDNIGHT = wvalue("Unknown", 0), datetime(2026, 12, 25, 11, 7, 59, tzinfo=timezone.utc), datetime(2026, 12, 25, tzinfo=timezone.utc)
+CITY, OLD, THEIRS = ("accu:3133895", "Tromsø"), ("accu:323786", "Ankara"), ("accu:7", "Oslo")
+def meta(hours): return f_bytes(1, stamp(NOON, hours).encode()) + f_bytes(2, b"") + f_bytes(3, CITY[1].encode()) + f_bytes(4, CITY[0].encode()) + f_varint(5, 0)
+def w_current(hours):
+    return wcmd(0, f_bytes(1, f_bytes(1, meta(hours)) + f_varint(2, 15) + f_bytes(3, wvalue("℃", -13)) + f_bytes(4, wvalue("%", 81))
+        + f_bytes(5, wvalue("0", 5)) + f_bytes(6, wvalue("", 0)) + f_bytes(7, NO_AIR) + f_bytes(8, b"")))
+def w_forecast(sub, hours, entries): return wcmd(sub, f_bytes(2, f_bytes(1, meta(hours)) + f_bytes(2, b"".join(f_bytes(1, e) for e in entries))))
+def w_daily(hours):
+    entries = []
+    for n in range(1, 8):  # today is the second of the nine; seven at most
+        sky, day = BAND[[0, 71, 1, 2, 45, 63, 95, 99, 3][n]], MIDNIGHT + timedelta(days=n - 1)
+        sun = ["", ""] if n < 4 else [stamp(day + timedelta(seconds=s), hours) for s in (36000, 40000)]
+        entries.append(f_bytes(1, NO_AIR) + f_bytes(2, wrange(sky, sky)) + f_bytes(3, wrange(whole(2.4 - n), whole(-3.5 - n * 10))) + f_bytes(4, "℃".encode())
+            + f_bytes(5, f_bytes(1, sun[0].encode()) + f_bytes(2, sun[1].encode())))
+    return w_forecast(1, hours, entries)
+W_HOURLY = w_forecast(2, 0, [f_bytes(1, NO_AIR) + f_bytes(2, wrange(0, 13 if n % 2 else 2)) + f_bytes(3, wrange(0, whole(1.5 - n))) + f_bytes(4, "℃".encode())
+    + f_bytes(6, wvalue(str(n * 15), beaufort(n))) for n in range(23)])
+
+def place(p): return f_bytes(1, p[0].encode()) + f_bytes(2, p[1].encode()) + (f_varint(9, 5) if p is THEIRS else b"")
+def listed(*places): return f_bytes(4, b"".join(f_bytes(1, place(p)) for p in places))
+W_ASK, W_ADD = "080a1005 5", wcmd(7, f_bytes(5, place(CITY))).hex() + " 5"
+def w_remove(*places): return wcmd(8, listed(*places)).hex() + " 5"
+def w_order(*places): return wcmd(6, listed(*places)).hex() + " 5"
+def seen(n, position=None): return f"[{n} place(s) on the band, " + (f"the city is number {position}]" if position else "the city is not one of them]")
+def answers(unit, current, daily, hourly): return f"[answers: 10/10 {unit}, 10/0 {current}, 10/1 {daily}, 10/2 {hourly}]"
+W_SENT = ["weather 4", "-", "-", "-", answers(0, "none", 0, 0), "finish", "sent true"]
+want.update({
+    "weather_current": w_current(0).hex(),
+    "weather_current_istanbul": w_current(3).hex(),
+    "weather_daily": w_daily(0).hex(),
+    "weather_daily_istanbul": w_daily(3).hex(),
+    "weather_hourly": W_HOURLY.hex(),
+    "weather_settings": ["080a100a620432020801", "080a100a620432020802"],
+    "weather_add": W_ADD[:-2],
+    "weather_conditions": [BAND.get(n, 2) for n in range(100)],
+    "weather_beaufort": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12],
+    "weather_time": ["2026-12-25T11:07:59+00:00", "2026-12-25T14:07:59+03:00", "2026-12-25T16:52:59+05:45", "2026-12-25T07:37:59-03:30"],
+    "weather_places": ["accu:3133895 accu:7", "", "", "", "nil", "nil", "nil", "nil"],
+    "weather_run_first": [W_ASK, seen(1, 1)] + W_SENT,
+    # all four answered: it doesn't wait on
+    "weather_run_new": [W_ASK, seen(0), W_ADD, W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, 0, 0, 0), "finish", "sent true"],
+    # the band's own entry goes back as it came
+    "weather_run_behind": [W_ASK, seen(1), W_ADD, W_ASK, seen(2, 2), w_order(CITY, THEIRS)] + W_SENT,
+    # only the city Freeband added before is removed
+    "weather_run_other_city": [W_ASK, seen(2), w_remove(OLD), W_ADD, W_ASK, seen(2, 2), w_order(CITY, THEIRS)] + W_SENT,
+    "weather_run_twice": [W_ASK, seen(3, 1), w_remove(CITY, CITY), W_ADD, W_ASK, seen(2, 2), w_order(CITY, THEIRS)] + W_SENT,
+    "weather_run_no_list": [W_ASK, "[the band keeps no list of places]", W_ADD] + W_SENT,
+    "weather_run_strays": [W_ASK, "-", "-", "-", seen(1, 1)] + W_SENT,
+    "weather_run_add_there": [W_ASK, seen(0), W_ADD, "[the band answered 3 to 10/7]", W_ASK, seen(1, 1)] + W_SENT,
+    "weather_run_add_silent": [W_ASK, seen(0), W_ADD, "[no answer to the change]", W_ASK, seen(1, 1)] + W_SENT,
+    "weather_run_not_taken": [W_ASK, seen(1), W_ADD, "[the band answered 2 to 10/7]", W_ASK, seen(1), "finish", "cityRefused false"],
+    "weather_run_silent": [W_ASK, "finish", "silent false"],
+    "weather_run_refused": [W_ASK, "finish", "refused(4) false"],
+    "weather_run_unreadable": [W_ASK, "finish", "unreadable false"],
+    "weather_run_unconfirmed": [W_ASK, seen(1, 1), "weather 4", answers("none", "none", "none", "none"), "finish", "unconfirmed true"],
+    "weather_run_no_days": [W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, "none", 1, 1), "finish", "withoutForecast true"],
+    "weather_run_no_hours": [W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, "none", 0, 1), "finish", "sent true"],
+    "weather_run_no_current": [W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, 2, 0, 0), "finish", "refused(2) false"],
+    "weather_run_lost": [W_ASK, seen(0), W_ADD, "interrupted false"],
+    "weather_run_lost_sent": [W_ASK, seen(1, 1), "weather 4", "-", "interrupted false"],
+    "weather_log_text": [f"10/5, {len(wcmd(5, listed(CITY, THEIRS), 0))} bytes, status 0", f"10/0, {len(w_current(0))} bytes", "10/3, 4 bytes",
+                         f"not a command, {len(wcmd(5, listed(CITY), 0)) - 4} bytes", "4/0 08041000"],
+    # every line of every run above, checked below: no place in any of them
+    "weather_log": got.get("weather_log") or "missing",
+})
+leaks = [line for line in got.get("weather_log", []) + got.get("weather_log_text", []) for name, code in [(p[1], p[0][5:]) for p in (CITY, OLD, THEIRS)]
+         if name in line or name.encode().hex() in line.lower() or code in line and len(code) > 1 or "accu" in line]
+want["weather_log_leaks"], got["weather_log_leaks"] = [], leaks
 bad = [k for k in want if got.get(k) != want[k]]
 for k in want:
     print(("OK  " if k not in bad else "FAIL"), k)

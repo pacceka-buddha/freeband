@@ -415,6 +415,135 @@ let watchFaces: [String: Any] = [
     "face_run_reread_silent": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .silence]),
 ]
 
+// Weather (docs/WEATHER.md): made-up weather for two well-known cities, fetched on 2026-12-25 at 11:07:59 UTC.
+let utc = TimeZone(secondsFromGMT: 0)!, istanbul = TimeZone(identifier: "Europe/Istanbul")!
+let noon = Date(timeIntervalSince1970: 1_798_196_879)
+let tromso = WeatherCity(id: 3_133_895, name: "Tromsø", region: "Troms, Norway", latitude: 69.6489, longitude: 18.95508)
+let ankara = WeatherCity(id: 323_786, name: "Ankara", region: "Türkiye", latitude: 39.91987, longitude: 32.85427)
+let coldCodes = [0, 71, 1, 2, 45, 63, 95, 99, 3]
+func coldHour(_ n: Int) -> WeatherReport.Hour {
+    let count = Double(n)
+    return WeatherReport.Hour(start: noon.addingTimeInterval(count * 3600), temperature: 1.5 - count, code: n % 2 == 0 ? 3 : 85,
+                              windSpeed: count, windDirection: count * 15)
+}
+func coldDay(_ n: Int) -> WeatherReport.Day {
+    let count = Double(n)
+    let start: Double = 1_798_156_800 + (count - 1) * 86_400
+    let sunrise: Date? = n < 4 ? nil : Date(timeIntervalSince1970: start + 36_000)
+    let sunset: Date? = n < 4 ? nil : Date(timeIntervalSince1970: start + 40_000)
+    return WeatherReport.Day(date: 20_811 + n, highest: 2.4 - count, lowest: -3.5 - count * 10, code: coldCodes[n], sunrise: sunrise, sunset: sunset)
+}
+/// Nine days from yesterday on, no sun on the first four, and 24 hours: more than may be sent.
+let coldNow = WeatherReport.Now(temperature: -12.5, code: 73, humidity: 80.6, windSpeed: 9.4, windDirection: 359.6, uv: 0)
+let cold = WeatherReport(fetchedAt: noon, now: coldNow, hours: (0..<24).map(coldHour), days: (0..<9).map(coldDay))
+/// The band's answer in the weather's field, or without a payload.
+func weatherReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var weather = PBWriter(), command = PBWriter()
+    command.varint(1, 10)
+    command.varint(2, subtype)
+    if let fill {
+        fill(&weather)
+        command.message(12, weather)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func placeList(_ places: [(String, String)]) -> PBWriter {
+    var list = PBWriter()
+    for (code, name) in places {
+        var place = PBWriter()
+        place.string(1, code)
+        place.string(2, name)
+        // A field Freeband doesn't know: it has to go back with the place.
+        if code == "accu:7" { place.varint(9, 5) }
+        list.message(1, place)
+    }
+    return list
+}
+func has(_ places: (String, String)...) -> Data { weatherReply(5, status: 0) { $0.message(4, placeList(places)) } }
+let itsCity = ("accu:3133895", "Tromsø"), itsOld = ("accu:323786", "Ankara"), theirs = ("accu:7", "Oslo")
+func codes(_ data: Data) -> String { MiWeather.places(PBMessage(data)!).map { $0.map(\.code).joined(separator: " ") } ?? "nil" }
+
+enum WeatherEvent { case reply(Data), silence }
+var weatherLog: [String] = []
+/// Every step ("-" for a message left alone; the four weather messages are "weather"), the log's
+/// lines in brackets, then the end.
+func weatherRun(old: Set<String> = [], _ events: [WeatherEvent]) -> [String] {
+    var out: [String] = [], ends: [String] = []
+    let push = WeatherPush(cold, tromso, fahrenheit: false, old: old, zone: utc) { ends.append("\($0) \($0.arrived)") }
+    let weather = [MiWeather.settings(fahrenheit: false), MiWeather.current(cold, tromso, zone: utc),
+                   MiWeather.daily(cold, tromso, zone: utc), MiWeather.hourly(cold, tromso, zone: utc)]
+    func add(_ step: WeatherPush.Step?) {
+        let notes = push.takeNotes()
+        out += notes.map { "[\($0)]" }
+        weatherLog += notes
+        switch step {
+        case .send(let commands, let wait)?:
+            out.append((commands == weather ? "weather" : commands.map(hex).joined(separator: " ")) + " \(Int(wait))")
+            weatherLog += commands.map(BandLogText.text)
+        case .finish?: out.append("finish")
+        case nil: out.append("-")
+        }
+    }
+    add(push.start())
+    for event in events {
+        switch event {
+        case .reply(let data):
+            weatherLog.append(BandLogText.text(data))
+            add(push.receive(PBMessage(data)!))
+        case .silence: add(push.timedOut())
+        }
+    }
+    push.close()
+    push.close()
+    return out + ends
+}
+func done(_ subtype: UInt64, _ status: UInt64 = 0) -> WeatherEvent { .reply(weatherReply(subtype, status: status)) }
+let taken = [done(10), done(1), done(2), WeatherEvent.silence]
+
+let weatherVectors: [String: Any] = [
+    "weather_current": hex(MiWeather.current(cold, tromso, zone: utc)),
+    "weather_current_istanbul": hex(MiWeather.current(cold, tromso, zone: istanbul)),
+    "weather_daily": hex(MiWeather.daily(cold, tromso, zone: utc)),
+    "weather_daily_istanbul": hex(MiWeather.daily(cold, tromso, zone: istanbul)),
+    "weather_hourly": hex(MiWeather.hourly(cold, tromso, zone: utc)),
+    "weather_settings": [false, true].map { hex(MiWeather.settings(fahrenheit: $0)) },
+    "weather_add": hex(MiWeather.add(MiWeather.place(tromso))),
+    "weather_conditions": (0...99).map { MiWeather.condition($0) },
+    "weather_beaufort": [0, 0.2, 0.3, 1.5, 1.6, 3.3, 3.4, 5.4, 5.5, 7.9, 8, 10.7, 10.8, 13.8, 13.9, 17.1, 17.2, 20.7, 20.8, 24.4, 24.5, 28.4, 28.5, 32.6, 32.7, 90]
+        .map { MiWeather.beaufort($0) },
+    "weather_time": [utc, istanbul, TimeZone(identifier: "Asia/Kathmandu")!, TimeZone(identifier: "America/St_Johns")!].map { MiWeather.time(noon, $0) },
+    // two places; no list; an empty payload; an empty list; then what can't be read
+    "weather_places": [has(itsCity, theirs), weatherReply(5, status: 0), weatherReply(5) { _ in }, has(),
+                       weatherReply(5) { $0.varint(4, 1) }, weatherReply(5) { $0.varint(3, 1) }, has(("", "x")),
+                       weatherReply(5) { $0.bytes(4, Data([0x0A, 0x05, 0x01])) }].map(codes),
+    "weather_run_first": weatherRun([.reply(has(itsCity))] + taken),
+    "weather_run_new": weatherRun([.reply(has()), done(7), .reply(has(itsCity)), done(0), done(10), done(1), done(2)]),
+    "weather_run_behind": weatherRun([.reply(has(theirs)), done(7), .reply(has(theirs, itsCity)), done(6)] + taken),
+    "weather_run_other_city": weatherRun(old: ["accu:323786", "accu:3133895"],
+                                         [.reply(has(itsOld, theirs)), done(8), done(7), .reply(has(theirs, itsCity)), done(6)] + taken),
+    "weather_run_twice": weatherRun([.reply(has(itsCity, theirs, itsCity)), done(8), done(7), .reply(has(theirs, itsCity)), done(6)] + taken),
+    "weather_run_no_list": weatherRun([done(5, 1), done(7)] + taken),
+    // a request for weather, an answer nobody waits for and another type don't move it
+    "weather_run_strays": weatherRun([.reply(weatherReply(3)), done(7), .reply(faceAck(1, 1)), .reply(has(itsCity))] + taken),
+    "weather_run_add_there": weatherRun([.reply(has()), done(7, 3), .reply(has(itsCity))] + taken),
+    "weather_run_add_silent": weatherRun([.reply(has()), .silence, .reply(has(itsCity))] + taken),
+    "weather_run_not_taken": weatherRun([.reply(has(theirs)), done(7, 2), .reply(has(theirs))]),
+    "weather_run_silent": weatherRun([.silence]),
+    "weather_run_refused": weatherRun([done(5, 4)]),
+    "weather_run_unreadable": weatherRun([.reply(weatherReply(5) { $0.varint(4, 1) })]),
+    "weather_run_unconfirmed": weatherRun([.reply(has(itsCity)), .silence]),
+    "weather_run_no_days": weatherRun([.reply(has(itsCity)), done(10), done(1, 1), done(2, 1), .silence]),
+    "weather_run_no_hours": weatherRun([.reply(has(itsCity)), done(10), done(1), done(2, 1), .silence]),
+    "weather_run_no_current": weatherRun([.reply(has(itsCity)), done(0, 2), done(10), done(1), done(2)]),
+    "weather_run_lost": weatherRun([.reply(has())]),
+    "weather_run_lost_sent": weatherRun([.reply(has(itsCity)), done(10)]),
+    // what the log says: whole for other types, never the content of a weather message, whole or cut
+    "weather_log_text": [has(itsCity, theirs), MiWeather.current(cold, tromso, zone: utc), weatherReply(3), Data(has(itsCity).dropLast(4)),
+                         MiWatchFaces.listCommand].map(BandLogText.text),
+    "weather_log": weatherLog,
+]
+
 let out: [String: Any] = [
     "crc_123456789": String(format: "%04x", MiFrame.crc16arc(Data("123456789".utf8))),
     "okm": hex(okm),
@@ -460,4 +589,4 @@ let out: [String: Any] = [
     "gps_info_no_altitude": hex(MiAuth.gpsInfoCommand(at: Date(timeIntervalSince1970: 1_760_000_000), latitude: -33.8688, longitude: 151.2093, altitude: nil)),
     "resend_seqs": [(10, 10), (10, 7), (3, 250), (40, 8), (40, 7), (10, 11)].map { MiFrame.resendSeqs(next: $0.0, nack: $0.1) },
 ]
-print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
+print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(weatherVectors) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
