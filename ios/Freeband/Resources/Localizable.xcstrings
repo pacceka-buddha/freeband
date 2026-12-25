@@ -7259,6 +7259,426 @@
         }
       }
     },
+    "Weather": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava durumu"
+          }
+        }
+      }
+    },
+    "Weather on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta hava durumu"
+          }
+        }
+      }
+    },
+    "City": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir"
+          }
+        }
+      }
+    },
+    "Choose": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seç"
+          }
+        }
+      }
+    },
+    "Change": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değiştir"
+          }
+        }
+      }
+    },
+    "Choose a city": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir seç"
+          }
+        }
+      }
+    },
+    "City name": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir adı"
+          }
+        }
+      }
+    },
+    "Open-Meteo gets the city's rounded coordinates and the text you search for, nothing about you or the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo yalnızca şehrin yuvarlanmış koordinatlarını ve aradığın metni alır; seninle ya da bantla ilgili hiçbir şey almaz."
+          }
+        }
+      }
+    },
+    "On the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta"
+          }
+        }
+      }
+    },
+    "Temperature": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıcaklık"
+          }
+        }
+      }
+    },
+    "New weather goes to the band after a sync, about once an hour at most. With the app closed, iOS decides when that is; Stay connected makes it more regular.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeni hava durumu, senkrondan sonra ve en fazla saatte bir kez banda gider. Uygulama kapalıyken bunun zamanını iOS belirler; Bağlı kal bunu daha düzenli yapar."
+          }
+        }
+      }
+    },
+    "Weather data by [Open-Meteo.com](https://open-meteo.com/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband rounds the values and uses the band's own weather types.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava durumu verileri: [Open-Meteo.com](https://open-meteo.com/), lisans [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband değerleri yuvarlar ve bandın kendi hava türlerini kullanır."
+          }
+        }
+      }
+    },
+    "Nothing sent yet": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz bir şey gönderilmedi"
+          }
+        }
+      }
+    },
+    "Sending the weather…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava durumu gönderiliyor…"
+          }
+        }
+      }
+    },
+    "Highest %@, lowest %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En yüksek %1$@, en düşük %2$@"
+          }
+        }
+      }
+    },
+    "Sent %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderildi: %@"
+          }
+        }
+      }
+    },
+    "The band didn't confirm it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bunu onaylamadı."
+          }
+        }
+      }
+    },
+    "The band took the current weather but not the coming days.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şu anki hava durumunu aldı, önümüzdeki günleri almadı."
+          }
+        }
+      }
+    },
+    "No city found. Check the spelling, or try a larger city nearby.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir bulunamadı. Yazımı kontrol et ya da yakındaki daha büyük bir şehri dene."
+          }
+        }
+      }
+    },
+    "City search by [Open-Meteo.com](https://open-meteo.com/) with names from [GeoNames](https://www.geonames.org/).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şehir arama: [Open-Meteo.com](https://open-meteo.com/); adlar [GeoNames](https://www.geonames.org/) kaynağından."
+          }
+        }
+      }
+    },
+    "Open-Meteo can't be reached. Check the internet connection.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo'ya ulaşılamıyor. İnternet bağlantısını kontrol et."
+          }
+        }
+      }
+    },
+    "Open-Meteo has a problem at the moment. Try again later.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo'da şu an bir sorun var. Daha sonra yeniden dene."
+          }
+        }
+      }
+    },
+    "Open-Meteo's answer couldn't be read.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Meteo'nun yanıtı okunamadı."
+          }
+        }
+      }
+    },
+    "The band couldn't be reached. It gets the weather after the next sync.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banda ulaşılamadı. Hava durumunu bir sonraki senkrondan sonra alacak."
+          }
+        }
+      }
+    },
+    "The band didn't take the city.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şehri kabul etmedi."
+          }
+        }
+      }
+    },
+    "The band didn't answer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant yanıt vermedi."
+          }
+        }
+      }
+    },
+    "The band didn't take the weather.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant hava durumunu kabul etmedi."
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık"
+          }
+        }
+      }
+    },
+    "Partly cloudy": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parçalı bulutlu"
+          }
+        }
+      }
+    },
+    "Overcast": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapalı"
+          }
+        }
+      }
+    },
+    "Fog": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sis"
+          }
+        }
+      }
+    },
+    "Light rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hafif yağmur"
+          }
+        }
+      }
+    },
+    "Rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yağmur"
+          }
+        }
+      }
+    },
+    "Heavy rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şiddetli yağmur"
+          }
+        }
+      }
+    },
+    "Freezing rain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dondurucu yağmur"
+          }
+        }
+      }
+    },
+    "Showers": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sağanak"
+          }
+        }
+      }
+    },
+    "Light snow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hafif kar"
+          }
+        }
+      }
+    },
+    "Snow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kar"
+          }
+        }
+      }
+    },
+    "Heavy snow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yoğun kar"
+          }
+        }
+      }
+    },
+    "Snow showers": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kar sağanağı"
+          }
+        }
+      }
+    },
+    "Thunderstorm": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gök gürültülü fırtına"
+          }
+        }
+      }
+    },
+    "Thunderstorm with hail": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolulu fırtına"
+          }
+        }
+      }
+    },
     "%@ is deleted from the band.": {
       "localizations": {
         "tr": {

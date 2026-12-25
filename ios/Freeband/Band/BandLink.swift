@@ -39,6 +39,12 @@ final class BandLink: NSObject, ObservableObject {
         case bindProbe
         /// Asks the band something, and changes it when there is a change to make.
         case exchange(BandExchange)
+        /// A session of its own for the weather; it starts only through `sendWeather(_:to:)`.
+        case weather
+
+        /// Runs without the user having asked for it: it never touches `phase`, `lastOutcome` or
+        /// `onFinish`, and gives way to any other session.
+        var isQuiet: Bool { self == .hold || self == .weather }
 
         var canUseHold: Bool {
             switch self {
@@ -70,6 +76,7 @@ final class BandLink: NSObject, ObservableObject {
             case .liveSample: return "Live sample"
             case .bindProbe: return "bind probe"
             case .exchange(let exchange): return exchange.label
+            case .weather: return "weather"
             }
         }
     }
@@ -257,6 +264,8 @@ final class BandLink: NSObject, ObservableObject {
     /// Whether a file on the band's past list may be acknowledged, which makes the band delete
     /// it: the user turned that on, and the file is stored here and fully parsed.
     var canAcknowledge: ((UUID, String) -> Bool)?
+    /// The band asks for new weather (Command{10,3}).
+    var onWeatherRequest: ((UUID) -> Void)?
     /// A health monitoring setting as the band returned it (MiMonitoring).
     var onMonitoring: ((UUID, MiMonitoring.Setting, Data) -> Void)?
 
@@ -283,9 +292,9 @@ final class BandLink: NSObject, ObservableObject {
     private var central: CBCentralManager!
     private var target: BandTarget?
     private(set) var purpose = Purpose.sync
-    /// Where the running session is; `phase` follows it except on a held session.
+    /// Where the running session is; `phase` follows it except on a quiet session.
     private var stage = Phase.idle {
-        didSet { if purpose != .hold { phase = stage } }
+        didSet { if !purpose.isQuiet { phase = stage } }
     }
     /// The band to hold a session with (Stay connected), nil when the setting is off.
     private var holdTarget: BandTarget?
@@ -319,6 +328,10 @@ final class BandLink: NSObject, ObservableObject {
     private var realtimeOn = false
     /// Goes up with every step of an exchange, so a wait that is over does nothing.
     private var exchangeTurn = 0
+    /// The weather on its way to the band, on the held session or on one of its own.
+    private var weather: WeatherPush?
+    /// Goes up with every step of it, like exchangeTurn.
+    private var weatherTurn = 0
     private var pulse = SyncPulse()
 
     // activity-file sync (docs/ACTIVITY.md): list today, list past, then one file at a time
@@ -375,8 +388,15 @@ final class BandLink: NSObject, ObservableObject {
 
     /// Starts a session. A held session gives way (it comes back when this one ends).
     func start(_ target: BandTarget, purpose: Purpose) {
-        guard !phase.isBusy, purpose != .hold else { return }
+        guard !phase.isBusy, !purpose.isQuiet else { return }
         var delay: TimeInterval = 0
+        if active, self.purpose == .weather {
+            note("weather: making way")
+            release()
+            run += 1
+            // As below: give iOS a moment to drop the old connection.
+            delay = 1
+        }
         if active, self.purpose == .hold {
             if canKeepSession(for: target, work: purpose) {
                 begin(target, purpose, reuse: true)
@@ -423,6 +443,7 @@ final class BandLink: NSObject, ObservableObject {
     private func begin(_ target: BandTarget, _ purpose: Purpose, delay: TimeInterval = 0, reuse: Bool = false) {
         run += 1
         let thisRun = run
+        if purpose != .weather { dropWeather() }
         self.target = target
         self.purpose = purpose
         receipt = MessageReceipt()
@@ -447,8 +468,8 @@ final class BandLink: NSObject, ObservableObject {
             tapStatus = .connecting
         }
         bandID = target.id
-        if purpose != .hold {
-            // A held session leaves what the screens show as it was.
+        if !purpose.isQuiet {
+            // A quiet session leaves what the screens show as it was.
             stats = nil
             battery = nil
             if !reuse { deviceState = nil }
@@ -506,9 +527,9 @@ final class BandLink: NSObject, ObservableObject {
         }
     }
 
-    /// Ends live or sync early; what was read so far is kept. A held session stays.
+    /// Ends live or sync early; what was read so far is kept. A quiet session stays.
     func stop() {
-        guard active, purpose != .hold else { return }
+        guard active, !purpose.isQuiet else { return }
         if purpose == .appCheck { appCheck.stop("cancelled") }
         if purpose.isInstall { endTap("Stop") }
         note("stopped by user")
@@ -769,6 +790,12 @@ final class BandLink: NSObject, ObservableObject {
             return
         }
         sendCommand(MiAuth.clockCommand(is24Hour: MiAuth.phoneUses24Hour), encrypted: true)
+        if purpose == .weather {
+            guard transport == .v2, let weather else { endWeather(); return }
+            stage = .reading
+            advance(weather, weather.start())
+            return
+        }
         sendCommand(MiAuth.systemGet(2), encrypted: true)
         sendCommand(MiAuth.systemGet(78), encrypted: true)
         if purpose == .hold {
@@ -852,7 +879,7 @@ final class BandLink: NSObject, ObservableObject {
         }
         switch step {
         case .send(let command):
-            note("→ \(exchange.label) \(Self.logged(command))")
+            note("→ \(exchange.label) \(BandLogText.text(command))")
             sendCommand(command, encrypted: true)
             later(Self.answerLimit) { [weak self] in
                 self?.note("← \(exchange.label): no answer in \(Int(Self.answerLimit)) s")
@@ -871,18 +898,81 @@ final class BandLink: NSObject, ObservableObject {
         if let lines = exchange.summary(command) {
             for line in lines { note("← \(exchange.label): \(line)") }
         } else {
-            note("← \(exchange.label) \(Self.logged(body))")
+            note("← \(exchange.label) \(BandLogText.text(body))")
         }
         advance(exchange, step)
         return true
     }
 
-    /// A command whole, for the log. Weather (type 10) carries places, so only its size.
-    private static func logged(_ body: Data) -> String {
-        let command = PBMessage(body)
-        let name = command.map { "\($0.varints[1] ?? 0)/\($0.varints[2] ?? 0)" } ?? "not a command"
-        let isWeather = command?.varints[1] == 10 || body.starts(with: [0x08, 0x0A])
-        return isWeather ? "\(name), \(body.count) bytes" : "\(name) \(hexPrefix(body, limit: body.count))"
+    // MARK: weather (docs/WEATHER.md section 3 and 5)
+
+    /// Puts weather on the band without showing a session: on the held session when that is open,
+    /// else on a short one of its own. False when the band can't be had right now; `push` is then
+    /// not used. Anything else that needs the band ends it (`WeatherPush.Result.interrupted`).
+    func sendWeather(_ push: WeatherPush, to target: BandTarget) -> Bool {
+        guard weather == nil, !phase.isBusy else { return false }
+        if active {
+            guard purpose == .hold, holdTarget?.id == target.id, canKeepSession(for: holdTarget, work: .sync) else { return false }
+            weather = push
+            advance(push, push.start())
+            return true
+        }
+        // A held session that isn't open is waiting for the band.
+        guard holdTarget == nil else { return false }
+        weather = push
+        begin(target, .weather)
+        return true
+    }
+
+    /// iOS wants the app to stop: a session of its own ends, a held one stays.
+    func stopWeather() {
+        if weather != nil { endWeather() }
+    }
+
+    private func advance(_ push: WeatherPush, _ step: WeatherPush.Step) {
+        for line in push.takeNotes() { note("weather: \(line)") }
+        weatherTurn += 1
+        let turn = weatherTurn
+        switch step {
+        case .send(let commands, let wait):
+            for command in commands {
+                note("→ weather \(BandLogText.text(command))")
+                sendCommand(command, encrypted: true)
+            }
+            after(wait, run) { [weak self] in
+                guard let self, self.active, self.weather === push, self.weatherTurn == turn else { return }
+                self.advance(push, push.timedOut())
+            }
+        case .finish:
+            endWeather()
+        }
+    }
+
+    /// The weather is through, or its session failed.
+    private func endWeather() {
+        dropWeather()
+        guard active, purpose == .weather else { return }
+        release()
+        run += 1
+        resumeHold()
+    }
+
+    private func dropWeather() {
+        let push = weather
+        weather = nil
+        push?.close()
+    }
+
+    /// Everything of type 10 outside an exchange and the Live test. Only its size and status are
+    /// logged: it can carry places.
+    private func receiveWeather(_ command: PBMessage, _ body: Data) {
+        guard active, authed else { return }
+        note("← \(BandLogText.text(body))")
+        if command.varints[2] == MiWeather.Subtype.request {
+            if let id = target?.id { onWeatherRequest?(id) }
+        } else if let weather, let step = weather.receive(command) {
+            advance(weather, step)
+        }
     }
 
     private func advanceAppCheck() {
@@ -1338,6 +1428,10 @@ final class BandLink: NSObject, ObservableObject {
             holdFailed(error)
             return
         }
+        if purpose == .weather {
+            endWeather()
+            return
+        }
         if authed, purpose == .sync {
             // Files already stored still need their records sent, so end as a partial sync.
             realtimeOn = false
@@ -1355,6 +1449,7 @@ final class BandLink: NSObject, ObservableObject {
 
     /// Hands the channel back to Mi Fitness.
     private func release() {
+        dropWeather()
         tapTransfer = nil
         if case .tap(.scores, _) = purpose { purpose = .tap(.scores) }
         if case .notification = purpose { purpose = .notification(Data()) }
@@ -1567,7 +1662,7 @@ final class BandLink: NSObject, ObservableObject {
     /// One protobuf Command from the band, over either channel.
     private func handleCommandBytes(_ body: Data) {
         guard let command = PBMessage(body) else {
-            if case .exchange(let exchange) = purpose, authed { note("← \(exchange.label) \(Self.logged(body))") }
+            if case .exchange(let exchange) = purpose, authed { note("← \(exchange.label) \(BandLogText.text(body))") }
             return
         }
         if purpose == .appCheck {
@@ -1583,10 +1678,12 @@ final class BandLink: NSObject, ObservableObject {
         }
         if case .exchange(let exchange) = purpose, takeAnswer(command, body, for: exchange) { return }
         // Weather replies can contain locations. Keep them out of diagnostic hex dumps.
-        if command.varints[1] == 10 {
+        if command.varints[1] == MiWeather.type {
             if purpose.isSampling, active, authed, !finishing {
                 note("Live ← 10/\(command.varints[2] ?? 0)")
                 handle(command)
+            } else {
+                receiveWeather(command, body)
             }
             return
         }

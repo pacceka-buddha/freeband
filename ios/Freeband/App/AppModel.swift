@@ -80,6 +80,8 @@ final class AppModel: ObservableObject {
     let backupExport = FileJob<URL>()
     /// The files for other programs.
     let dataExport = FileJob<URL>()
+    /// Weather for the band (AppModel+Weather.swift).
+    let weather: WeatherCenter
     /// Mi Fitness's folder on this iPhone, once chosen (AppModel+MiFitnessFolder.swift).
     @Published var miFitnessFolder: ChosenFolder? {
         didSet { if !isDemo { ChosenFolder.save(miFitnessFolder) } }
@@ -134,6 +136,7 @@ final class AppModel: ObservableObject {
         findPhoneAlert = isDemo ? nil : FindPhoneAlert()
         _miFitnessFolder = Published(initialValue: isDemo ? nil : ChosenFolder.saved)
         ingest = ActivityIngest(context: context)
+        weather = WeatherCenter(isDemo: DemoData.isActive)
         link.onSample = { [weak self] id, draft in self?.record(id, draft) }
         link.onFinish = { [weak self] id, outcome in self?.sessionEnded(id, outcome) }
         link.onIdentified = { [weak self] id, keyIndex, name in self?.identified(id, keyIndex, name) }
@@ -177,6 +180,7 @@ final class AppModel: ObservableObject {
             if checkingApps { return }
             updateHold()
             watchHeldSession()
+            watchWeather()
             if ProcessInfo.processInfo.arguments.contains("-connection-review") {
                 Task { await self.captureConnectionReview() }
             }
@@ -190,6 +194,7 @@ final class AppModel: ObservableObject {
         guard !isDemo else { return }
         updateHold()
         watchHeldSession()
+        watchWeather()
         Task { await self.launchMaintenance() }
     }
 
@@ -461,6 +466,7 @@ final class AppModel: ObservableObject {
             try? context.save()
         }
         let completedSync = link.purpose == .sync && outcome == .complete
+        if completedSync { sendWeatherIfDue("after sync", retrying: true) }
         let device = Payload.Device(band)
         Task {
             await waitForIngest()

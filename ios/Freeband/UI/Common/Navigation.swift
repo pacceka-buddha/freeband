@@ -16,6 +16,7 @@ enum Route: Hashable {
     case aboutBand(UUID)
     case monitoring(UUID)
     case watchFaces(UUID)
+    case weather(UUID)
     case bandOptions(UUID)
     case settings
     case bands
@@ -140,6 +141,7 @@ private struct RouteView: View {
         case .aboutBand(let id): AboutBandView(bandID: id)
         case .monitoring(let id): MonitoringView(bandID: id)
         case .watchFaces(let id): WatchFacesView(bandID: id)
+        case .weather(let id): WeatherView(bandID: id)
         case .bandOptions(let id): BandOptionsView(bandID: id)
         default:
             SelectedBand { band in

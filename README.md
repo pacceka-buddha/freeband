@@ -43,7 +43,8 @@ Read your Xiaomi Smart Band 9, 10 / 10 Pro, Redmi Watch 5 Active or Xiaomi Watch
 | [Notification sharing and reconnection](docs/RELIABILITY.md) | Freeband test message acknowledged on a Band 10 Pro. Locked-phone delivery from other apps still needs field checks |
 | [Freeband Scores](docs/FREEBAND-SCORES.md) | manual watch face updates verified on Smart Band 10 Pro Global with firmware 3.201.026. A transfer may require a retry |
 | [Tap](docs/FREEBAND-TAP.md) and [Live](docs/FREEBAND-LIVE.md) watch face experiments | same model and firmware only. The Tap menu entry may disappear on restart. Live replaces weather readings until the next weather sync |
-| Alarms, Do Not Disturb and regular weather sync | not built yet |
+| Weather on a Smart Band 9 for a city you pick, from [Open-Meteo](https://open-meteo.com/): now, 7 days and 23 hours, new after a sync when it is older than 50 minutes. Off until you pick a city; the city's rounded coordinates and the search text are all that leaves the phone ([docs/WEATHER.md](docs/WEATHER.md)) | implemented and tested with made-up answers; not tried on a band yet. The other models don't show it |
+| Alarms and Do Not Disturb | not built yet |
 | Background sync: a sync finishes after you leave the app, iOS's background refresh runs one, and with Stay connected on the band coming back in range or changing state starts one ([docs/STAY-CONNECTED.md](docs/STAY-CONNECTED.md) section 4.1) | implemented; not tried on a band yet |
 | Clear the band after sync (off by default): finished minute files and past files that Freeband has stored and fully parsed are acknowledged at the next sync, and the band deletes them | implemented; not tried on a band yet |
 | A morning summary notification, the first time a background sync brings the day's scores | implemented; not tried on a band yet |

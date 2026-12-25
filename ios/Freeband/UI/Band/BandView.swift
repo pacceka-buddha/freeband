@@ -124,6 +124,7 @@ private struct BandPage: View {
                         }
                         .buttonStyle(.fbRow)
                     }
+                    if band.supportsWeather { WeatherRow(bandID: band.id, weather: model.weather) }
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),
                                 subtitle: String(localized: "Notification permissions"),
