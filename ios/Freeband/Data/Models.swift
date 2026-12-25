@@ -14,6 +14,11 @@ final class Band {
     var lastBattery: Int?
     var firmware: String?
     var hardwareModel: String?
+    /// What this band's entries in Apple Health are named after: random, so neither the band's id
+    /// nor its address goes there. A backup carries it, so entries are found again.
+    var healthExportNamespace: UUID?
+    /// Nothing older goes to Apple Health: set when the band's data here is deleted.
+    var healthExportSince: Date?
 
     init(name: String, mac: String?) {
         id = UUID()

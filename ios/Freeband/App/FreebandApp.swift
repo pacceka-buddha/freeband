@@ -95,6 +95,10 @@ struct RootView: View {
         }
         .tint(.textPrimary)
         .preferredColorScheme(AppearanceSetting(rawValue: appearance)?.colorScheme)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { model.healthExport.resume() }
+            if phase == .background { model.healthExport.pause() }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Live mode keeps the band measuring; never leave it running in the background.
             if phase == .background { model.enterBackground() }
@@ -159,6 +163,15 @@ struct RootView: View {
         case .connection:
             router.tab = .band
             if let band { router.bandPath = [.bandOptions(band.id)] }
+        case .alarms:
+            router.tab = .band
+            if let band { router.bandPath = [.alarms(band.id)] }
+        case .watchFaces:
+            router.tab = .band
+            if let band { router.bandPath = [.watchFaces(band.id)] }
+        case .weather:
+            router.tab = .band
+            if let band { router.bandPath = [.weather(band.id)] }
         case .settings: router.tab = .band; router.bandPath = [.settings]
         case .onboarding: showsOnboarding = true
         case .live: router.tab = .today; router.showsLive = true
@@ -171,6 +184,9 @@ struct RootView: View {
 enum DebugScreen: String {
     case today, sleep, trends, band, settings, onboarding, live, connection
     case hrv
+    case alarms
+    case watchFaces = "watch-faces"
+    case weather
     case scoreRecovery = "score-recovery"
     case scoreSleep = "score-sleep"
     case scoreStrain = "score-strain"

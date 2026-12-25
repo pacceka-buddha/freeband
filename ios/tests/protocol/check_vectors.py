@@ -245,6 +245,235 @@ want.update({
     "state_pushed_one_field": "false/nil/nil",
 })
 want.update(bind_want)
+
+# Watch faces (docs/WATCH-FACES.md): list 4/0, show 4/1, delete 4/2, payload in field 6. A run is what
+# the phone sends or does after each event, whether it keeps the connection, then the end.
+ONE, TWO, THREE = "123456789", "234567890123", "345678901"
+def face(id, name, current, deletable, more=b""):
+    return f_bytes(1, f_bytes(1, id.encode()) + f_bytes(2, name.encode()) + f_varint(3, current) + f_varint(4, deletable) + more)
+def face_write(sub, id): return (f_varint(1, 4) + f_varint(2, sub) + f_bytes(6, f_bytes(2, id.encode()))).hex()
+ASK, SHOW, DELETE = "08041000", face_write(1, TWO), face_write(2, TWO)
+ON_ONE, ON_TWO = f"{ONE}* {TWO} {THREE}: ", f"{ONE} {TWO}* {THREE}: "
+want.update({
+    "face_list_cmd": ASK,
+    "face_show_cmd": "08041001320e120c323334353637383930313233",
+    "face_delete_cmd": "08041002320b1209333435363738393031",
+    "face_list_in": (f_varint(1, 4) + f_varint(2, 0) + f_bytes(6, f_bytes(1, face(ONE, "Halka", 1, 0)
+        + face(TWO, "数字", 0, 1, f_varint(5, 65536) + f_bytes(7, b"#000") + f_varint(11, 2)) + face(THREE, "", 0, 1)))).hex(),
+    "face_list_parsed": f"{ONE}/Halka/true/false;{TWO}/数字/false/true;{THREE}//false/true",
+    "face_list_bare": f"{ONE}//false/false",
+    "face_list_empty": "",
+    "face_list_bad": ["nil"] * 6,
+    "face_answers": ["accepted", "refused 0", "unclear", "refused 3", "unclear", "unclear", "none"],
+    "face_summary": ["3 watch face(s)", f'  {ONE} "Halka" 3=1 4=0', f'  {TWO} "数字" 3=0 4=1 5=65536 7=4 bytes 11=2', f'  {THREE} "" 3=0 4=1'],
+    "face_run_read": [ASK, "finish", "keep", ON_ONE + "done"],
+    "face_run_show": [ASK, SHOW, "pause 1", ASK, "finish", "keep", ON_TWO + "done"],
+    "face_run_strays": [ASK, "-", SHOW, "-", "-", "-", "pause 1", "-", ASK, "finish", "keep", ON_ONE + "unchanged, accepted"],
+    "face_run_show_refused": [ASK, SHOW, "pause 1", ASK, "finish", "keep", ON_ONE + "unchanged, refused 0"],
+    "face_run_show_error": [ASK, SHOW, "pause 1", ASK, "finish", "keep", ON_ONE + "unchanged, refused 4"],
+    # no answer: the list is asked for again, the write is not sent again, and the connection is given up
+    "face_run_show_silent": [ASK, SHOW, ASK, "finish", "drop", ON_ONE + "unchanged, silent"],
+    "face_run_show_silent_done": [ASK, SHOW, ASK, "finish", "drop", ON_TWO + "done"],
+    "face_run_show_already": [ASK, "finish", "keep", ON_TWO + "done"],
+    "face_run_delete": [ASK, DELETE, "pause 1", ASK, "finish", "keep", f"{ONE}* {THREE}: done"],
+    "face_run_delete_kept": [ASK, DELETE, "pause 1", ASK, "finish", "keep", ON_ONE + "unchanged, accepted"],
+    # nothing may be sent
+    "face_run_delete_shown": [ASK, "finish", "keep", ON_TWO + "not sent, current"],
+    "face_run_delete_builtin": [ASK, "finish", "keep", ON_TWO + "not sent, builtIn"],
+    "face_run_delete_gone": [ASK, "finish", "keep", ON_ONE + "not sent, gone"],
+    "face_run_delete_twins": [ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "face_run_read_silent": [ASK, "finish", "drop", "nil: failed, silent"],
+    "face_run_read_error": [ASK, "finish", "keep", "nil: failed, refused 1"],
+    "face_run_lost_before": [ASK, "drop", "nil: failed, interrupted"],
+    # the write went out and nobody knows what became of it
+    "face_run_lost_sent": [ASK, DELETE, "drop", "nil: unknown, none"],
+    "face_run_lost_answered": [ASK, DELETE, "pause 1", "drop", "nil: unknown, accepted"],
+    "face_run_reread_silent": [ASK, DELETE, "pause 1", ASK, "finish", "drop", "nil: unknown, accepted"],
+})
+# Alarms (docs/ALARMS.md): list 17/0, add 17/1, change 17/2, delete 17/4, payload in field 19.
+# `more`: seconds, a label and a field 9 in the details and a field 3 next to them. `added`: a days field the
+# alarm didn't have, which goes to the end.
+def adetails(h, m, mode, days=None, on=1, smart=2, more=False, added=None):
+    d = f_bytes(2, f_varint(1, h) + f_varint(2, m) + (f_varint(3, 30) if more else b"")) + f_varint(3, mode)
+    if days is not None: d += f_varint(4, days)
+    d += f_varint(5, on)
+    if more: d += f_bytes(6, "Koşu".encode())
+    d += f_varint(7, smart)
+    if more: d += f_varint(9, 300)
+    return d if added is None else d + f_varint(4, added)
+def alarm(id, *a, more=False, **k):
+    return f_varint(1, id) + f_bytes(2, adetails(*a, more=more, **k)) + (f_varint(3, 8) if more else b"")
+def acmd(sub, payload=None): return (f_varint(1, 17) + f_varint(2, sub) + (b"" if payload is None else f_bytes(19, payload))).hex()
+def alist(*alarms): return acmd(0, f_bytes(1, b"".join(f_bytes(1, a) for a in alarms) + f_varint(2, 10) + f_varint(3, 1) + f_varint(4, 1)))
+def aadd(*a, **k): return acmd(1, f_bytes(2, adetails(*a, **k)))
+def aedit(*a, **k): return acmd(2, f_bytes(3, alarm(*a, **k)))
+def adelete(id): return acmd(4, f_bytes(5, f_varint(1, id)))
+A_ASK = "08111000"
+A_ADD, A_EDIT, A_DELETE = aadd(6, 45, 5, days=1 + 4, smart=1), aedit(0, 8, 0, 5, days=31, smart=1), adelete(0)
+NIGHT, WORK, LATE = "0:5 once off", "7:30 days(31) on smart", "23:59 daily on"
+NEW, LATER = "6:45 days(5) on smart", "8:0 days(31) on smart"
+def seven(rest): return f"[1=7:0 {rest}] of 10"
+def changed(cmd, *end): return [A_ASK, cmd, "pause 1", A_ASK, "finish", "keep", *end]
+want.update({
+    "alarm_list_cmd": A_ASK,
+    "alarm_add_cmds": [aadd(0, 0, 0, smart=1), aadd(0, 5, 1), aadd(23, 59, 0, on=0), "081110019a0110120e12040806102d1805200528013801"],
+    "alarm_add_days": [aadd(12, 0, 5, days=n) for n in (1, 2, 4, 8, 16, 32, 64)],
+    "alarm_delete_cmds": ["081110049a01042a020800", "081110049a01052a0308ac02"],
+    "alarm_repeats_on": ["nil", "days(1)", "days(64)", "days(96)", "days(126)", "daily", "nil", "nil"],
+    # 0 is Monday; the week starts on Sunday, Monday, ... Saturday
+    "alarm_week": ["6012345", "0123456", "1234560", "2345601", "3456012", "4560123", "5601234"],
+    "alarm_day_names": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    # the alarm with the label, the seconds and the unknown fields: everything else goes back as it came
+    "alarm_edit_time": aedit(2, 6, 0, 0, on=0, more=True),
+    "alarm_edit_days": aedit(2, 0, 5, 5, on=0, more=True, added=64),
+    "alarm_edit_daily": aedit(2, 0, 5, 1, on=0, more=True),
+    "alarm_edit_on": aedit(2, 0, 5, 0, on=1, more=True),
+    "alarm_edit_smart": aedit(2, 0, 5, 0, on=0, smart=1, more=True),
+    "alarm_edit_all": aedit(2, 23, 0, 5, smart=1, more=True, added=3),
+    "alarm_edit_nothing": "finish",
+    "alarm_edit_work": aedit(0, 7, 30, 0),
+    "alarm_list_in": alist(alarm(2, 0, 5, 0, on=0, more=True), alarm(0, 7, 30, 5, days=31, smart=1), alarm(5, 23, 59, 1)),
+    "alarm_list_parsed": f"[2={NIGHT}; 0={WORK}; 5={LATE}] of 10",
+    "alarm_list_empty": "[] of 10",
+    "alarm_list_no_limit": f"[5={LATE}] of ?",
+    "alarm_list_band10": "[2=6:30 once off; 0=7:0 days(3) on smart] of 10",
+    "alarm_list_repeats": [seven(r + " on") for r in ("once", "once", "daily", "other(2, nil)", "other(3, nil)", "days(31)", "days(1)", "days(64)", "daily",
+                           "other(5, Optional(0))", "other(5, nil)", "other(5, Optional(128))", "other(6, Optional(2))", "other(15, nil)")],
+    "alarm_list_smart": [seven("daily on" + s) for s in (" smart", "", "", "", "")],
+    "alarm_list_bad": ["nil"] * 19,
+    "alarm_list_one_bad": "nil",
+    "alarm_summary": ["3 alarm(s), room for 10 3=1 4=1", "  id 2 00:05 mode 0 days - on 0 smart 2 6=5 bytes 9=300 3=8",
+                      "  id 0 07:30 mode 5 days 31 on 1 smart 1", "  id 5 23:59 mode 1 days - on 1 smart 2"],
+    "alarm_summary_none": True,
+    "alarm_answers": ["accepted", "accepted", "unclear", "accepted", "refused 4", "refused 3"],
+    "alarm_answers_edit": ["accepted", "accepted", "none", "unclear", "refused 5"],
+    "alarm_run_read": [A_ASK, "finish", "keep", "2 0 5: done"],
+    "alarm_run_read_bad": [A_ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "alarm_run_read_silent": [A_ASK, "finish", "drop", "nil: failed, silent"],
+    "alarm_run_read_error": [A_ASK, "finish", "keep", "nil: failed, refused 1"],
+    "alarm_run_add": changed(A_ADD, "2 1 0 5: done"),
+    "alarm_run_add_strays": [A_ASK, "-", A_ADD, "-", "-", "-", "pause 1", "-", A_ASK, "-", "finish", "keep", "2 1 0 5: done"],
+    "alarm_run_add_ninth": [A_ASK, A_ADD, "drop", "nil: unknown, none"],
+    "alarm_run_add_kept_out": changed(A_ADD, "2 0 5: unchanged, refused 1"),
+    "alarm_run_add_yes_only": changed(A_ADD, "2 0 5: unchanged, accepted"),
+    # no answer: asked again, not sent again, and the connection is given up
+    "alarm_run_add_silent": [A_ASK, A_ADD, A_ASK, "finish", "drop", "2 0 5: unchanged, silent"],
+    "alarm_run_add_silent_done": [A_ASK, A_ADD, A_ASK, "finish", "drop", "2 1 0 5: done"],
+    "alarm_run_add_renumbered": changed(A_ADD, "0 1 2 3: done"),
+    "alarm_run_add_other_time": changed(A_ADD, f"2 1 0 5: different, missing [{NEW}], unexpected [6:30 once off]"),
+    "alarm_run_add_not_smart": changed(A_ADD, f"2 1 0 5: different, missing [{NEW}], unexpected [6:45 days(5) on]"),
+    "alarm_run_add_loses_one": changed(A_ADD, f"2 1 5: different, missing [{WORK}], unexpected []"),
+    "alarm_run_full": [A_ASK, "finish", "keep", "0 1 2 3 4 5 6 7 8 9: not sent, full(10)"],
+    "alarm_run_no_limit": [A_ASK, "finish", "keep", "5: not sent, noLimit"],
+    "alarm_run_unreadable": [A_ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "alarm_run_changed_gone": [A_ASK, "finish", "keep", "2 5: not sent, changed"],
+    "alarm_run_changed_new": [A_ASK, "finish", "keep", "2 1 0 5: not sent, changed"],
+    "alarm_run_changed_off": [A_ASK, "finish", "keep", "2 0 5: not sent, changed"],
+    "alarm_run_changed_other": [" | ".join([A_ASK, "finish", "keep", "2 0 5: not sent, changed"])] * 3,
+    "alarm_run_other_type": [A_ASK, "-", A_ADD, "-", "pause 1", A_ASK, "-", "finish", "keep", "2 1 0 5: done"],
+    "alarm_run_changed_number": [A_ASK, "finish", "keep", "0 2 5: not sent, changed"],
+    "alarm_run_never_seen": [A_ASK, "finish", "keep", "2 5: not sent, changed"],
+    "alarm_run_reordered": [A_ASK, aedit(0, 8, 0, 5, days=31, smart=1, more=True), "drop", "nil: unknown, none"],
+    "alarm_run_edit": changed(A_EDIT, "2 0 5: done"),
+    "alarm_run_edit_five": changed(A_EDIT, "2 0 5: done"),
+    "alarm_run_edit_strays": [A_ASK, "-", A_EDIT, "-", "-", "-", "pause 1", "-", A_ASK, "-", "finish", "keep", "2 0 5: done"],
+    "alarm_run_edit_refused": changed(A_EDIT, "2 0 5: unchanged, refused 3"),
+    "alarm_run_edit_bare": changed(A_EDIT, "2 0 5: unchanged, unclear"),
+    "alarm_run_edit_nothing": [A_ASK, "finish", "keep", "2 0 5: done"],
+    "alarm_run_edit_added": changed(A_EDIT, f"2 0 5 1: different, missing [], unexpected [{WORK}]"),
+    "alarm_run_delete": changed(A_DELETE, "2 5: done"),
+    "alarm_run_delete_other": changed(A_DELETE, f"2 0: different, missing [{LATE}], unexpected [{WORK}]"),
+    "alarm_run_delete_kept": changed(A_DELETE, "2 0 5: unchanged, accepted"),
+    "alarm_run_lost_before": [A_ASK, "drop", "nil: failed, interrupted"],
+    "alarm_run_lost_sent": [A_ASK, A_DELETE, "drop", "nil: unknown, none"],
+    "alarm_run_lost_answered": [A_ASK, A_DELETE, "pause 1", "drop", "nil: unknown, accepted"],
+    "alarm_run_reread_silent": [A_ASK, A_DELETE, "pause 1", A_ASK, "finish", "drop", "nil: unknown, accepted"],
+    "alarm_run_reread_bad": changed(A_DELETE, "nil: unknown, accepted"),
+})
+# Weather (docs/WEATHER.md 2 and 3): type 10, payload in field 12. Highest first, sint32, °C, "+00:00" for UTC.
+# The input is written again here: noon is 2026-12-25 11:07:59 UTC, nine days from the 24th on.
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+def whole(x): return int(Decimal(str(x)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+def wcmd(sub, payload=None, status=None):
+    return f_varint(1, 10) + f_varint(2, sub) + (b"" if payload is None else f_bytes(12, payload)) + (b"" if status is None else f_varint(100, status))
+def wvalue(unit, n): return f_bytes(1, unit.encode()) + f_sint(2, n)
+def wrange(a, b): return f_sint(1, a) + f_sint(2, b)
+def stamp(moment, hours):
+    return moment.astimezone(timezone(timedelta(hours=hours))).strftime("%Y-%m-%dT%H:%M:%S") + f"+{hours:02d}:00"
+BEAUFORT = [(0.3, 0), (1.6, 1), (3.4, 2), (5.5, 3), (8.0, 4), (10.8, 5), (13.9, 6), (17.2, 7), (20.8, 8), (24.5, 9), (28.5, 10), (32.7, 11)]
+def beaufort(v): return next((n for end, n in BEAUFORT if v < end), 12)
+# section 4's table: Open-Meteo's code -> the band's
+BAND = {0: 0, 1: 0, 2: 1, 3: 2, 45: 18, 48: 18, 51: 7, 53: 7, 55: 7, 56: 19, 57: 19, 61: 7, 63: 8, 65: 9, 66: 19, 67: 19, 71: 14, 73: 15, 75: 16,
+        77: 14, 80: 3, 81: 3, 82: 9, 85: 13, 86: 16, 95: 4, 96: 5, 97: 4, 99: 5}
+NO_AIR, NOON, MIDNIGHT = wvalue("Unknown", 0), datetime(2026, 12, 25, 11, 7, 59, tzinfo=timezone.utc), datetime(2026, 12, 25, tzinfo=timezone.utc)
+CITY, OLD, THEIRS = ("accu:3133895", "Tromsø"), ("accu:323786", "Ankara"), ("accu:7", "Oslo")
+def meta(hours): return f_bytes(1, stamp(NOON, hours).encode()) + f_bytes(2, b"") + f_bytes(3, CITY[1].encode()) + f_bytes(4, CITY[0].encode()) + f_varint(5, 0)
+def w_current(hours):
+    return wcmd(0, f_bytes(1, f_bytes(1, meta(hours)) + f_varint(2, 15) + f_bytes(3, wvalue("℃", -13)) + f_bytes(4, wvalue("%", 81))
+        + f_bytes(5, wvalue("0", 5)) + f_bytes(6, wvalue("", 0)) + f_bytes(7, NO_AIR) + f_bytes(8, b"")))
+def w_forecast(sub, hours, entries): return wcmd(sub, f_bytes(2, f_bytes(1, meta(hours)) + f_bytes(2, b"".join(f_bytes(1, e) for e in entries))))
+def w_daily(hours):
+    entries = []
+    for n in range(1, 8):  # today is the second of the nine; seven at most
+        sky, day = BAND[[0, 71, 1, 2, 45, 63, 95, 99, 3][n]], MIDNIGHT + timedelta(days=n - 1)
+        sun = ["", ""] if n < 4 else [stamp(day + timedelta(seconds=s), hours) for s in (36000, 40000)]
+        entries.append(f_bytes(1, NO_AIR) + f_bytes(2, wrange(sky, sky)) + f_bytes(3, wrange(whole(2.4 - n), whole(-3.5 - n * 10))) + f_bytes(4, "℃".encode())
+            + f_bytes(5, f_bytes(1, sun[0].encode()) + f_bytes(2, sun[1].encode())))
+    return w_forecast(1, hours, entries)
+W_HOURLY = w_forecast(2, 0, [f_bytes(1, NO_AIR) + f_bytes(2, wrange(0, 13 if n % 2 else 2)) + f_bytes(3, wrange(0, whole(1.5 - n))) + f_bytes(4, "℃".encode())
+    + f_bytes(6, wvalue(str(n * 15), beaufort(n))) for n in range(23)])
+
+def place(p): return f_bytes(1, p[0].encode()) + f_bytes(2, p[1].encode()) + (f_varint(9, 5) if p is THEIRS else b"")
+def listed(*places): return f_bytes(4, b"".join(f_bytes(1, place(p)) for p in places))
+W_ASK, W_ADD = "080a1005 5", wcmd(7, f_bytes(5, place(CITY))).hex() + " 5"
+def w_remove(*places): return wcmd(8, listed(*places)).hex() + " 5"
+def w_order(*places): return wcmd(6, listed(*places)).hex() + " 5"
+def seen(n, position=None): return f"[{n} place(s) on the band, " + (f"the city is number {position}]" if position else "the city is not one of them]")
+def answers(unit, current, daily, hourly): return f"[answers: 10/10 {unit}, 10/0 {current}, 10/1 {daily}, 10/2 {hourly}]"
+W_SENT = ["weather 4", "-", "-", "-", answers(0, "none", 0, 0), "finish", "sent true"]
+want.update({
+    "weather_current": w_current(0).hex(),
+    "weather_current_istanbul": w_current(3).hex(),
+    "weather_daily": w_daily(0).hex(),
+    "weather_daily_istanbul": w_daily(3).hex(),
+    "weather_hourly": W_HOURLY.hex(),
+    "weather_settings": ["080a100a620432020801", "080a100a620432020802"],
+    "weather_add": W_ADD[:-2],
+    "weather_conditions": [BAND.get(n, 2) for n in range(100)],
+    "weather_beaufort": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12],
+    "weather_time": ["2026-12-25T11:07:59+00:00", "2026-12-25T14:07:59+03:00", "2026-12-25T16:52:59+05:45", "2026-12-25T07:37:59-03:30"],
+    "weather_places": ["accu:3133895 accu:7", "", "", "", "nil", "nil", "nil", "nil"],
+    "weather_run_first": [W_ASK, seen(1, 1)] + W_SENT,
+    # all four answered: it doesn't wait on
+    "weather_run_new": [W_ASK, seen(0), W_ADD, W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, 0, 0, 0), "finish", "sent true"],
+    # the band's own entry goes back as it came
+    "weather_run_behind": [W_ASK, seen(1), W_ADD, W_ASK, seen(2, 2), w_order(CITY, THEIRS)] + W_SENT,
+    # only the city Freeband added before is removed
+    "weather_run_other_city": [W_ASK, seen(2), w_remove(OLD), W_ADD, W_ASK, seen(2, 2), w_order(CITY, THEIRS)] + W_SENT,
+    "weather_run_twice": [W_ASK, seen(3, 1), w_remove(CITY, CITY), W_ADD, W_ASK, seen(2, 2), w_order(CITY, THEIRS)] + W_SENT,
+    "weather_run_no_list": [W_ASK, "[the band keeps no list of places]", W_ADD] + W_SENT,
+    "weather_run_strays": [W_ASK, "-", "-", "-", seen(1, 1)] + W_SENT,
+    "weather_run_add_there": [W_ASK, seen(0), W_ADD, "[the band answered 3 to 10/7]", W_ASK, seen(1, 1)] + W_SENT,
+    "weather_run_add_silent": [W_ASK, seen(0), W_ADD, "[no answer to the change]", W_ASK, seen(1, 1)] + W_SENT,
+    "weather_run_not_taken": [W_ASK, seen(1), W_ADD, "[the band answered 2 to 10/7]", W_ASK, seen(1), "finish", "cityRefused false"],
+    "weather_run_silent": [W_ASK, "finish", "silent false"],
+    "weather_run_refused": [W_ASK, "finish", "refused(4) false"],
+    "weather_run_unreadable": [W_ASK, "finish", "unreadable false"],
+    "weather_run_unconfirmed": [W_ASK, seen(1, 1), "weather 4", answers("none", "none", "none", "none"), "finish", "unconfirmed true"],
+    "weather_run_no_days": [W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, "none", 1, 1), "finish", "withoutForecast true"],
+    "weather_run_no_hours": [W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, "none", 0, 1), "finish", "sent true"],
+    "weather_run_no_current": [W_ASK, seen(1, 1), "weather 4", "-", "-", "-", answers(0, 2, 0, 0), "finish", "refused(2) false"],
+    "weather_run_lost": [W_ASK, seen(0), W_ADD, "interrupted false"],
+    "weather_run_lost_sent": [W_ASK, seen(1, 1), "weather 4", "-", "interrupted false"],
+    "weather_log_text": [f"10/5, {len(wcmd(5, listed(CITY, THEIRS), 0))} bytes, status 0", f"10/0, {len(w_current(0))} bytes", "10/3, 4 bytes",
+                         f"not a command, {len(wcmd(5, listed(CITY), 0)) - 4} bytes", "4/0 08041000"],
+    # every line of every run above, checked below: no place in any of them
+    "weather_log": got.get("weather_log") or "missing",
+})
+leaks = [line for line in got.get("weather_log", []) + got.get("weather_log_text", []) for name, code in [(p[1], p[0][5:]) for p in (CITY, OLD, THEIRS)]
+         if name in line or name.encode().hex() in line.lower() or code in line and len(code) > 1 or "accu" in line]
+want["weather_log_leaks"], got["weather_log_leaks"] = [], leaks
 bad = [k for k in want if got.get(k) != want[k]]
 for k in want:
     print(("OK  " if k not in bad else "FAIL"), k)

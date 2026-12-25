@@ -1,5 +1,5 @@
 // Prints MiProtocol outputs for fixed inputs; check_vectors.py recomputes them independently.
-// Build: swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift main.swift -o /tmp/mitest
+// Build: the command in AGENTS.md, Tests.
 // Run with TZ=UTC: check_vectors.py formats notify_cmd's timestamp in UTC.
 import CryptoKit
 import Foundation
@@ -279,6 +279,491 @@ let bind: [String: Any] = [
         .map { MiBind.Machine(config: $0) == nil },
 ]
 
+// Watch faces (docs/WATCH-FACES.md): made-up faces 1 (shown, built in), 2 and 3 (can be deleted).
+func faceEntry(_ id: String?, _ name: String?, current: Bool?, canDelete: Bool?, more: Bool = false) -> PBWriter {
+    var face = PBWriter()
+    if let id { face.string(1, id) }
+    if let name { face.string(2, name) }
+    if let current { face.bool(3, current) }
+    if let canDelete { face.bool(4, canDelete) }
+    if more { face.varint(5, 65536); face.string(7, "#000"); face.varint(11, 2) }
+    return face
+}
+func faceReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var command = PBWriter()
+    command.varint(1, 4)
+    command.varint(2, subtype)
+    if let fill {
+        var payload = PBWriter()
+        fill(&payload)
+        command.message(6, payload)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func faceList(_ entries: [PBWriter]) -> Data {
+    var list = PBWriter()
+    for entry in entries { list.message(1, entry) }
+    return faceReply(0) { $0.message(1, list) }
+}
+/// The faces with this one on show, without those left out.
+func threeFaces(showing current: String, without missing: String? = nil) -> Data {
+    faceList([("123456789", "Halka", false), ("234567890123", "数字", true), ("345678901", "", true)]
+        .filter { $0.0 != missing }
+        .map { faceEntry($0.0, $0.1, current: $0.0 == current, canDelete: $0.2, more: $0.0 == "234567890123") })
+}
+func faceAck(_ subtype: UInt64, _ success: UInt64) -> Data { faceReply(subtype) { $0.varint(4, success) } }
+func parsedFaces(_ data: Data) -> String {
+    guard let faces = PBMessage(data).flatMap(MiWatchFaces.list) else { return "nil" }
+    return faces.map { "\($0.id)/\($0.name)/\($0.isCurrent)/\($0.canDelete)" }.joined(separator: ";")
+}
+func word(_ answer: BandExchange.Answer?) -> String {
+    switch answer {
+    case .accepted?: return "accepted"
+    case .refused(let code)?: return "refused \(code)"
+    case .unclear?: return "unclear"
+    case .silent?: return "silent"
+    case nil: return "none"
+    }
+}
+func word(_ result: MiWatchFaces.Result) -> String {
+    switch result {
+    case .done: return "done"
+    case .unchanged(let answer): return "unchanged, " + word(answer)
+    case .unknown(let answer): return "unknown, " + word(answer)
+    case .notSent(let obstacle): return "not sent, \(obstacle)"
+    case .failed(.silent): return "failed, silent"
+    case .failed(.refused(let code)): return "failed, refused \(code)"
+    case .failed(.interrupted): return "failed, interrupted"
+    }
+}
+enum BandEvent { case reply(Data), silence, resume }
+/// Every step the exchange asks for, "-" for a message it leaves alone, then whether the connection
+/// can be used on. The events run out when the session ends.
+func conversation(_ exchange: BandExchange, _ events: [BandEvent]) -> [String] {
+    var out: [String] = []
+    func add(_ step: BandExchange.Step?) {
+        switch step {
+        case .send(let command)?: out.append(hex(command))
+        case .pause(let seconds)?: out.append("pause \(Int(seconds))")
+        case .finish?: out.append("finish")
+        case nil: out.append("-")
+        }
+    }
+    add(exchange.start())
+    for event in events {
+        switch event {
+        case .reply(let data): add(exchange.receive(PBMessage(data)!))
+        case .silence: add(exchange.timedOut())
+        case .resume: add(exchange.resume())
+        }
+    }
+    out.append(exchange.answeredAll ? "keep" : "drop")
+    exchange.close()
+    exchange.close()
+    return out
+}
+/// The conversation, then the end: the faces it reports and the result.
+func faceRun(_ change: MiWatchFaces.Change?, _ events: [BandEvent]) -> [String] {
+    var ends: [String] = []
+    let exchange = MiWatchFaces.exchange(change) { faces, result in
+        ends.append((faces.map { $0.map { $0.id + ($0.isCurrent ? "*" : "") }.joined(separator: " ") } ?? "nil") + ": " + word(result))
+    }
+    return conversation(exchange, events) + ends
+}
+let first = threeFaces(showing: "123456789"), second = threeFaces(showing: "234567890123")
+let faceTwo = MiWatchFaces.Face(id: "234567890123", name: "数字", isCurrent: false, canDelete: true)
+let faceOne = MiWatchFaces.Face(id: "123456789", name: "Halka", isCurrent: false, canDelete: true)
+let faceGone = MiWatchFaces.Face(id: "999999999", name: "", isCurrent: false, canDelete: true)
+let twins = faceList([faceEntry("123456789", "a", current: true, canDelete: false), faceEntry("123456789", "b", current: false, canDelete: true)])
+let ownReport = faceReply(1) { $0.string(2, "345678901") }
+let watchFaces: [String: Any] = [
+    "face_list_cmd": hex(MiWatchFaces.listCommand),
+    "face_show_cmd": hex(MiWatchFaces.showCommand("234567890123")),
+    "face_delete_cmd": hex(MiWatchFaces.deleteCommand("345678901")),
+    "face_list_in": hex(first),
+    "face_list_parsed": parsedFaces(first),
+    // no name and no flags: neither shown nor deletable
+    "face_list_bare": parsedFaces(faceList([faceEntry("123456789", nil, current: nil, canDelete: nil)])),
+    "face_list_empty": parsedFaces(faceList([])),
+    "face_list_bad": [parsedFaces(faceReply(0)), parsedFaces(faceReply(0) { $0.varint(4, 1) }), parsedFaces(twins),
+                      parsedFaces(faceList([faceEntry(nil, "x", current: true, canDelete: false)])),
+                      parsedFaces(faceList([faceEntry("", "x", current: true, canDelete: false)])),
+                      parsedFaces(faceReply(0) { $0.bytes(1, Data([0x0A, 0x05, 0x01])) })],
+    "face_answers": [faceAck(1, 1), faceAck(1, 0), faceAck(1, 7), faceReply(2, status: 3), faceReply(1, status: 0), faceReply(1), ownReport]
+        .map { word(MiWatchFaces.answer(PBMessage($0)!)) },
+    "face_summary": MiWatchFaces.summary(PBMessage(first)!) ?? [],
+    "face_run_read": faceRun(nil, [.reply(first)]),
+    "face_run_show": faceRun(.show(faceTwo), [.reply(first), .reply(faceAck(1, 1)), .resume, .reply(second)]),
+    // the band's own report, an answer to something else and a stray list count for nothing
+    "face_run_strays": faceRun(.show(faceTwo), [.reply(ownReport), .reply(first), .reply(ownReport), .reply(faceAck(2, 1)), .reply(second),
+                                                .reply(faceAck(1, 1)), .reply(second), .resume, .reply(first)]),
+    "face_run_show_refused": faceRun(.show(faceTwo), [.reply(first), .reply(faceAck(1, 0)), .resume, .reply(first)]),
+    "face_run_show_error": faceRun(.show(faceTwo), [.reply(first), .reply(faceReply(1, status: 4)), .resume, .reply(first)]),
+    "face_run_show_silent": faceRun(.show(faceTwo), [.reply(first), .silence, .reply(first)]),
+    "face_run_show_silent_done": faceRun(.show(faceTwo), [.reply(first), .silence, .reply(second)]),
+    "face_run_show_already": faceRun(.show(faceTwo), [.reply(second)]),
+    "face_run_delete": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .reply(threeFaces(showing: "123456789", without: "234567890123"))]),
+    "face_run_delete_kept": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .reply(first)]),
+    // the page's list was old: shown now, built in, no longer there, not to be told apart
+    "face_run_delete_shown": faceRun(.delete(faceTwo), [.reply(second)]),
+    "face_run_delete_builtin": faceRun(.delete(faceOne), [.reply(second)]),
+    "face_run_delete_gone": faceRun(.delete(faceGone), [.reply(first)]),
+    "face_run_delete_twins": faceRun(.delete(faceOne), [.reply(twins)]),
+    "face_run_read_silent": faceRun(.delete(faceTwo), [.silence]),
+    "face_run_read_error": faceRun(.delete(faceTwo), [.reply(faceReply(0, status: 1))]),
+    "face_run_lost_before": faceRun(.delete(faceTwo), []),
+    "face_run_lost_sent": faceRun(.delete(faceTwo), [.reply(first)]),
+    "face_run_lost_answered": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1))]),
+    "face_run_reread_silent": faceRun(.delete(faceTwo), [.reply(first), .reply(faceAck(2, 1)), .resume, .silence]),
+]
+
+// Alarms (docs/ALARMS.md), all made up. `more` adds what Freeband doesn't know: seconds in the time,
+// a label and a field 9 in the details, a field 3 next to them.
+func alarmEntry(_ id: UInt64?, _ hour: UInt64?, _ minute: UInt64?, _ mode: UInt64?, days: UInt64? = nil, on: UInt64? = 1,
+                smart: UInt64? = 2, more: Bool = false) -> PBWriter {
+    var time = PBWriter()
+    if let hour { time.varint(1, hour) }
+    if let minute { time.varint(2, minute) }
+    if more { time.varint(3, 30) }
+    var details = PBWriter()
+    details.message(2, time)
+    if let mode { details.varint(3, mode) }
+    if let days { details.varint(4, days) }
+    if let on { details.varint(5, on) }
+    if more { details.string(6, "Koşu") }
+    if let smart { details.varint(7, smart) }
+    if more { details.varint(9, 300) }
+    var alarm = PBWriter()
+    if let id { alarm.varint(1, id) }
+    alarm.message(2, details)
+    if more { alarm.varint(3, 8) }
+    return alarm
+}
+func alarmReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var command = PBWriter()
+    command.varint(1, 17)
+    command.varint(2, subtype)
+    if let fill {
+        var payload = PBWriter()
+        fill(&payload)
+        command.message(19, payload)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func alarmList(_ entries: [PBWriter], limit: UInt64? = 10) -> Data {
+    var list = PBWriter()
+    for entry in entries { list.message(1, entry) }
+    if let limit { list.varint(2, limit) }
+    list.varint(3, 1)
+    list.varint(4, 1)
+    return alarmReply(0) { $0.message(1, list) }
+}
+/// The same message under a type that has nothing to do with alarms.
+func otherType(_ message: Data) -> Data { message.prefix(1) + Data([16]) + message.dropFirst(2) }
+func alarmAck(_ subtype: UInt64, _ id: UInt64) -> Data { alarmReply(subtype) { $0.varint(4, id) } }
+func word(_ settings: MiAlarms.Settings) -> String {
+    "\(settings.hour):\(settings.minute) \(settings.repeats) \(settings.isOn ? "on" : "off")" + (settings.isSmart ? " smart" : "")
+}
+func word(_ list: MiAlarms.List?) -> String {
+    guard let list else { return "nil" }
+    return "[" + list.alarms.map { "\($0.id)=" + word($0.settings) }.joined(separator: "; ") + "] of " + (list.limit.map { "\($0)" } ?? "?")
+}
+func parsedAlarms(_ data: Data) -> String { word(PBMessage(data).flatMap(MiAlarms.list)) }
+func word(_ result: MiAlarms.Result) -> String {
+    switch result {
+    case .done: return "done"
+    case .unchanged(let answer): return "unchanged, " + word(answer)
+    case .different(let missing, let unexpected):
+        return "different, missing [" + missing.map(word).joined(separator: "; ") + "], unexpected [" + unexpected.map(word).joined(separator: "; ") + "]"
+    case .unknown(let answer): return "unknown, " + word(answer)
+    case .notSent(let obstacle): return "not sent, \(obstacle)"
+    case .failed(.silent): return "failed, silent"
+    case .failed(.refused(let code)): return "failed, refused \(code)"
+    case .failed(.interrupted): return "failed, interrupted"
+    }
+}
+func alarmSettings(_ hour: Int, _ minute: Int, _ repeats: MiAlarms.Repeat, on: Bool = true, smart: Bool = false) -> MiAlarms.Settings {
+    MiAlarms.Settings(hour: hour, minute: minute, repeats: repeats, isOn: on, isSmart: smart)
+}
+/// The page showed `seen`. The conversation, then the ids of the list it reports and the result.
+func alarmRun(_ change: MiAlarms.Change?, seen: Data, _ events: [BandEvent]) -> [String] {
+    var ends: [String] = []
+    let exchange = MiAlarms.exchange(change, seen: PBMessage(seen).flatMap(MiAlarms.list)?.alarms ?? []) { list, result in
+        ends.append((list.map { $0.alarms.map { "\($0.id)" }.joined(separator: " ") } ?? "nil") + ": " + word(result))
+    }
+    return conversation(exchange, events) + ends
+}
+let workAlarm = alarmEntry(0, 7, 30, 5, days: 31, smart: 1)
+let nightAlarm = alarmEntry(2, 0, 5, 0, on: 0, more: true)
+let lateAlarm = alarmEntry(5, 23, 59, 1)
+let threeAlarms = alarmList([nightAlarm, workAlarm, lateAlarm])
+let shownAlarms = MiAlarms.list(PBMessage(threeAlarms)!)!.alarms
+let night = shownAlarms[0], work = shownAlarms[1], late = shownAlarms[2]
+let newAlarm = alarmSettings(6, 45, .days(5), smart: true)
+let newEntry = alarmEntry(1, 6, 45, 5, days: 5, smart: 1)
+let withNew = alarmList([nightAlarm, newEntry, workAlarm, lateAlarm])
+/// The work alarm at 08:00 instead.
+let later = alarmSettings(8, 0, .days(31), smart: true)
+let workLater = alarmList([nightAlarm, alarmEntry(0, 8, 0, 5, days: 31, smart: 1), lateAlarm])
+/// The command an edit of the night alarm, the one with unknown fields, sends.
+func nightEdit(_ change: (inout MiAlarms.Settings) -> Void) -> String {
+    var settings = night.settings
+    change(&settings)
+    return alarmRun(.edit(night, settings), seen: threeAlarms, [.reply(threeAlarms)])[1]
+}
+let englishDays: [String] = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.locale = Locale(identifier: "en_US")
+    return calendar.weekdaySymbols
+}()
+let alarmCommands: [String: Any] = [
+    "alarm_list_cmd": hex(MiAlarms.listCommand),
+    "alarm_add_cmds": [alarmSettings(0, 0, .once, smart: true), alarmSettings(0, 5, .daily), alarmSettings(23, 59, .once, on: false), newAlarm]
+        .map { hex(MiAlarms.addCommand($0)) },
+    "alarm_add_days": (0..<7).map { hex(MiAlarms.addCommand(alarmSettings(12, 0, .days(1 << $0)))) },
+    "alarm_delete_cmds": [0, 300].map { hex(MiAlarms.deleteCommand($0)) },
+    "alarm_repeats_on": [0, 1, 64, 96, 126, 127, 128, -1].map { MiAlarms.repeats(on: $0).map { "\($0)" } ?? "nil" },
+    "alarm_week": (1...7).map { MiAlarms.week(from: $0).map { "\($0)" }.joined() },
+    "alarm_day_names": (0..<7).map { englishDays[MiAlarms.nameIndex($0)] },
+    "alarm_edit_time": nightEdit { $0.hour = 6; $0.minute = 0 },
+    "alarm_edit_days": nightEdit { $0.repeats = .days(64) },
+    "alarm_edit_daily": nightEdit { $0.repeats = .daily },
+    "alarm_edit_on": nightEdit { $0.isOn = true },
+    "alarm_edit_smart": nightEdit { $0.isSmart = true },
+    "alarm_edit_all": nightEdit { $0 = alarmSettings(23, 0, .days(3), smart: true) },
+    "alarm_edit_nothing": nightEdit { _ in },
+    // days go away with a repeat that has none; smart off is 2, not a missing field
+    "alarm_edit_work": alarmRun(.edit(work, alarmSettings(7, 30, .once)), seen: threeAlarms, [.reply(threeAlarms)])[1],
+]
+func oneAlarm(_ entry: PBWriter) -> String { parsedAlarms(alarmList([entry])) }
+var bareTwice = alarmEntry(1, 7, 0, 1); bareTwice.varint(1, 2)
+var hoursTwice = PBWriter(); hoursTwice.varint(1, 7); hoursTwice.varint(2, 0); hoursTwice.varint(1, 8)
+var twiceDetails = PBWriter(); twiceDetails.message(2, hoursTwice); twiceDetails.varint(3, 1); twiceDetails.varint(5, 1)
+var twoHours = PBWriter(); twoHours.varint(1, 1); twoHours.message(2, twiceDetails)
+var onTwice = PBWriter(); onTwice.varint(1, 1); onTwice.bytes(2, d("1204080710001801280128003802"))
+let bandRepeats: [(UInt64, UInt64?)] = [(0, nil), (0, 64), (1, nil), (2, nil), (3, nil), (4, nil), (5, 1), (5, 64), (5, 127), (5, 0), (5, nil),
+                                         (5, 128), (6, 2), (15, nil)]
+let bandSmart: [UInt64?] = [1, 2, 0, 3, nil]
+let alarmLists: [String: Any] = [
+    "alarm_list_in": hex(threeAlarms),
+    "alarm_list_parsed": parsedAlarms(threeAlarms),
+    "alarm_list_empty": parsedAlarms(alarmList([])),
+    "alarm_list_no_limit": parsedAlarms(alarmList([lateAlarm], limit: nil)),
+    // the frame a Band 10 sent (GB#6596), with made-up times
+    "alarm_list_band10": parsedAlarms(d("081110009a012e0a2c0a100802120c12040806101e1800280038020a120800120e1204080710001805200328013801100a18012001")),
+    "alarm_list_repeats": bandRepeats.map { oneAlarm(alarmEntry(1, 7, 0, $0.0, days: $0.1)) },
+    "alarm_list_smart": bandSmart.map { oneAlarm(alarmEntry(1, 7, 0, 1, smart: $0)) },
+    "alarm_list_bad": [
+        alarmReply(0), alarmReply(0) { $0.varint(1, 1) }, alarmReply(0) { $0.varint(4, 1) }, alarmReply(0) { $0.bytes(1, Data([0x0A, 0x05, 0x01])) },
+        alarmReply(0) { $0.bytes(1, Data([0x08, 0x01])) }, alarmList([workAlarm, workAlarm]), alarmList([lateAlarm, bareTwice]),
+        alarmList([twoHours]), alarmList([onTwice]), threeFaces(showing: "123456789"), otherType(threeAlarms),
+    ].map(parsedAlarms) + [
+        alarmEntry(nil, 7, 0, 1), alarmEntry(1, nil, 0, 1), alarmEntry(1, 7, nil, 1), alarmEntry(1, 24, 0, 1), alarmEntry(1, 7, 60, 1),
+        alarmEntry(1, 7, 0, nil), alarmEntry(1, 7, 0, 1, on: nil), alarmEntry(1, 7, 0, 1, on: 2),
+    ].map(oneAlarm),
+    // one that isn't understood spoils the list: it can't be left out without a word
+    "alarm_list_one_bad": parsedAlarms(alarmList([workAlarm, alarmEntry(1, 7, 0, nil)])),
+    "alarm_summary": MiAlarms.summary(PBMessage(threeAlarms)!) ?? [],
+    "alarm_summary_none": MiAlarms.summary(PBMessage(alarmList([alarmEntry(1, 7, 0, nil)]))!) == nil,
+    "alarm_answers": [alarmAck(1, 1), alarmAck(1, 0), alarmReply(1), alarmReply(1, status: 0), alarmReply(1, status: 4), alarmReply(1) { $0.varint(8, 3) }]
+        .map { word(MiAlarms.answer(PBMessage($0)!, to: .add(newAlarm))) },
+    "alarm_answers_edit": [alarmAck(2, 0), alarmAck(5, 0), alarmAck(5, 2), alarmReply(5), alarmReply(2, status: 5)]
+        .map { word(MiAlarms.answer(PBMessage($0)!, to: .edit(work, later))) },
+]
+let ask = BandEvent.reply(threeAlarms)
+let tenAlarms = alarmList((0..<10).map { alarmEntry($0, 7, $0, 1) })
+let nineAlarms = alarmList((0..<9).map { alarmEntry($0, 7, $0, 1) })
+let add = MiAlarms.Change.add(newAlarm), edit = MiAlarms.Change.edit(work, later), delete = MiAlarms.Change.delete(work)
+let alarmRuns: [String: Any] = [
+    "alarm_run_read": alarmRun(nil, seen: alarmList([]), [ask]),
+    "alarm_run_read_bad": alarmRun(nil, seen: alarmList([]), [.reply(alarmReply(0))]),
+    "alarm_run_read_silent": alarmRun(add, seen: threeAlarms, [.silence]),
+    "alarm_run_read_error": alarmRun(add, seen: threeAlarms, [.reply(alarmReply(0, status: 1))]),
+    "alarm_run_add": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmAck(1, 1)), .resume, .reply(withNew)]),
+    // 17/5 is no answer to an add, nor to the question
+    "alarm_run_add_strays": alarmRun(add, seen: threeAlarms, [.reply(alarmAck(5, 0)), ask, .reply(alarmAck(5, 1)), .reply(alarmAck(2, 1)), ask,
+                                                             .reply(alarmAck(1, 1)), ask, .resume, .reply(alarmAck(1, 1)), .reply(withNew)]),
+    "alarm_run_add_ninth": alarmRun(add, seen: nineAlarms, [.reply(nineAlarms)]),
+    "alarm_run_add_kept_out": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmReply(1) { $0.varint(8, 1) }), .resume, ask]),
+    "alarm_run_add_yes_only": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmAck(1, 1)), .resume, ask]),
+    "alarm_run_add_silent": alarmRun(add, seen: threeAlarms, [ask, .silence, ask]),
+    "alarm_run_add_silent_done": alarmRun(add, seen: threeAlarms, [ask, .silence, .reply(withNew)]),
+    // the band numbers its alarms anew, saves another time, or loses one on the way
+    "alarm_run_add_renumbered": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmAck(1, 0)), .resume, .reply(alarmList([
+        alarmEntry(0, 6, 45, 5, days: 5, smart: 1), alarmEntry(1, 0, 5, 0, on: 0), alarmEntry(2, 7, 30, 5, days: 31, smart: 1), alarmEntry(3, 23, 59, 1)]))]),
+    "alarm_run_add_other_time": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmAck(1, 1)), .resume, .reply(alarmList([nightAlarm, alarmEntry(1, 6, 30, 0, on: 0), workAlarm, lateAlarm]))]),
+    "alarm_run_add_not_smart": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmAck(1, 1)), .resume, .reply(alarmList([nightAlarm, alarmEntry(1, 6, 45, 5, days: 5), workAlarm, lateAlarm]))]),
+    "alarm_run_add_loses_one": alarmRun(add, seen: threeAlarms, [ask, .reply(alarmAck(1, 1)), .resume, .reply(alarmList([nightAlarm, newEntry, lateAlarm]))]),
+    // nothing may be sent: full, no limit, not understood, or not what the page showed
+    "alarm_run_full": alarmRun(add, seen: tenAlarms, [.reply(tenAlarms)]),
+    "alarm_run_no_limit": alarmRun(add, seen: alarmList([lateAlarm]), [.reply(alarmList([lateAlarm], limit: nil))]),
+    "alarm_run_unreadable": alarmRun(add, seen: threeAlarms, [.reply(alarmList([workAlarm, alarmEntry(1, 7, 0, nil)]))]),
+    "alarm_run_changed_gone": alarmRun(delete, seen: threeAlarms, [.reply(alarmList([nightAlarm, lateAlarm]))]),
+    "alarm_run_changed_new": alarmRun(edit, seen: threeAlarms, [.reply(withNew)]),
+    "alarm_run_changed_off": alarmRun(edit, seen: threeAlarms, [.reply(alarmList([nightAlarm, alarmEntry(0, 7, 30, 5, days: 31, on: 0, smart: 1), lateAlarm]))]),
+    // as many alarms as before, but another one than the chosen one is set anew
+    "alarm_run_changed_other": [add, edit, delete].map {
+        alarmRun($0, seen: threeAlarms, [.reply(alarmList([nightAlarm, workAlarm, alarmEntry(5, 22, 0, 1)]))]).joined(separator: " | ")
+    },
+    // messages of another type are left alone, whatever they look like
+    "alarm_run_other_type": alarmRun(add, seen: threeAlarms, [.reply(otherType(threeAlarms)), ask, .reply(otherType(alarmAck(1, 1))), .reply(alarmAck(1, 1)),
+                                                             .resume, .reply(otherType(withNew)), .reply(withNew)]),
+    // another alarm under the same number
+    "alarm_run_changed_number": alarmRun(delete, seen: threeAlarms, [.reply(alarmList([alarmEntry(0, 0, 5, 0, on: 0), alarmEntry(2, 7, 30, 5, days: 31, smart: 1), lateAlarm]))]),
+    "alarm_run_never_seen": alarmRun(delete, seen: alarmList([nightAlarm, lateAlarm]), [.reply(alarmList([nightAlarm, lateAlarm]))]),
+    // the order doesn't matter, nor what Freeband doesn't know: the fresh list's own goes back
+    "alarm_run_reordered": alarmRun(edit, seen: threeAlarms, [.reply(alarmList([lateAlarm, alarmEntry(0, 7, 30, 5, days: 31, smart: 1, more: true), nightAlarm]))]),
+    "alarm_run_edit": alarmRun(edit, seen: threeAlarms, [ask, .reply(alarmAck(2, 0)), .resume, .reply(workLater)]),
+    "alarm_run_edit_five": alarmRun(edit, seen: threeAlarms, [ask, .reply(alarmAck(5, 0)), .resume, .reply(workLater)]),
+    "alarm_run_edit_strays": alarmRun(edit, seen: threeAlarms, [.reply(alarmAck(5, 0)), ask, .reply(alarmAck(5, 2)), .reply(alarmAck(1, 0)), .reply(alarmAck(4, 0)),
+                                                               .reply(alarmReply(2, status: 0)), .reply(alarmAck(5, 0)), .resume, .reply(alarmAck(5, 0)), .reply(workLater)]),
+    "alarm_run_edit_refused": alarmRun(edit, seen: threeAlarms, [ask, .reply(alarmReply(2, status: 3)), .resume, ask]),
+    "alarm_run_edit_bare": alarmRun(edit, seen: threeAlarms, [ask, .reply(alarmReply(5)), .resume, ask]),
+    "alarm_run_edit_nothing": alarmRun(.edit(work, work.settings), seen: threeAlarms, [ask]),
+    // the band added the change as another alarm instead
+    "alarm_run_edit_added": alarmRun(edit, seen: threeAlarms, [ask, .reply(alarmAck(2, 0)), .resume, .reply(alarmList([nightAlarm, workAlarm, lateAlarm, alarmEntry(1, 8, 0, 5, days: 31, smart: 1)]))]),
+    "alarm_run_delete": alarmRun(delete, seen: threeAlarms, [ask, .reply(alarmReply(4, status: 0)), .resume, .reply(alarmList([nightAlarm, lateAlarm]))]),
+    "alarm_run_delete_other": alarmRun(delete, seen: threeAlarms, [ask, .reply(alarmReply(4, status: 0)), .resume, .reply(alarmList([nightAlarm, workAlarm]))]),
+    "alarm_run_delete_kept": alarmRun(delete, seen: threeAlarms, [ask, .reply(alarmReply(4, status: 0)), .resume, ask]),
+    "alarm_run_lost_before": alarmRun(delete, seen: threeAlarms, []),
+    "alarm_run_lost_sent": alarmRun(delete, seen: threeAlarms, [ask]),
+    "alarm_run_lost_answered": alarmRun(delete, seen: threeAlarms, [ask, .reply(alarmReply(4, status: 0))]),
+    "alarm_run_reread_silent": alarmRun(delete, seen: threeAlarms, [ask, .reply(alarmReply(4, status: 0)), .resume, .silence]),
+    "alarm_run_reread_bad": alarmRun(delete, seen: threeAlarms, [ask, .reply(alarmReply(4, status: 0)), .resume, .reply(alarmReply(0))]),
+]
+let alarmVectors = alarmCommands.merging(alarmLists) { $1 }.merging(alarmRuns) { $1 }
+
+// Weather (docs/WEATHER.md): made-up weather for two well-known cities, fetched on 2026-12-25 at 11:07:59 UTC.
+let utc = TimeZone(secondsFromGMT: 0)!, istanbul = TimeZone(identifier: "Europe/Istanbul")!
+let noon = Date(timeIntervalSince1970: 1_798_196_879)
+let tromso = WeatherCity(id: 3_133_895, name: "Tromsø", region: "Troms, Norway", latitude: 69.6489, longitude: 18.95508)
+let ankara = WeatherCity(id: 323_786, name: "Ankara", region: "Türkiye", latitude: 39.91987, longitude: 32.85427)
+let coldCodes = [0, 71, 1, 2, 45, 63, 95, 99, 3]
+func coldHour(_ n: Int) -> WeatherReport.Hour {
+    let count = Double(n)
+    return WeatherReport.Hour(start: noon.addingTimeInterval(count * 3600), temperature: 1.5 - count, code: n % 2 == 0 ? 3 : 85,
+                              windSpeed: count, windDirection: count * 15)
+}
+func coldDay(_ n: Int) -> WeatherReport.Day {
+    let count = Double(n)
+    let start: Double = 1_798_156_800 + (count - 1) * 86_400
+    let sunrise: Date? = n < 4 ? nil : Date(timeIntervalSince1970: start + 36_000)
+    let sunset: Date? = n < 4 ? nil : Date(timeIntervalSince1970: start + 40_000)
+    return WeatherReport.Day(date: 20_811 + n, highest: 2.4 - count, lowest: -3.5 - count * 10, code: coldCodes[n], sunrise: sunrise, sunset: sunset)
+}
+/// Nine days from yesterday on, no sun on the first four, and 24 hours: more than may be sent.
+let coldNow = WeatherReport.Now(temperature: -12.5, code: 73, humidity: 80.6, windSpeed: 9.4, windDirection: 359.6, uv: 0)
+let cold = WeatherReport(fetchedAt: noon, now: coldNow, hours: (0..<24).map(coldHour), days: (0..<9).map(coldDay))
+/// The band's answer in the weather's field, or without a payload.
+func weatherReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var weather = PBWriter(), command = PBWriter()
+    command.varint(1, 10)
+    command.varint(2, subtype)
+    if let fill {
+        fill(&weather)
+        command.message(12, weather)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func placeList(_ places: [(String, String)]) -> PBWriter {
+    var list = PBWriter()
+    for (code, name) in places {
+        var place = PBWriter()
+        place.string(1, code)
+        place.string(2, name)
+        // A field Freeband doesn't know: it has to go back with the place.
+        if code == "accu:7" { place.varint(9, 5) }
+        list.message(1, place)
+    }
+    return list
+}
+func has(_ places: (String, String)...) -> Data { weatherReply(5, status: 0) { $0.message(4, placeList(places)) } }
+let itsCity = ("accu:3133895", "Tromsø"), itsOld = ("accu:323786", "Ankara"), theirs = ("accu:7", "Oslo")
+func codes(_ data: Data) -> String { MiWeather.places(PBMessage(data)!).map { $0.map(\.code).joined(separator: " ") } ?? "nil" }
+
+enum WeatherEvent { case reply(Data), silence }
+var weatherLog: [String] = []
+/// Every step ("-" for a message left alone; the four weather messages are "weather"), the log's
+/// lines in brackets, then the end.
+func weatherRun(old: Set<String> = [], _ events: [WeatherEvent]) -> [String] {
+    var out: [String] = [], ends: [String] = []
+    let push = WeatherPush(cold, tromso, fahrenheit: false, old: old, zone: utc) { ends.append("\($0) \($0.arrived)") }
+    let weather = [MiWeather.settings(fahrenheit: false), MiWeather.current(cold, tromso, zone: utc),
+                   MiWeather.daily(cold, tromso, zone: utc), MiWeather.hourly(cold, tromso, zone: utc)]
+    func add(_ step: WeatherPush.Step?) {
+        let notes = push.takeNotes()
+        out += notes.map { "[\($0)]" }
+        weatherLog += notes
+        switch step {
+        case .send(let commands, let wait)?:
+            out.append((commands == weather ? "weather" : commands.map(hex).joined(separator: " ")) + " \(Int(wait))")
+            weatherLog += commands.map(BandLogText.text)
+        case .finish?: out.append("finish")
+        case nil: out.append("-")
+        }
+    }
+    add(push.start())
+    for event in events {
+        switch event {
+        case .reply(let data):
+            weatherLog.append(BandLogText.text(data))
+            add(push.receive(PBMessage(data)!))
+        case .silence: add(push.timedOut())
+        }
+    }
+    push.close()
+    push.close()
+    return out + ends
+}
+func done(_ subtype: UInt64, _ status: UInt64 = 0) -> WeatherEvent { .reply(weatherReply(subtype, status: status)) }
+let taken = [done(10), done(1), done(2), WeatherEvent.silence]
+
+let weatherVectors: [String: Any] = [
+    "weather_current": hex(MiWeather.current(cold, tromso, zone: utc)),
+    "weather_current_istanbul": hex(MiWeather.current(cold, tromso, zone: istanbul)),
+    "weather_daily": hex(MiWeather.daily(cold, tromso, zone: utc)),
+    "weather_daily_istanbul": hex(MiWeather.daily(cold, tromso, zone: istanbul)),
+    "weather_hourly": hex(MiWeather.hourly(cold, tromso, zone: utc)),
+    "weather_settings": [false, true].map { hex(MiWeather.settings(fahrenheit: $0)) },
+    "weather_add": hex(MiWeather.add(MiWeather.place(tromso))),
+    "weather_conditions": (0...99).map { MiWeather.condition($0) },
+    "weather_beaufort": [0, 0.2, 0.3, 1.5, 1.6, 3.3, 3.4, 5.4, 5.5, 7.9, 8, 10.7, 10.8, 13.8, 13.9, 17.1, 17.2, 20.7, 20.8, 24.4, 24.5, 28.4, 28.5, 32.6, 32.7, 90]
+        .map { MiWeather.beaufort($0) },
+    "weather_time": [utc, istanbul, TimeZone(identifier: "Asia/Kathmandu")!, TimeZone(identifier: "America/St_Johns")!].map { MiWeather.time(noon, $0) },
+    // two places; no list; an empty payload; an empty list; then what can't be read
+    "weather_places": [has(itsCity, theirs), weatherReply(5, status: 0), weatherReply(5) { _ in }, has(),
+                       weatherReply(5) { $0.varint(4, 1) }, weatherReply(5) { $0.varint(3, 1) }, has(("", "x")),
+                       weatherReply(5) { $0.bytes(4, Data([0x0A, 0x05, 0x01])) }].map(codes),
+    "weather_run_first": weatherRun([.reply(has(itsCity))] + taken),
+    "weather_run_new": weatherRun([.reply(has()), done(7), .reply(has(itsCity)), done(0), done(10), done(1), done(2)]),
+    "weather_run_behind": weatherRun([.reply(has(theirs)), done(7), .reply(has(theirs, itsCity)), done(6)] + taken),
+    "weather_run_other_city": weatherRun(old: ["accu:323786", "accu:3133895"],
+                                         [.reply(has(itsOld, theirs)), done(8), done(7), .reply(has(theirs, itsCity)), done(6)] + taken),
+    "weather_run_twice": weatherRun([.reply(has(itsCity, theirs, itsCity)), done(8), done(7), .reply(has(theirs, itsCity)), done(6)] + taken),
+    "weather_run_no_list": weatherRun([done(5, 1), done(7)] + taken),
+    // a request for weather, an answer nobody waits for and another type don't move it
+    "weather_run_strays": weatherRun([.reply(weatherReply(3)), done(7), .reply(faceAck(1, 1)), .reply(has(itsCity))] + taken),
+    "weather_run_add_there": weatherRun([.reply(has()), done(7, 3), .reply(has(itsCity))] + taken),
+    "weather_run_add_silent": weatherRun([.reply(has()), .silence, .reply(has(itsCity))] + taken),
+    "weather_run_not_taken": weatherRun([.reply(has(theirs)), done(7, 2), .reply(has(theirs))]),
+    "weather_run_silent": weatherRun([.silence]),
+    "weather_run_refused": weatherRun([done(5, 4)]),
+    "weather_run_unreadable": weatherRun([.reply(weatherReply(5) { $0.varint(4, 1) })]),
+    "weather_run_unconfirmed": weatherRun([.reply(has(itsCity)), .silence]),
+    "weather_run_no_days": weatherRun([.reply(has(itsCity)), done(10), done(1, 1), done(2, 1), .silence]),
+    "weather_run_no_hours": weatherRun([.reply(has(itsCity)), done(10), done(1), done(2, 1), .silence]),
+    "weather_run_no_current": weatherRun([.reply(has(itsCity)), done(0, 2), done(10), done(1), done(2)]),
+    "weather_run_lost": weatherRun([.reply(has())]),
+    "weather_run_lost_sent": weatherRun([.reply(has(itsCity)), done(10)]),
+    // what the log says: whole for other types, never the content of a weather message, whole or cut
+    "weather_log_text": [has(itsCity, theirs), MiWeather.current(cold, tromso, zone: utc), weatherReply(3), Data(has(itsCity).dropLast(4)),
+                         MiWatchFaces.listCommand].map(BandLogText.text),
+    "weather_log": weatherLog,
+]
+
 let out: [String: Any] = [
     "crc_123456789": String(format: "%04x", MiFrame.crc16arc(Data("123456789".utf8))),
     "okm": hex(okm),
@@ -324,4 +809,4 @@ let out: [String: Any] = [
     "gps_info_no_altitude": hex(MiAuth.gpsInfoCommand(at: Date(timeIntervalSince1970: 1_760_000_000), latitude: -33.8688, longitude: 151.2093, altitude: nil)),
     "resend_seqs": [(10, 10), (10, 7), (3, 250), (40, 8), (40, 7), (10, 11)].map { MiFrame.resendSeqs(next: $0.0, nack: $0.1) },
 ]
-print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
+print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(weatherVectors) { $1 }.merging(alarmVectors) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)

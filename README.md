@@ -38,11 +38,14 @@ Read your Xiaomi Smart Band 9, 10 / 10 Pro, Redmi Watch 5 Active or Xiaomi Watch
 | One file with everything Freeband keeps, to move to another iPhone or as a backup ([docs/BACKUP.md](docs/BACKUP.md)) | written on an iPhone from 619 imported days and read back into the same app and into an empty copy on the same iPhone; not tried on a second phone yet |
 | The account server (REST API, web panel, invites) | removed on 2026-11-14: nobody used it. The website stays |
 | Health monitoring settings on the band: heart rate interval, heart rate during sleep, blood oxygen, all-day stress (Band tab) | reading verified on a Band 10 Pro (firmware 3.201.026), and writing the heart rate interval; the other writes not tried yet |
+| Watch faces on a Smart Band 9: list the installed ones, show another, delete one after a question (Band tab) ([docs/WATCH-FACES.md](docs/WATCH-FACES.md)) | listing and showing another work on a Smart Band 9 (firmware 3.1.35); deleting not tried on a band yet. The other models don't show it |
 | [Sleep stage inspection, daily score changes and interactive trends](docs/DESIGN-REVIEW.md) | tested in the simulator with synthetic data |
 | [Notification sharing and reconnection](docs/RELIABILITY.md) | Freeband test message acknowledged on a Band 10 Pro. Locked-phone delivery from other apps still needs field checks |
 | [Freeband Scores](docs/FREEBAND-SCORES.md) | manual watch face updates verified on Smart Band 10 Pro Global with firmware 3.201.026. A transfer may require a retry |
 | [Tap](docs/FREEBAND-TAP.md) and [Live](docs/FREEBAND-LIVE.md) watch face experiments | same model and firmware only. The Tap menu entry may disappear on restart. Live replaces weather readings until the next weather sync |
-| Alarms, Do Not Disturb and regular weather sync | not built yet |
+| Weather on a Smart Band 9 for a city you pick, from [Open-Meteo](https://open-meteo.com/): now, 7 days and 23 hours, new after a sync when it is older than 50 minutes. Off until you pick a city; the city's rounded coordinates and the search text are all that leaves the phone ([docs/WEATHER.md](docs/WEATHER.md)) | works on a Smart Band 9 (firmware 3.1.35); the forecast's details are not compared yet. The other models don't show it |
+| Alarms on a Smart Band 9: list, add, change, turn on and off, delete, smart wake (Band tab). The page shows only what the band lists when it is read again ([docs/ALARMS.md](docs/ALARMS.md)) | listing, adding, turning on and off and deleting work on a Smart Band 9 (firmware 3.1.35), and a single alarm vibrated; repeats and smart wake not tried on a band yet. The other models don't show it |
+| Do Not Disturb | not built yet |
 | Background sync: a sync finishes after you leave the app, iOS's background refresh runs one, and with Stay connected on the band coming back in range or changing state starts one ([docs/STAY-CONNECTED.md](docs/STAY-CONNECTED.md) section 4.1) | implemented; not tried on a band yet |
 | Clear the band after sync (off by default): finished minute files and past files that Freeband has stored and fully parsed are acknowledged at the next sync, and the band deletes them | implemented; not tried on a band yet |
 | A morning summary notification, the first time a background sync brings the day's scores | implemented; not tried on a band yet |
@@ -73,7 +76,15 @@ The full write-up, with source references:
 - [`docs/BLE-V1.md`](docs/BLE-V1.md): the older BLE V1 channel, and what the Watch S1 Active showed.
 - [`docs/STAY-CONNECTED.md`](docs/STAY-CONNECTED.md): Stay connected (the held session) and Find Phone.
 
-The docs are in Turkish, except `docs/BLE-V1.md` and `docs/STAY-CONNECTED.md`.
+The docs are in Turkish, except `docs/BLE-V1.md`, `docs/STAY-CONNECTED.md`, `docs/APPLE-HEALTH.md` and `docs/HEALTH-HRV.md`.
+
+## Apple Health
+
+Optional, under Band → Freeband settings → Integrations → Apple Health. Freeband writes steps, active calories, heart rate, resting heart rate, HRV, blood oxygen and sleep stages from the history on the phone, then what each sync brings, while the app is open. It asks for write access only. Imported Mi Fitness days go along when you say so.
+
+Your iPhone's own steps are not counted twice: for every quarter of an hour Apple Health takes one source, Freeband's when it was added after the iPhone.
+
+Let one app write a band's data. If Mi Fitness or a second copy of Freeband writes it too, Apple Health has everything twice. What is written, and how entries stay unique: [docs/APPLE-HEALTH.md](docs/APPLE-HEALTH.md).
 
 ## Repository
 
@@ -112,6 +123,8 @@ Freeband isn't on the App Store yet, so for now you build it from source. You ne
    brew install xcodegen
    ```
 4. **Sign it as yourself.** In `ios/project.yml`, set `DEVELOPMENT_TEAM` to your team ID and `PRODUCT_BUNDLE_IDENTIFIER` to an identifier of your own. With a free Apple ID the app runs for 7 days, then you build it again.
+
+   The app asks for the HealthKit capability. If your team can't sign it, take `entitlements` out of `ios/project.yml`: everything but Apple Health works without it.
 5. **Generate the project and install it:**
    ```sh
    xcodegen generate

@@ -109,12 +109,12 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 | 4.2 | Telefonu bul | ↔ | 2/17 | statik | oturum + ses | M | orta | yok |
 | 4.3 | Titreşim desenleri, anlık desen | T→B | 2/46, 47, 58, 59, 60, 61 | B10 statik, Pro yok | kolay | M | düşük | yok |
 | 5.1 | Saat, saat dilimi, 12/24 | T→B | 2/3 | statik | kolay | S | düşük | yok |
-| 5.2 | Alarmlar | T→B | 17/0, 1, 2, 4 | statik + runtime | kolay | S | düşük | yok |
+| 5.2 | Alarmlar | T→B | 17/0, 1, 2, 4 | statik + runtime | kolay | S | düşük | **var** (Band 9), bantta çalıştı; tekrar ve akıllı uyandırma denenmedi |
 | 5.3 | Hatırlatıcılar | T→B | 17/14, 15, 17, 18 | runtime | kolay | S | düşük | yok |
 | 5.4 | Takvim | T→B | 12/1 | statik | izin (EventKit) | S–M | düşük | yok |
 | 5.5 | Dünya saati | T→B | 17/10, 11 | yok | kod tablosu yok | M | orta | yok |
 | 5.6 | Uyku modu programı | T→B | 17/8, 9 | runtime | kolay | S | düşük | yok |
-| 6 | Hava durumu | ↔ | 10/0–3, 5–8, 10 | statik | kolay (+ konum izni isteğe bağlı) | M | düşük | yok |
+| 6 | Hava durumu | ↔ | 10/0–3, 5–8, 10 | statik | kolay (+ konum izni isteğe bağlı) | M | düşük | **var** (Band 9), bantta çalıştı |
 | 7 | Müzik | ↔ | 18/0–2 | statik | oturum, yalnız Apple Music | M | düşük | yok |
 | 8.1 | Kullanıcı bilgisi, günlük hedefler | T→B | 8/0 | statik | kolay | S | düşük | yok |
 | 8.2 | Hedef bildirimi, ikincil hedef, vitality | T→B | 8/21–22, 42–43, 35–36 | runtime | kolay | S | düşük | yok |
@@ -141,7 +141,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 | 12.2 | Canlı antrenman istatistiği | B→T | 8/50 | yok | oturum | M | düşük | yok |
 | 12.3 | Telefondan antrenman, ham ivme | ↔ | 8/26, 30, 45, 49, 53 | statik (SaA) | oturum, bütün gece | L | yüksek | yok |
 | 13.1 | Dosya yükleme altyapısı | T→B | 22/0 + kanal 2 | statik | önde çalışırken | L | orta | yok |
-| 13.2 | Kadran listele / değiştir / sil | T→B | 4/0, 1, 2 | statik | kolay | S | düşük | yok |
+| 13.2 | Kadran listele / değiştir / sil | T→B | 4/0, 1, 2 | statik | kolay | S | düşük | **var** (Band 9), silme bantta denenmedi |
 | 13.2 | Kadran yükle | T→B | 4/4, 4/5 + 22/0 | statik | önde çalışırken | M | orta | yok |
 | 13.3 | Hızlı uygulama (RPK) | T→B | 20/0–4 + 22/0 | statik | kolay / yükleme önde | S–M | orta | yok |
 | 13.5 | Firmware güncelleme | T→B | 2/5 + 22/0 | statik, dosya tanınmıyor | önde çalışırken | M | **yüksek** | yok |
@@ -309,6 +309,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 ### 5.2 Alarmlar
 
 - **Ne yapar:** Bantın kendi titreşimli alarmlarını listeler, ekler, düzenler, siler; akıllı uyandırma.
+- **Freeband'de var, bantta çalıştı** [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-25]; tekrar ve akıllı uyandırma henüz denenmedi. Şimdilik yalnız Smart Band 9'da [FB] `FB/Band/MiAlarms.swift`, `FB/UI/Band/AlarmsView.swift`. Kaynaklar, cevaplar, kurallar ve bantta bakılacaklar: `docs/ALARMS.md`. Oradaki yeni bilgi: id'ler Band 10'da ve Band 9'da 0'dan başlıyor, düzenlemenin cevabı Band 9'da 17/2.
 - **Yön:** telefon → bant (bant listeyi döner).
 - **Mesaj:** [KOD] `P/xiaomi/wear_clock.proto:7-63`, `X/services/XiaomiScheduleService.java:68-90`, `:439-606`
   - GET `Command{17,0}` → `schedule(19).alarms(1).{alarm 1[].{id 1 (1'den başlar), alarmDetails 2}, maxAlarms 2 (10), unknown3 3, unknown4 4}`.
@@ -389,6 +390,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
   - Veri: WeatherKit (ücretli geliştirici hesabı, yetki ve "Apple Weather" atfı ister) ya da Open-Meteo (anahtarsız, ücretsiz) [iOS/WEB, denenmedi].
   - Konum: CoreLocation "kullanırken" izni + önemli konum değişikliği, ya da kullanıcının seçtiği şehir. Konum izni istemeden şehir seçimi de yeter.
   - Zamanlama: her bağlantıda anlık + günlük + saatlik gönder. Bantın `Command{10,3}` isteği tutulan oturum ister; yoksa bant son gönderilen veriyi gösterir. `BGAppRefreshTask` ile periyodik gönderim mümkün ama bantla kısa bir oturum açmak gerekir [iOS, TAHMİN: arka plan görevinde BLE bağlantısının yetişmesi].
+- **Freeband'de var, bantta çalıştı** [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-25]: şimdilik yalnız Smart Band 9'da, seçilen şehir için Open-Meteo'dan [FB] `FB/Band/MiWeather.swift`, `FB/App/AppModel+Weather.swift`. Kaynaklar, kurallar (önce konum, en fazla 7 gün, ayarı okuma `Command{10,9}`) ve bantta bakılacaklar: `docs/WEATHER.md`.
 - **Efor / risk:** M / düşük. Mi Fitness olmadan bantta hava ekranı boş kalır; görünür değeri yüksek.
 
 ## 7. Müzik kontrolü ve çalan parça
@@ -678,6 +680,7 @@ Tür kodları [KOD] `X/services/XiaomiDataUploadService.java:47-50`, [AB] `ABC/d
 ### 13.2 Kadranlar
 
 - **Ne yapar:** Yüklü kadranları listeler, aktif kadranı değiştirir, siler, yeni kadran yükler. AstroBox ayrıca fotoğraflı kadran düzenleme yapıyor.
+- **Freeband'de var:** listeleme, değiştirme ve silme, şimdilik yalnız Smart Band 9'da. Listeleme ve değiştirme bantta çalıştı [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-25]; silme henüz denenmedi. [FB] `FB/Band/MiWatchFaces.swift`, `FB/UI/Band/WatchFacesView.swift`. Kaynaklar, kurallar ve bantta bakılacaklar: `docs/WATCH-FACES.md`. Dosyadan yükleme yok.
 - **Yön:** telefon → bant.
 - **Mesajlar:** [KOD] `P/xiaomi/wear_watch_face.proto:6-43`, `X/services/XiaomiWatchfaceService.java:44-49`, `:72-262`; [AB] `ABP/wear_watch_face.proto:9-38`
   - Liste `Command{4,0}` → `watchface(6).watchfaceList(1).{watchface 1[].{id 1 (sayısal string), name 2, active 3, canDelete 4, unknown5 5, unknown6 6, unknown11 11}}`. AstroBox `WatchFaceItem` daha fazla alan biliyor (`version_code`, `can_edit`, `support_image_format`, ...) [AB] `ABP/wear_watch_face.proto:78-103`.

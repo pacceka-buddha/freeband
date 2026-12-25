@@ -15,10 +15,14 @@ enum Route: Hashable {
     case workout(fileID: String)
     case aboutBand(UUID)
     case monitoring(UUID)
+    case alarms(UUID)
+    case watchFaces(UUID)
+    case weather(UUID)
     case bandOptions(UUID)
     case settings
     case bands
     case profile
+    case appleHealth
     case webhooks
     case shortcuts
     case data
@@ -126,6 +130,7 @@ private struct RouteView: View {
         case .settings: SettingsView()
         case .bands: BandsView()
         case .profile: ProfileView()
+        case .appleHealth: AppleHealthView()
         case .webhooks: WebhooksView()
         case .shortcuts: ShortcutsView()
         case .data: DataView()
@@ -138,6 +143,9 @@ private struct RouteView: View {
         case .about: AboutView()
         case .aboutBand(let id): AboutBandView(bandID: id)
         case .monitoring(let id): MonitoringView(bandID: id)
+        case .alarms(let id): AlarmsView(bandID: id)
+        case .watchFaces(let id): WatchFacesView(bandID: id)
+        case .weather(let id): WeatherView(bandID: id)
         case .bandOptions(let id): BandOptionsView(bandID: id)
         default:
             SelectedBand { band in

@@ -61,13 +61,16 @@ final class AppModel: ObservableObject {
     let link: BandLink
     let context: ModelContext
     let ingest: ActivityIngest
+    let healthExport: HealthExportService
 
     /// Local midnight of the current day; changes at midnight and on clock/time-zone changes.
     @Published private(set) var today = Calendar.current.startOfDay(for: Date())
     /// The newest calibration report (plan section 4, phase 0).
     @Published var calibration: CalibrationReport?
     /// Parsing or scoring is running (reparse all, launch).
-    @Published var ingestBusy = false
+    @Published var ingestBusy = false {
+        didSet { if oldValue, !ingestBusy { healthExport.schedule() } }
+    }
     /// The whole history is going into the store in many small steps. The screens that read all of
     /// it wait (`BandHealthReader`): drawing them again after every step would stop the app each time.
     @Published private(set) var isFillingHistory = false
@@ -80,6 +83,8 @@ final class AppModel: ObservableObject {
     let backupExport = FileJob<URL>()
     /// The files for other programs.
     let dataExport = FileJob<URL>()
+    /// Weather for the band (AppModel+Weather.swift).
+    let weather: WeatherCenter
     /// Mi Fitness's folder on this iPhone, once chosen (AppModel+MiFitnessFolder.swift).
     @Published var miFitnessFolder: ChosenFolder? {
         didSet { if !isDemo { ChosenFolder.save(miFitnessFolder) } }
@@ -134,6 +139,8 @@ final class AppModel: ObservableObject {
         findPhoneAlert = isDemo ? nil : FindPhoneAlert()
         _miFitnessFolder = Published(initialValue: isDemo ? nil : ChosenFolder.saved)
         ingest = ActivityIngest(context: context)
+        healthExport = HealthExportService(context: context, demo: isDemo)
+        weather = WeatherCenter(isDemo: DemoData.isActive)
         link.onSample = { [weak self] id, draft in self?.record(id, draft) }
         link.onFinish = { [weak self] id, outcome in self?.sessionEnded(id, outcome) }
         link.onIdentified = { [weak self] id, keyIndex, name in self?.identified(id, keyIndex, name) }
@@ -164,6 +171,7 @@ final class AppModel: ObservableObject {
             self?.monitoring["\(id.uuidString).\(setting.rawValue)"] = body
         }
         findPhoneAlert?.onStop = { [weak self] in self?.stopFindPhone() }
+        connectHealth()
         calibration = Self.loadCalibration()
         mergeDuplicateBands()
         observeDayChanges()
@@ -177,6 +185,7 @@ final class AppModel: ObservableObject {
             if checkingApps { return }
             updateHold()
             watchHeldSession()
+            watchWeather()
             if ProcessInfo.processInfo.arguments.contains("-connection-review") {
                 Task { await self.captureConnectionReview() }
             }
@@ -190,6 +199,7 @@ final class AppModel: ObservableObject {
         guard !isDemo else { return }
         updateHold()
         watchHeldSession()
+        watchWeather()
         Task { await self.launchMaintenance() }
     }
 
@@ -461,12 +471,14 @@ final class AppModel: ObservableObject {
             try? context.save()
         }
         let completedSync = link.purpose == .sync && outcome == .complete
+        if completedSync { sendWeatherIfDue("after sync", retrying: true) }
         let device = Payload.Device(band)
         Task {
             await waitForIngest()
             let parsed = sessionIngest
             sessionIngest = IngestSummary()
             await scoresSettled()
+            healthExport.schedule()
             if completedSync {
                 writeBackSleep(id)
                 await notifyMorningSummary(id)
@@ -510,6 +522,7 @@ final class AppModel: ObservableObject {
                 keeper[suffix] = band
                 continue
             }
+            if first.healthExportNamespace == nil { first.healthExportNamespace = band.healthExportNamespace }
             let from = band.id
             reassign(from: from, to: first.id)
             Vault.setBandKeys(Vault.bandKeys(first.id) + Vault.bandKeys(from), for: first.id)
@@ -605,6 +618,7 @@ final class AppModel: ObservableObject {
             } while self.ingestAgain
             self.ingestTask = nil
             self.runPendingRollups()
+            self.healthExport.schedule()
         }
     }
 
@@ -615,6 +629,9 @@ final class AppModel: ObservableObject {
             pendingRollup[band] = min(pendingRollup[band] ?? day, day)
         }
     }
+
+    /// The store is being filled, or a session may fill it any moment: the export waits.
+    var isStoreBusy: Bool { ingestTask != nil || ingestBusy || historyJobs > 0 || link.phase.isBusy }
 
     private func waitForIngest() async {
         while let task = ingestTask { await task.value }

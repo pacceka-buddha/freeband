@@ -54,6 +54,10 @@
 	<string>Freeband uses Bluetooth to talk directly to the band on your wrist.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Freeband asks for Face ID before it shows your band's key.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Freeband uses HealthKit to export your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health. Freeband reads back only the entries it wrote itself.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Freeband writes your band steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep stages to Apple Health when you choose to export them.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>If you turn on Share location with the band, Freeband sends this phone's location to your band when the band asks for it. It goes nowhere else.</string>
 	<key>UIAppFonts</key>

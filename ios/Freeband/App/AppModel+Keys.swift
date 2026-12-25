@@ -43,6 +43,7 @@ extension AppModel {
     /// Removes the band with everything stored for it: samples, raw files, imported history,
     /// derived rows, scores.
     func remove(_ band: Band) {
+        healthExport.dataWillBeDeleted(keepingBands: false)
         let id = band.id
         Vault.removeBandKey(id)
         try? context.delete(model: Sample.self, where: #Predicate { $0.bandID == id })
@@ -60,6 +61,7 @@ extension AppModel {
     /// Deletes every observation, raw file, imported day, derived row and score; bands, keys and
     /// webhooks stay.
     func deleteAllData() {
+        healthExport.dataWillBeDeleted(keepingBands: true)
         try? context.delete(model: Sample.self)
         try? context.delete(model: ActivityBlob.self)
         try? context.delete(model: ImportedDay.self)
