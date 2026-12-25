@@ -911,16 +911,6 @@
         }
       }
     },
-    "Setting alarms from Freeband hasn't been tried on a Smart Band 9 yet. Check each one on the band, and set a second alarm elsewhere when it matters.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband'den alarm kurmak henüz bir Smart Band 9'da denenmedi. Her birini bantta kontrol et; önemliyse başka bir yerde ikinci bir alarm kur."
-          }
-        }
-      }
-    },
     "Read the alarms again": {
       "localizations": {
         "tr": {

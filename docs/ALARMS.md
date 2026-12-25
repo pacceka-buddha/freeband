@@ -1,10 +1,10 @@
 # Alarms: list, add, change, turn on and off, delete
 
-What Freeband sends to read and change the alarms a band keeps, what it does with the answers, and what nobody has checked on a Smart Band 9 yet.
+What Freeband sends to read and change the alarms a band keeps, what it does with the answers, and what is still to be checked on a Smart Band 9.
 
 Marks: `[CODE]` read in a source, `[REPORTED]` seen by someone else on a device, `[MEASURED]` seen on a device with Freeband, `[UNVERIFIED]` inferred or not tried yet.
 
-**State on 2026-12-25: nothing in this file has been tried on a band with Freeband.** Until section 6 is done, an alarm made with Freeband must not be the only one that wakes someone.
+**State on 2026-12-25: list, add, on and off, and delete work on a Smart Band 9** (`M2345B1`, firmware 3.1.35, build 212), and the one alarm that was set vibrated. That was a single alarm, once, without smart wake. Repeats, chosen days and smart wake are not tried yet: section 6.
 
 ## 1. Sources
 
@@ -25,9 +25,9 @@ The envelope is the usual `Command{type 1, subtype 2, payload, status 100}` (`do
 |---|---|---|---|
 | 0 list | nothing: `08 11 10 00` | 17/0 with `1 list` | yes |
 | 1 add | `2 details` | 17/1 with `4 id` | yes |
-| 2 change | `3 alarm` (id and details) | 17/2 or 17/5, see 2.2 | yes, also for on and off |
+| 2 change | `3 alarm` (id and details) | 17/2 on a Band 9; 17/5 in some sources, see 2.2 | yes, also for on and off |
 | 3 delete one | most likely `4 id` | not known | no |
-| 4 delete several | `5 {1[] id}` | most likely 17/4 | yes, with one id |
+| 4 delete several | `5 {1[] id}` | 17/4 | yes, with one id |
 | 5 on or off | `3 alarm`, whole | most likely 17/5 | no |
 
 [CODE] subtypes: `PB wear_clock.proto:22-28`, `GB :70-73`. Payload fields: `PB wear_clock.proto:47-56`, `GB wear_clock.proto:7-18`. What is sent: `GB :440-536`, `:539`.
@@ -63,19 +63,21 @@ The envelope is the usual `Command{type 1, subtype 2, payload, status 100}` (`do
 - **Id**: the band gives it out, also for an added alarm.
   - `GB` takes ids to start at 1 (`wear_clock.proto:49`, `:554`).
   - [REPORTED] On a Band 10 (firmware 3.2.7) they start at 0, and a new alarm got the free number 1 between 0 and 2 (`GB#6596`, `GB#6597`).
+  - [MEASURED] On a Band 9 they start at 0 too: with one alarm, id 0, on the band, a new one got 1. After that one was deleted the other was still 0.
   - Freeband uses the ids exactly as the list gave them and expects nothing of them, 0 included.
 
 [REPORTED] A list from that Band 10, times left out by its author: `08 11 10 00 9A 01 2E 0A 2C  0A 10 08 02 12 0C …  0A 12 08 00 12 0E …  10 0A 18 01 20 01`. Two alarms, ids 2 and 0, room for 10. The details are 12 and 14 bytes long: the time and three more small fields, and a fourth one in the second. That fits time, mode, on and smart, plus the days, with no label. [UNVERIFIED]
 
 ### 2.2 What the band answers to a change
 
-- **Add**: 17/1 with the new id in field 4. [REPORTED] Band 10: `08 11 10 01 9A 01 02 20 01`, id 1 (`GB#6597`). `GB` waits for 17/1 as well (`:119-128`).
+- **Add**: 17/1 with the new id in field 4. [REPORTED] Band 10: `08 11 10 01 9A 01 02 20 01`, id 1 (`GB#6597`). [MEASURED] The same bytes from a Band 9, also for id 1. `GB` waits for 17/1 as well (`:119-128`).
 - **Change**: the sources don't agree.
   - `GB`'s notes say an edit "returns 17, 5" (`wear_clock.proto:12`), and two pull requests wait for 17/5 (`GB#6410`, `GB#6597`).
   - A third waits for 17/2 (`GB#6910`); its answers are made up in its tests.
   - `GB` itself waits for nothing: a 17/2 or 17/5 ends in "Unknown schedule command" (`:153`).
+  - [MEASURED] A Band 9 answers 17/2, also for on and off: `08 11 10 02 9a 01 02 20 01`, with 1 in field 4. The alarm's id was 1, so this doesn't tell whether field 4 is the id.
   - Freeband takes either one.
-- **Delete**: 17/4 in `GB#6410` and `GB#6910`; nobody shows the bytes. [UNVERIFIED]
+- **Delete**: 17/4 in `GB#6410` and `GB#6910`; nobody shows the bytes there. [MEASURED] A Band 9 answers with 17/4 and an empty payload: `08 11 10 04 9a 01 00`.
 - **Refused**: `status 100` other than 0 (`docs/WATCH-FACES.md` section 2 has the codes), or field 8 of the payload: 1 over the limit, 2 invalid id, 3 invalid data, 4 holidays not supported. [CODE] `PB wear_clock.proto:7-12, 55`
 
 A 17/2 or 17/5 that names another id is not the answer to the change. No source shows the band telling the phone on its own that an alarm changed; on a Band 10 nothing came after a delete on the band (`GB#6597`). So the list has to be read again.
@@ -88,7 +90,14 @@ Three people, no logs, `GB#4608` and `GB#4653`:
 - 2025-03-15: the alarms on the band and in Gadgetbridge don't match and don't affect each other.
 - 2025-03-22: no problems with alarms on a Band 9, same Gadgetbridge version or older.
 
-The issue is still open. 6:30 is what Gadgetbridge stores for an unused alarm (`GB#6410`), so its add did reach that band, and wrote defaults over what the user wanted. `GB#6410` names a cause: the app sends its stored alarms before it has read the band's. `GB#6597` names another: the band's ids are taken for the app's positions. Freeband stores no alarms, uses the band's ids, and writes nothing before it has read the list, so neither can happen. Whether that is all that was wrong on a Band 9 is not known. [UNVERIFIED]
+The issue is still open. 6:30 is what Gadgetbridge stores for an unused alarm (`GB#6410`), so its add did reach that band, and wrote defaults over what the user wanted. `GB#6410` names a cause: the app sends its stored alarms before it has read the band's. `GB#6597` names another: the band's ids are taken for the app's positions. Freeband stores no alarms, uses the band's ids, and writes nothing before it has read the list, so neither can happen. [MEASURED] With Freeband none of that happened on a Band 9: the alarm added was the alarm the band listed, and the one already there stayed as it was.
+
+[MEASURED] More from that run:
+
+- The list has room for 10, and 1 in both fields 3 and 4. There was no label in any alarm, and an alarm without one is taken.
+- An alarm that was on the band before had 0 in field 7, where Freeband writes 1 or 2. Freeband shows anything but 1 as smart wake off.
+- A "once" alarm stays in the list after it rang, turned off. Two minutes after its time it was still on, twelve minutes after it was off; when in between, and whether a snooze (10 minutes) has to do with it, was not seen.
+- About a minute after the alarm's time the band didn't answer 17/0 within 10 seconds; 13 seconds later, in a new session, it did. [UNVERIFIED] whether it doesn't answer while it rings, or another app on the same connection was the reason.
 
 ### 2.4 Smart wake
 
@@ -142,21 +151,23 @@ The hex of a list or a command has the alarm times in it, and a label if there i
 
 ## 6. To check on the device
 
-Reading first; nothing is written before the first two are right.
+Reading first; nothing is written before the first two are right. Ticked: checked with build 212 on 2026-12-25.
 
 - [ ] With at least two alarms made on the band (one with chosen days, one off): the page has the same ones, with the same days.
 - [ ] A change made on the band shows up after a pull to refresh.
-- [ ] The ids: from 0 or from 1, and what an alarm made later gets.
-- [ ] Fields 3 and 4 of the list, whether a label (6) comes, and whether smart (7) comes for every alarm.
-- [ ] How much room the band reports (field 2).
+- [x] The ids: from 0, and an alarm made later gets the next number.
+- [x] Fields 3 and 4 of the list are both 1, no label (6) comes, smart (7) comes for every alarm.
+- [x] How much room the band reports (field 2): 10.
 - [ ] What the list looks like with no alarm at all.
-- [ ] Add: is it on the band, does it ring at that minute, and is the answer 17/1 with an id?
-- [ ] Is an alarm taken without a label? If it is refused with status 4 or field 8 = 3, that is the first suspect.
-- [ ] Change: is the answer 17/2 or 17/5, and does it have an id?
-- [ ] On and off through 17/2.
-- [ ] Delete: the answer to 17/4, and whether the other alarms keep their ids.
-- [ ] Whether the list is already right one second after a change.
-- [ ] What becomes of a "once" alarm after it rang: off, or gone.
+- [x] Add: it is on the band, it vibrates, and the answer is 17/1 with an id.
+- [x] An alarm is taken without a label.
+- [x] Change: the answer is 17/2.
+- [ ] Whether field 4 of that answer is the id: change an alarm with another id than 1.
+- [x] On and off through 17/2.
+- [x] Delete: the answer is an empty 17/4, and the other alarm keeps its id.
+- [x] The list is already right one second after a change.
+- [x] What becomes of a "once" alarm after it rang: off.
+- [ ] Every day and chosen days: does it ring on the right days?
 - [ ] Smart wake: does the band show it as on for that alarm? Whether it wakes early takes a few nights to tell.
 - [ ] Whether the band takes 12-hour times from Freeband right: add one in the evening.
 
