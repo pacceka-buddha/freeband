@@ -57,6 +57,9 @@ cd ios/tests/health-export/migration && sh test.sh
 # Open-Meteo's answers and when weather is due: made-up answers, and what Python reads from them
 cd ios/tests/weather && python3 check.py make /tmp/weather-sample && swiftc ../../Freeband/Weather/*.swift main.swift -o /tmp/weather && /tmp/weather /tmp/weather-sample | python3 check.py check
 
+# rules for sessions, background syncs and the morning summary
+cd ios/tests/reliability && swiftc ../../Freeband/App/SessionPolicy.swift main.swift -o /tmp/session && /tmp/session
+
 # analytics
 cd ios/tests/analytics && swiftc ../../Freeband/Analytics/*.swift main.swift -o /tmp/an && /tmp/an
 

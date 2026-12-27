@@ -69,10 +69,18 @@ A sync used to run only with the app in front, and leaving the app stopped it. N
 - **Leaving the app.** A running sync, check or command finishes in the background: the app asks iOS for more time (a background task, about 30 s) and stops the session only when that runs out. Files that arrived are kept, the rest come with the next sync. Live HR still stops at once.
 - **Background refresh.** The app registers a background refresh task (`dev.cobanov.freeband.sync`, background mode `fetch`). iOS runs it when it chooses, more often for an app that is opened often; it is not a schedule. [iOS]
 - **The held session.** With Stay connected on, two Bluetooth events wake the app and start a sync: the held session opening (the band came back in range) and the band's state changing (`2/78`, `2/79`: put on, woke up, on the charger; [`CAPABILITIES.md`](CAPABILITIES.md) section 9.7). The sync pauses the hold like any other session.
+- **Any message from the band.** The two events above can stay away for hours, and iOS runs the refresh when it likes. So every message the band sends on the held session is also a chance to sync, while the app isn't on screen. A message wakes the app anyway; a check that finds nothing due costs next to nothing. Weather that is on its way to the band is finished first.
+  - A Smart Band 9 asked for weather (`10/3`) about every 15 minutes with weather on in Freeband [MEASURED] (`M2345B1`, firmware 3.1.35, 2026-12-26 and 27, afternoons). How often it sends something at night, or with weather off, is not known.
+  - Before this, one such request woke the app 69 minutes after the last sync and no sync started. Waits that day were up to 12 hours. Nothing was missing from the data. [MEASURED] same band, build 212, 2026-12-27
 - **How often.** Only when the last complete sync is over an hour old, and at most one attempt in 15 minutes, so a band that can't be synced (Mi Fitness holds it, out of range) isn't asked on every event.
-- **The log.** `background sync: <reason>`, with the reason `background refresh`, `held session opened` or `band state changed`.
+- **The morning summary.** Syncs can now run during the night, and a night read halfway must not become the day's summary, which is sent once. So it waits until the night looks over (`MorningSummaryPolicy`):
+  - at least 30 minutes since the end of the latest sleep that counts for today, and at least 100 steps since then;
+  - or 3 hours since that end, for someone who stays in bed;
+  - never while the band says the user is asleep (`2/79`). A Smart Band 9 sent no `2/79` in any log so far [MEASURED], so the rule can't rest on that alone.
+  - The check runs after each background sync, so the summary can come up to about an hour later than the rule allows. The three numbers are choices, not measured.
+- **The log.** `background sync: <reason>`, with the reason `background refresh`, `held session opened`, `band state changed` or `message from the band`. A refresh request that iOS turns down is logged with its error domain and code. A summary that waits is logged as `morning summary: waiting for the night to end`.
 
-Not checked on a band: whether a Band 10 sends `2/79` on an idle held session [UNVERIFIED], and how much of a sync fits in the time iOS gives [UNVERIFIED].
+Not checked on a band: whether a Band 10 sends `2/79` on an idle held session [UNVERIFIED], how much of a sync fits in the time iOS gives [UNVERIFIED], a full day with syncs started by the band's messages, what they cost in battery, and when the morning summary comes after them [UNVERIFIED].
 
 ## 5. Limits
 

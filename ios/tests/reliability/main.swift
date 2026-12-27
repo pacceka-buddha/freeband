@@ -58,4 +58,33 @@ for flags in 0..<16 {
         sharing: flags & 2 > 0 ? .unconfirmed : .authorized, foreground: flags & 4 > 0, busy: flags & 8 > 0)
     check(eligible == (flags == 7), "consent \(flags)")
 }
+let now = Date(timeIntervalSince1970: 1_800_000_000)
+func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-minutes * 60) }
+// Last sync and last attempt in minutes before now; nil: never.
+for (sync, attempt, due) in [(nil, nil, true), (59.9, nil, false), (60, 15, true), (69, nil, true), (69, 14.9, false),
+                             (nil, 14.9, false), (720, 16, true), (5, 720, false)] as [(Double?, Double?, Bool)] {
+    check(BackgroundSyncPolicy.isDue(lastSync: sync.map(ago), lastAttempt: attempt.map(ago) ?? .distantPast, now: now) == due,
+          "sync due \(sync ?? -1) \(attempt ?? -1)")
+}
+// A band that writes every 15 minutes through 24 hours: about one sync an hour, never two within one.
+var lastSync = ago(0), syncs = 0
+for minute in stride(from: 15.0, through: 1440, by: 15) {
+    let at = now.addingTimeInterval(minute * 60)
+    if BackgroundSyncPolicy.isDue(lastSync: lastSync, lastAttempt: lastSync, now: at) { lastSync = at; syncs += 1 }
+}
+check(syncs == 24, "hourly on the band's messages")
+// The same band when every sync fails: every 15 minutes at most.
+var attempts = 0, lastAttempt = Date.distantPast
+for minute in 0..<120 {
+    let at = now.addingTimeInterval(Double(minute) * 60)
+    if BackgroundSyncPolicy.isDue(lastSync: nil, lastAttempt: lastAttempt, now: at) { lastAttempt = at; attempts += 1 }
+}
+check(attempts == 8, "failing syncs are spaced out")
+// End of the sleep in minutes before now, steps since, what the band says: may the summary go out?
+for (end, steps, asleep, over) in [(5, 0, false, false), (29.9, 5000, false, false), (30, 100, false, true), (30, 99, false, false),
+                                   (90, 40, false, false), (179, 0, false, false), (180, 0, false, true), (-1, 900, false, false),
+                                   (45, 900, true, false), (600, 900, true, false), (nil, 0, false, true)] as [(Double?, Int, Bool, Bool)] {
+    check(MorningSummaryPolicy.nightIsOver(sleepEnd: end.map(ago), stepsSince: steps, asleep: asleep, now: now) == over,
+          "night over \(end ?? -1) \(steps) \(asleep)")
+}
 print("PASS", checks)
