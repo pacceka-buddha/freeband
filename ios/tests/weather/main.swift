@@ -10,11 +10,22 @@ func time(_ date: Date?) -> Any {
 }
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 var answers: [String: Any] = [:]
+let plain = try! OpenMeteo.report(Data(contentsOf: folder.appendingPathComponent("plain.json")), fetchedAt: Date(timeIntervalSince1970: 1_798_196_879))
+func index(_ value: Int?) -> Any { if let value { return value }; return NSNull() }
 for file in try! FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
     let data = try! Data(contentsOf: file), name = file.deletingPathExtension().lastPathComponent
     if name.hasPrefix("cities") {
         do {
             answers[name] = try OpenMeteo.cities(data).map { [$0.id, $0.name, $0.region, $0.latitude, $0.longitude] as [Any] }
+        } catch { answers[name] = "\(error)" }
+        continue
+    }
+    if name.hasPrefix("air") {
+        do {
+            let report = plain.adding(try OpenMeteo.airQuality(data))
+            let kept = try JSONDecoder().decode(WeatherReport.self, from: JSONEncoder().encode(report))
+            answers[name] = [index(report.now.airQuality), report.hours.map { index($0.airQuality) },
+                             report.days.map { index($0.airQuality) }, kept == report] as [Any]
         } catch { answers[name] = "\(error)" }
         continue
     }
@@ -49,6 +60,7 @@ let out: [String: Any] = [
     "answers": answers,
     "forecast_url": OpenMeteo.forecastURL(city).absoluteString,
     "forecast_url_zero": OpenMeteo.forecastURL(equator).absoluteString,
+    "air_url": OpenMeteo.airQualityURL(city).absoluteString,
     "search_urls": ["  Reykjavik ", "São Paulo", "a&b=c+d#e/f?", "Ağrı", "x", " ", ""].map { OpenMeteo.searchURL($0)?.absoluteString ?? "nil" },
     "sky": (-1...100).map { OpenMeteo.sky($0).map { "\($0)" } ?? "nil" },
     // never sent; 49 and 51 minutes; a clock set back; tried 14 and 16 minutes ago

@@ -656,6 +656,10 @@ func coldDay(_ n: Int) -> WeatherReport.Day {
 /// Nine days from yesterday on, no sun on the first four, and 24 hours: more than may be sent.
 let coldNow = WeatherReport.Now(temperature: -12.5, code: 73, humidity: 80.6, windSpeed: 9.4, windDirection: 359.6, uv: 0)
 let cold = WeatherReport(fetchedAt: noon, now: coldNow, hours: (0..<24).map(coldHour), days: (0..<9).map(coldDay))
+/// The same with air quality for now, the first hours and the days from today, one of each missing.
+let aired = cold.adding(AirQuality(now: 151, hours: Dictionary(uniqueKeysWithValues: [(0, 0), (1, 50), (2, 51), (3, 101), (4, 201), (5, 301)]
+                                       .map { (Int(noon.timeIntervalSince1970) + $0.0 * 3600, $0.1) }),
+                                   days: [20_812: 100, 20_813: 150, 20_814: 200, 20_815: 300]))
 /// The band's answer in the weather's field, or without a payload.
 func weatherReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
     var weather = PBWriter(), command = PBWriter()
@@ -727,6 +731,8 @@ let weatherVectors: [String: Any] = [
     "weather_daily": hex(MiWeather.daily(cold, tromso, zone: utc)),
     "weather_daily_istanbul": hex(MiWeather.daily(cold, tromso, zone: istanbul)),
     "weather_hourly": hex(MiWeather.hourly(cold, tromso, zone: utc)),
+    "weather_air": [MiWeather.current(aired, tromso, zone: utc), MiWeather.daily(aired, tromso, zone: utc),
+                    MiWeather.hourly(aired, tromso, zone: utc)].map { hex($0) },
     "weather_settings": [false, true].map { hex(MiWeather.settings(fahrenheit: $0)) },
     "weather_add": hex(MiWeather.add(MiWeather.place(tromso))),
     "weather_conditions": (0...99).map { MiWeather.condition($0) },

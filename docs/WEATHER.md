@@ -14,7 +14,8 @@ Marks: `[CODE]` read in a source, `[REPORTED]` seen by someone else on a device,
 | `PB` | AstroBox-NG-Module-Pb at `03a9201`, `protos/xiaomi/` |
 | `GB#1234` | an issue or pull request of Gadgetbridge on Codeberg |
 | `MI` | Xiaomi's support pages, `mi.com/.../support/faq/details/KA-…` |
-| `OM` | Open-Meteo's pages and answers, read on 2026-12-25 |
+| `OM` | Open-Meteo's pages and answers, read on 2026-12-25; the air quality pages on 2026-12-29 |
+| `EPA` | airnow.gov/aqi/aqi-basics, read on 2026-12-29 |
 
 AstroBox's Core and `band9-rust-ios` don't use weather. The Mi Fitness notes (`docs/MIFITNESS-2026-11-13.md`) only name type 10; its weather code has not been read.
 
@@ -117,7 +118,7 @@ With status 1 to 10/5, steps 2 to 4 are only "add the city".
 
 - The city's code is `accu:` and its number at GeoNames, so the same city always has the same code.
 - `is the current location` is false: the user picked the city.
-- Air quality is sent as `{"Unknown", 0}`, the form that is known to work on a Band 9. `PB` marks the field as required, so leaving it out could make the band drop the message. Real values would need a second Open-Meteo service with its own credit line. [UNVERIFIED]
+- Air quality is the US index with the name of its category (section 4.1). Where there is none, it is sent as `{"Unknown", 0}`, the form that is known to work on a Band 9. `PB` marks the field as required, so leaving it out could make the band drop the message. [UNVERIFIED]
 - Pressure is left out: it is optional, and the Band 9's weather app doesn't list it.
 
 ## 4. Where the weather comes from
@@ -158,6 +159,30 @@ Open-Meteo's weather codes (WMO), and what the band gets. [UNVERIFIED] on a band
 | 96, 99 thunderstorm with hail | 5 |
 
 A code that isn't in Open-Meteo's table makes the answer unreadable rather than a wrong picture.
+
+### 4.1 Air quality
+
+A second service of Open-Meteo, also without account or key. [CODE] `OM /en/docs/air-quality-api`, `/en/terms`, `/en/licence`
+
+`GET https://air-quality-api.open-meteo.com/v1/air-quality` with the same rounded coordinates, `current=us_aqi`, `hourly=us_aqi`, `past_days=1`, `forecast_days=7`, `timezone=auto` and `timeformat=unixtime`.
+
+- **Data:** Copernicus Atmosphere Monitoring Service (CAMS), the European forecast (11 km) and the global one (45 km). The page asks for credit to the CAMS ENSEMBLE data provider and to Open-Meteo; the Weather page has both.
+- **No daily value.** There are only hours. Freeband gives a day the highest of its hours in the city, and only when at least 12 of them have a value.
+- **The forecast is shorter than the weather's.** Asked for seven days, an answer for Berlin on 2026-12-29 had values up to five days ahead and nothing after. Those days get "Unknown".
+- Hours start at the same moments as the forecast's, also in a zone with half an hour (seen for UTC+5:30).
+
+**The scale** is the US index, 0 to 500. It is the one with the familiar range: the European one is 0 to 100 and more, and a band reading it as the usual index would make bad air look good. [UNVERIFIED] what scale the band's own colours assume. The names are the EPA's categories: [CODE] `EPA`
+
+| Index | Sent as |
+|---|---|
+| 0–50 | Good |
+| 51–100 | Moderate |
+| 101–150 | Unhealthy for some (the EPA's "Unhealthy for Sensitive Groups", shortened for the screen) |
+| 151–200 | Unhealthy |
+| 201–300 | Very unhealthy |
+| 301 and more | Hazardous |
+
+Weather never waits for it to work: when the air quality can't be had, the forecast goes out with "Unknown", and the log says `weather: no air quality`.
 
 ## 5. When it is refreshed
 
@@ -212,12 +237,12 @@ Smart Band 9, weather app and a watch face with weather, against the Weather pag
 - [ ] A second city: the first one Freeband added is gone from the band.
 - [ ] After midnight without a sync: whether the band still shows weather.
 - [ ] Stay connected: whether opening the weather app on the band makes a 10/3 line in the log.
-- [ ] "AQI 0 Unknown": how much it disturbs.
+- [ ] Air quality: the number of the Weather page on the band, with the category's name, now and on the coming days. Whether a long name fits.
 
 ## 8. Not done
 
 - "Use my location" instead of a city. It needs the location permission, which the city list makes unnecessary.
-- Air quality, warnings, more than one city.
+- Warnings, more than one city.
 - Other models. The messages are the same in `GB`, but `Band.supportsWeather` is true only for the Smart Band 9, the model this will be tested on.
 
 ## 9. Tests

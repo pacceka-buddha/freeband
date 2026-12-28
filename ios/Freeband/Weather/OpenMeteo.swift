@@ -24,6 +24,16 @@ enum OpenMeteo {
         ])
     }
 
+    /// Another service of Open-Meteo, with the same rounded coordinates. Seven days is its most,
+    /// and yesterday is asked for as in the forecast.
+    static func airQualityURL(_ city: WeatherCity) -> URL {
+        url("https://air-quality-api.open-meteo.com/v1/air-quality", [
+            ("latitude", degrees(city.latitude)), ("longitude", degrees(city.longitude)),
+            ("current", "us_aqi"), ("hourly", "us_aqi"), ("past_days", "1"), ("forecast_days", "7"),
+            ("timezone", "auto"), ("timeformat", "unixtime"),
+        ])
+    }
+
     /// nil when the text is too short to search for. The names come back in English: asking for the
     /// app's language would tell something about the user.
     static func searchURL(_ text: String) -> URL? {
@@ -114,6 +124,36 @@ enum OpenMeteo {
               directions.allSatisfy({ (0...360).contains($0) }), (0...100).contains(now.humidity), (0...30).contains(now.uv),
               codes.allSatisfy({ sky($0) != nil }) else { throw Failure.unreadable }
         return WeatherReport(fetchedAt: fetchedAt, now: now, hours: hours, days: days)
+    }
+
+    private struct Air: Decodable {
+        struct Current: Decodable { let us_aqi: Double? }
+        struct Hourly: Decodable {
+            let time: [Double]
+            let us_aqi: [Double?]
+        }
+        let utc_offset_seconds: Double
+        let current: Current
+        let hourly: Hourly
+    }
+
+    /// A day counts when at least this many of its hours have a value: the forecast ends in the
+    /// middle of a day, and a night alone says little about one.
+    static let airQualityHours = 12
+
+    static func airQuality(_ data: Data) throws -> AirQuality {
+        guard let answer = try? JSONDecoder().decode(Air.self, from: data),
+              answer.hourly.time.count == answer.hourly.us_aqi.count else { throw Failure.unreadable }
+        func index(_ value: Double?) -> Int? { value.flatMap { (0...999).contains($0) ? Int($0.rounded()) : nil } }
+        var hours: [Int: Int] = [:]
+        var days: [Int: [Int]] = [:]
+        for (time, value) in zip(answer.hourly.time, answer.hourly.us_aqi) {
+            guard let value = index(value), abs(time) < 1e11 else { continue }
+            hours[Int(time)] = value
+            days[Int(((time + answer.utc_offset_seconds) / 86_400).rounded(.down)), default: []].append(value)
+        }
+        return AirQuality(now: index(answer.current.us_aqi), hours: hours,
+                          days: days.compactMapValues { $0.count >= airQualityHours ? $0.max() : nil })
     }
 
     private struct Search: Decodable {
