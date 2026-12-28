@@ -26,7 +26,8 @@ struct HealthExportSource: Sendable {
     enum Failure: Error { case ledger }
 
     /// Bump when the same rows yield other samples: every day is then looked at again.
-    private static let version = 1
+    /// 3: active calories by the minute, in place of one sample a day (2 is the step rule of issue 9).
+    private static let version = 3
 
     /// The kinds an activity file (type 0) says something about, by its subtype and detail type.
     private static func kinds(ofFile subtype: Int, _ detail: Int) -> [HealthExportKind] {
@@ -259,21 +260,18 @@ struct HealthExportSource: Sendable {
                 let start = key.start(offsetMinutes: offset), end = Self.end(key, offset)
                 let read = total.map { fetched[$0.sourceFileID] ?? imports[day]?.importedAt ?? $0.updatedAt } ?? end
                 for s in HealthExportMapping.steps(series, total: total?.steps, start: start, end: min(end, read), namespace: ns) { add(s) }
-                own([.steps], start, day, offset)
+                for s in HealthExportMapping.activeEnergy(series, total: total?.activeCalories, start: start, end: min(end, read),
+                                                          namespace: ns) { add(s) }
+                own([.steps, .activeEnergy], start, day, offset)
             }
             if let total {
                 let key = DayKey(index: day)
                 let start = key.start(offsetMinutes: total.tzOffsetMinutes), end = Self.end(key, total.tzOffsetMinutes)
                 let until = min(end, fetched[total.sourceFileID] ?? imports[day]?.importedAt ?? total.updatedAt)
-                if until.timeIntervalSince(start) >= 1 {
-                    if let energy = total.activeCalories, energy > 0 {
-                        add(.init(namespace: ns, kind: .activeEnergy, start: start, end: until, value: energy))
-                    }
-                    if let rate = ValidRange.hr(total.hrResting) {
-                        add(.init(namespace: ns, kind: .restingHeartRate, start: start, end: until, value: rate))
-                    }
+                if until.timeIntervalSince(start) >= 1, let rate = ValidRange.hr(total.hrResting) {
+                    add(.init(namespace: ns, kind: .restingHeartRate, start: start, end: until, value: rate))
                 }
-                own([.activeEnergy, .restingHeartRate], start, day, total.tzOffsetMinutes)
+                own([.restingHeartRate], start, day, total.tzOffsetMinutes)
             }
         }
         for day in exported {
