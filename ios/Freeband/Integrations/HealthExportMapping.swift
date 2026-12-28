@@ -33,6 +33,37 @@ enum HealthExportMapping {
         return samples
     }
 
+    /// The day's active calories: one sample a minute that has some. What the day's own total has
+    /// beyond the minutes goes over the longest stretch without any record (without minutes, the
+    /// whole day), where those minutes got lost; with a record for every minute there is no such
+    /// place, and it is left out. Minutes that add up to more than the total stay as measured
+    /// (docs/APPLE-HEALTH.md, section 1). `end`: when the total was read, or the day's end.
+    static func activeEnergy(_ series: MinuteSeries?, total: Int?, start: Date, end: Date, namespace: UUID) -> [HealthExportSample] {
+        let elapsed = min(max(Int((end.timeIntervalSince(start) / 60).rounded(.up)), 0), MinuteSeries.slots)
+        var samples: [HealthExportSample] = []
+        var sum = 0
+        var gap = 0 ..< 0, open = 0
+        for minute in 0 ..< MinuteSeries.slots {
+            if let series, series.hasRecord(minute) {
+                open = minute + 1
+                guard let energy = series.kcal[minute], energy > 0 else { continue }
+                sum += energy
+                let time = start.addingTimeInterval(TimeInterval(minute * 60))
+                samples.append(.init(namespace: namespace, kind: .activeEnergy, start: time, end: time.addingTimeInterval(60), value: energy))
+            } else if minute < elapsed, minute + 1 - open > gap.count {
+                gap = open ..< minute + 1
+            }
+        }
+        if let total, total > sum, !gap.isEmpty {
+            let from = start.addingTimeInterval(TimeInterval(gap.lowerBound * 60))
+            let to = min(start.addingTimeInterval(TimeInterval(gap.upperBound * 60)), end)
+            if to.timeIntervalSince(from) >= 1 {
+                samples.append(.init(namespace: namespace, kind: .activeEnergy, start: from, end: to, value: total - sum))
+            }
+        }
+        return samples
+    }
+
     /// Heart rate and blood oxygen, one a minute.
     static func readings(_ series: MinuteSeries, namespace: UUID) -> [HealthExportSample] {
         var samples: [HealthExportSample] = []
