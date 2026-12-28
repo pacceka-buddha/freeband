@@ -137,7 +137,7 @@ func importedDay(_ n: Int) -> ImportedDayDraft {
 /// Counted from the days themselves, not from what the export does.
 let stepTotal = (0 ..< importedCount).map { importedDay($0).records.summary!.steps! - ($0 % 50 == 24 ? 37 : 0) }.reduce(0, +)
 let expectedCounts: [HealthExportKind: Int] = [
-    .steps: importedCount * 75 + importedCount / 50, .heartRate: importedCount * 336, .activeEnergy: importedCount * 76,
+    .steps: importedCount * 75 + importedCount / 50, .heartRate: importedCount * 336, .activeEnergy: importedCount * 75,
     .restingHeartRate: importedCount, .sleep: importedCount / 10 * 9 * 5 + importedCount / 10,
 ]
 
@@ -258,8 +258,8 @@ let expectedCounts: [HealthExportKind: Int] = [
         check("every kind has as many entries as the days have", counts(health) == expectedCounts, "\(counts(health))")
         check("no time is covered twice", overlaps(health) == 0, "\(overlaps(health))")
         check("the steps of every day add up", sum(health, .steps) == stepTotal, "\(sum(health, .steps)) \(stepTotal)")
-        let energyTotal = (0 ..< importedCount).map { 300 + $0 % 40 }.reduce(0, +)
-        check("and the active calories", sum(health, .activeEnergy) == energyTotal, "\(sum(health, .activeEnergy)) \(energyTotal)")
+        // 75 minutes of 3 a day; the day's own total is higher, and that is not written.
+        check("and the active calories are the minutes'", sum(health, .activeEnergy) == importedCount * 225, "\(sum(health, .activeEnergy))")
         check("and of one day whose minutes have fewer", sum(health, .steps, firstDay.adding(days: 49)) == importedDay(49).records.summary!.steps!)
         check("a few steps without a minute stay out", sum(health, .steps, firstDay.adding(days: 24)) == importedDay(24).records.summary!.steps! - 37)
         let versions = Dictionary(grouping: health.sent, by: \.id).mapValues { Set($0.map(\.version)).count }
@@ -380,10 +380,7 @@ let expectedCounts: [HealthExportKind: Int] = [
         try context.save()
         await again(s)
         let gone = Set(before.keys).subtracting(health.objects.keys)
-        // Two: the step's minute, and the rest of the day's calories, which starts after the last record.
-        check("with the import removed, only what the band changed goes",
-              gone.count == 2 && health.objects.count == before.count
-              && gone.allSatisfy { DayKey(date: before[$0]!.end, offsetMinutes: tz) == firstDay.adding(days: 3) }, "\(gone.count)")
+        check("with the import removed, only what the band changed goes", gone.count == 1 && health.objects.count == before.count, "\(gone.count)")
     }
 
     // MARK: a few days of the band's own
@@ -398,14 +395,14 @@ let expectedCounts: [HealthExportKind: Int] = [
         let health = FakeHealth(), s = service(c, health)
         await s.enable()
         await settle(s)
-        check("the band's days are written", counts(health) == [.steps: 2, .heartRate: 2, .activeEnergy: 1, .restingHeartRate: 1], "\(counts(health))")
+        check("the band's days are written", counts(health) == [.steps: 2, .heartRate: 2, .restingHeartRate: 1], "\(counts(health))")
 
-        // Minute values arrive for a day that had only its total.
+        // Minute values arrive for a day that had only its total: nothing was written for that.
         edit(row) { $0.kcal[600] = 5; $0.kcal[601] = 6 }
         try context.save()
         await again(s)
-        check("calories by the minute take the place of one sample",
-              counts(health)[.activeEnergy] == 3 && sum(health, .activeEnergy) == 200 && overlaps(health) == 0, "\(counts(health))")
+        check("calories are written by the minute only",
+              counts(health)[.activeEnergy] == 2 && sum(health, .activeEnergy) == 11 && overlaps(health) == 0, "\(counts(health))")
 
         // A live reading, then the band's record of the same minute.
         context.insert(Sample(bandID: band.id, draft: SampleDraft(kind: "live", ts: moment(day, 800).addingTimeInterval(20), heartRate: 101)))
