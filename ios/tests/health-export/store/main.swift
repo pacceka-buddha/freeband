@@ -111,7 +111,7 @@ func moment(_ day: DayKey, _ minute: Int) -> Date { day.start(offsetMinutes: tz)
 func importedDay(_ n: Int) -> ImportedDayDraft {
     let day = firstDay.adding(days: n)
     var s = MinuteSeries(day: day, tzOffsetMinutes: tz)
-    for m in 0 ..< 75 { s.steps[480 + m * 9] = 1 + (n + m) % 90 }
+    for m in 0 ..< 75 { s.steps[480 + m * 9] = 1 + (n + m) % 90; s.kcal[480 + m * 9] = 3 }
     for m in 0 ..< 335 { s.heartRate[m * 4] = 50 + (n * 7 + m) % 80 }
     let bed = moment(day, -60), wake = moment(day, 390)
     let stages: [(Int, StageKind)] = n % 10 == 9 ? [] : [(120, .light), (90, .deep), (10, .awake), (60, .rem), (170, .light)]
@@ -130,14 +130,14 @@ func importedDay(_ n: Int) -> ImportedDayDraft {
                                  spo2IntervalSeconds: 60, spo2Values: [], wakeCount: 1, sleepQuality: nil, isNap: false, rr: [])]
     records.readings = [ManualReadingDraft(sourceFileID: ImportSource.readingID("heart_rate", moment(day, 1001)), ts: moment(day, 1001), day: day,
                                            kind: "heart_rate", value: 88)]
-    return ImportedDayDraft(day: day, tzOffsetMinutes: tz, steps: Packed.pack16(s.steps), distance: Data(), kcal: Data(),
+    return ImportedDayDraft(day: day, tzOffsetMinutes: tz, steps: Packed.pack16(s.steps), distance: Data(), kcal: Packed.pack8(s.kcal),
                             heartRate: Packed.pack8(s.heartRate), records: records)
 }
 
 /// Counted from the days themselves, not from what the export does.
 let stepTotal = (0 ..< importedCount).map { importedDay($0).records.summary!.steps! - ($0 % 50 == 24 ? 37 : 0) }.reduce(0, +)
 let expectedCounts: [HealthExportKind: Int] = [
-    .steps: importedCount * 75 + importedCount / 50, .heartRate: importedCount * 336, .activeEnergy: importedCount,
+    .steps: importedCount * 75 + importedCount / 50, .heartRate: importedCount * 336, .activeEnergy: importedCount * 76,
     .restingHeartRate: importedCount, .sleep: importedCount / 10 * 9 * 5 + importedCount / 10,
 ]
 
@@ -258,6 +258,8 @@ let expectedCounts: [HealthExportKind: Int] = [
         check("every kind has as many entries as the days have", counts(health) == expectedCounts, "\(counts(health))")
         check("no time is covered twice", overlaps(health) == 0, "\(overlaps(health))")
         check("the steps of every day add up", sum(health, .steps) == stepTotal, "\(sum(health, .steps)) \(stepTotal)")
+        let energyTotal = (0 ..< importedCount).map { 300 + $0 % 40 }.reduce(0, +)
+        check("and the active calories", sum(health, .activeEnergy) == energyTotal, "\(sum(health, .activeEnergy)) \(energyTotal)")
         check("and of one day whose minutes have fewer", sum(health, .steps, firstDay.adding(days: 49)) == importedDay(49).records.summary!.steps!)
         check("a few steps without a minute stay out", sum(health, .steps, firstDay.adding(days: 24)) == importedDay(24).records.summary!.steps! - 37)
         let versions = Dictionary(grouping: health.sent, by: \.id).mapValues { Set($0.map(\.version)).count }
@@ -394,6 +396,13 @@ let expectedCounts: [HealthExportKind: Int] = [
         await s.enable()
         await settle(s)
         check("the band's days are written", counts(health) == [.steps: 2, .heartRate: 2, .activeEnergy: 1, .restingHeartRate: 1], "\(counts(health))")
+
+        // Minute values arrive for a day that had only its total.
+        edit(row) { $0.kcal[600] = 5; $0.kcal[601] = 6 }
+        try context.save()
+        await again(s)
+        check("calories by the minute take the place of one sample",
+              counts(health)[.activeEnergy] == 3 && sum(health, .activeEnergy) == 200 && overlaps(health) == 0, "\(counts(health))")
 
         // A live reading, then the band's record of the same minute.
         context.insert(Sample(bandID: band.id, draft: SampleDraft(kind: "live", ts: moment(day, 800).addingTimeInterval(20), heartRate: 101)))
