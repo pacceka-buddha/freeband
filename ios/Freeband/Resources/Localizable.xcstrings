@@ -7379,6 +7379,26 @@
         }
       }
     },
+    "Air quality index %lld": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava kalitesi indeksi %lld"
+          }
+        }
+      }
+    },
+    "Air quality: US index from [CAMS ENSEMBLE data](https://atmosphere.copernicus.eu/) through [Open-Meteo.com](https://open-meteo.com/).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hava kalitesi: [Open-Meteo.com](https://open-meteo.com/) üzerinden [CAMS ENSEMBLE verilerinden](https://atmosphere.copernicus.eu/) ABD indeksi."
+          }
+        }
+      }
+    },
     "Nothing sent yet": {
       "localizations": {
         "tr": {

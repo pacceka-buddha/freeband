@@ -35,6 +35,42 @@ def changed(path, value, **more):
     return answer
 
 
+def air(offset=0):
+    """Six days from yesterday on; the last one has too few hours to count."""
+    start = MIDNIGHT - 86400 - offset
+    times = [start + n * 3600 for n in range(192)]
+    values = [20 + (n * 7) % 190 if n < 24 * 5 + 11 else None for n in range(192)]
+    values[30] = None
+    return {"utc_offset_seconds": offset, "current": {"time": MIDNIGHT + 39600, "us_aqi": 151.4},
+            "hourly": {"time": times, "us_aqi": values}}
+
+
+def expected_air(answer):
+    """What the plain forecast has once this air quality is added to it."""
+    forecast_answer = GOOD["plain"]
+    hourly = dict(zip(answer["hourly"]["time"], answer["hourly"]["us_aqi"]))
+    by_day = {}
+    for t, value in hourly.items():
+        if value is not None and 0 <= value <= 999: by_day.setdefault((t + answer["utc_offset_seconds"]) // 86400, []).append(round(value))
+    report = expected(forecast_answer)
+    now = answer["current"]["us_aqi"]
+    hours = [round(hourly[row[0]]) if hourly.get(row[0]) is not None and 0 <= hourly[row[0]] <= 999 else None for row in report["hours"]]
+    days = [max(by_day[day[0]]) if len(by_day.get(day[0], [])) >= 12 else None for day in report["days"]]
+    return [None if now is None or not 0 <= now <= 999 else round(now), hours, days, True]
+
+
+def air_changed(path, value):
+    answer = air()
+    at = answer
+    for key in path[:-1]: at = at[key]
+    at[path[-1]] = value
+    return answer
+
+
+AIR = {"air": air(), "air_no_now": air_changed(["current", "us_aqi"], None), "air_wild": air_changed(["current", "us_aqi"], 1e300),
+       "air_wild_hour": air_changed(["hourly", "us_aqi", 36], -5)}
+AIR_BAD = {"air_short": air_changed(["hourly", "us_aqi"], [1]), "air_error": {"error": True, "reason": "x"}}
+
 PLACES = {"results": [
     {"id": 3413829, "name": "Reykjavík", "latitude": 64.13548, "longitude": -21.89541, "country": "Iceland", "admin1": "Capital Region", "population": 118918},
     {"id": 1, "name": "Singapore", "latitude": 1.28967, "longitude": 103.85007, "country": "Singapore"},
@@ -119,7 +155,7 @@ def make(folder):
     os.makedirs(folder, exist_ok=True)
     for name in os.listdir(folder):
         if name.endswith(".json"): os.remove(os.path.join(folder, name))
-    for name, answer in (GOOD | BAD | CITIES).items():
+    for name, answer in (GOOD | BAD | CITIES | AIR | AIR_BAD).items():
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as f: json.dump(answer, f, ensure_ascii=False)
     for name, text in RAW.items():
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as f: f.write(text)
@@ -132,11 +168,16 @@ def check():
     want |= {f"answer {name}": "unreadable" for name in list(BAD) + list(RAW) + ["cities_error", "cities_broken"]}
     want["answer cities"] = [[3413829, "Reykjavík", "Capital Region, Iceland", 64.14, -21.9], [1, "Singapore", "", 1.29, 103.85], [2, "Nowhere", "", 0, 10]]
     want["answer cities_none"] = []
+    want |= {f"answer {name}": expected_air(answer) for name, answer in AIR.items()}
+    want |= {f"answer {name}": "unreadable" for name in AIR_BAD}
     seen = {f"answer {name}": answer for name, answer in answers.items()}
-    seen |= {"forecast url": asked(got["forecast_url"]), "forecast url, zero": asked(got["forecast_url_zero"]),
+    seen |= {"air url": asked(got["air_url"]), "forecast url": asked(got["forecast_url"]), "forecast url, zero": asked(got["forecast_url_zero"]),
              "search urls": [url if url == "nil" else asked(url) for url in got["search_urls"]],
              "sky": got["sky"], "due": got["due"], "request": got["request"], "good": got["good"]}
     want |= {
+        "air url": ["https://air-quality-api.open-meteo.com/v1/air-quality", {
+            "latitude": "64.14", "longitude": "-21.90", "current": "us_aqi", "hourly": "us_aqi", "past_days": "1",
+            "forecast_days": "7", "timezone": "auto", "timeformat": "unixtime"}, ""],
         "forecast url": forecast_question("64.14", "-21.90"),
         "forecast url, zero": forecast_question("0.00", "0.01"),
         "search urls": [search_question(name) for name in ("Reykjavik", "São Paulo", "a&b=c+d#e/f?", "Ağrı")] + ["nil"] * 3,

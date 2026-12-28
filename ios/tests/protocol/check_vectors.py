@@ -309,20 +309,28 @@ BAND = {0: 0, 1: 0, 2: 1, 3: 2, 45: 18, 48: 18, 51: 7, 53: 7, 55: 7, 56: 19, 57:
 NO_AIR, NOON, MIDNIGHT = wvalue("Unknown", 0), datetime(2026, 12, 25, 11, 7, 59, tzinfo=timezone.utc), datetime(2026, 12, 25, tzinfo=timezone.utc)
 CITY, OLD, THEIRS = ("accu:3133895", "Tromsø"), ("accu:323786", "Ankara"), ("accu:7", "Oslo")
 def meta(hours): return f_bytes(1, stamp(NOON, hours).encode()) + f_bytes(2, b"") + f_bytes(3, CITY[1].encode()) + f_bytes(4, CITY[0].encode()) + f_varint(5, 0)
-def w_current(hours):
+def air(n):
+    """The band's pair for an index: the category's name and the number."""
+    if n is None: return NO_AIR
+    name = next((name for end, name in ((50, "Good"), (100, "Moderate"), (150, "Unhealthy for some"), (200, "Unhealthy"),
+                                        (300, "Very unhealthy")) if n <= end), "Hazardous")
+    return wvalue(name, n)
+def w_current(hours, aqi=None):
     return wcmd(0, f_bytes(1, f_bytes(1, meta(hours)) + f_varint(2, 15) + f_bytes(3, wvalue("℃", -13)) + f_bytes(4, wvalue("%", 81))
-        + f_bytes(5, wvalue("0", 5)) + f_bytes(6, wvalue("", 0)) + f_bytes(7, NO_AIR) + f_bytes(8, b"")))
+        + f_bytes(5, wvalue("0", 5)) + f_bytes(6, wvalue("", 0)) + f_bytes(7, air(aqi)) + f_bytes(8, b"")))
 def w_forecast(sub, hours, entries): return wcmd(sub, f_bytes(2, f_bytes(1, meta(hours)) + f_bytes(2, b"".join(f_bytes(1, e) for e in entries))))
-def w_daily(hours):
+def w_daily(hours, aqi={}):
     entries = []
     for n in range(1, 8):  # today is the second of the nine; seven at most
         sky, day = BAND[[0, 71, 1, 2, 45, 63, 95, 99, 3][n]], MIDNIGHT + timedelta(days=n - 1)
         sun = ["", ""] if n < 4 else [stamp(day + timedelta(seconds=s), hours) for s in (36000, 40000)]
-        entries.append(f_bytes(1, NO_AIR) + f_bytes(2, wrange(sky, sky)) + f_bytes(3, wrange(whole(2.4 - n), whole(-3.5 - n * 10))) + f_bytes(4, "℃".encode())
+        entries.append(f_bytes(1, air(aqi.get(n))) + f_bytes(2, wrange(sky, sky)) + f_bytes(3, wrange(whole(2.4 - n), whole(-3.5 - n * 10))) + f_bytes(4, "℃".encode())
             + f_bytes(5, f_bytes(1, sun[0].encode()) + f_bytes(2, sun[1].encode())))
     return w_forecast(1, hours, entries)
-W_HOURLY = w_forecast(2, 0, [f_bytes(1, NO_AIR) + f_bytes(2, wrange(0, 13 if n % 2 else 2)) + f_bytes(3, wrange(0, whole(1.5 - n))) + f_bytes(4, "℃".encode())
-    + f_bytes(6, wvalue(str(n * 15), beaufort(n))) for n in range(23)])
+def w_hourly(aqi=()):
+    return w_forecast(2, 0, [f_bytes(1, air(aqi[n] if n < len(aqi) else None)) + f_bytes(2, wrange(0, 13 if n % 2 else 2)) + f_bytes(3, wrange(0, whole(1.5 - n)))
+        + f_bytes(4, "℃".encode()) + f_bytes(6, wvalue(str(n * 15), beaufort(n))) for n in range(23)])
+W_HOURLY = w_hourly()
 
 def place(p): return f_bytes(1, p[0].encode()) + f_bytes(2, p[1].encode()) + (f_varint(9, 5) if p is THEIRS else b"")
 def listed(*places): return f_bytes(4, b"".join(f_bytes(1, place(p)) for p in places))
@@ -338,6 +346,7 @@ want.update({
     "weather_daily": w_daily(0).hex(),
     "weather_daily_istanbul": w_daily(3).hex(),
     "weather_hourly": W_HOURLY.hex(),
+    "weather_air": [w_current(0, 151).hex(), w_daily(0, {1: 100, 2: 150, 3: 200, 4: 300}).hex(), w_hourly([0, 50, 51, 101, 201, 301]).hex()],
     "weather_settings": ["080a100a620432020801", "080a100a620432020802"],
     "weather_add": W_ADD[:-2],
     "weather_conditions": [BAND.get(n, 2) for n in range(100)],

@@ -80,7 +80,7 @@ enum MiWeather {
             current.message(4, value("%", whole(report.now.humidity)))
             current.message(5, wind(report.now.windSpeed, report.now.windDirection))
             current.message(6, value("", whole(report.now.uv)))
-            current.message(7, noAirQuality)
+            current.message(7, airQuality(report.now.airQuality))
             current.message(8, PBWriter())  // no warnings
             weather.message(1, current)
         }
@@ -90,7 +90,7 @@ enum MiWeather {
         forecast(Subtype.daily, report, city, zone, report.days(in: zone).map { day in
             var entry = PBWriter()
             let sky = Int64(condition(day.code))
-            entry.message(1, noAirQuality)
+            entry.message(1, airQuality(day.airQuality))
             entry.message(2, range(sky, sky))
             // The highest first, as Mi Fitness sends it.
             entry.message(3, range(whole(day.highest), whole(day.lowest)))
@@ -106,7 +106,7 @@ enum MiWeather {
     static func hourly(_ report: WeatherReport, _ city: WeatherCity, zone: TimeZone) -> Data {
         forecast(Subtype.hourly, report, city, zone, report.hours.prefix(23).map { hour in
             var entry = PBWriter()
-            entry.message(1, noAirQuality)
+            entry.message(1, airQuality(hour.airQuality))
             entry.message(2, range(0, Int64(condition(hour.code))))
             entry.message(3, range(0, whole(hour.temperature)))
             entry.string(4, celsius)
@@ -129,7 +129,24 @@ enum MiWeather {
     // MARK: parts
 
     private static let celsius = "℃"
-    private static var noAirQuality: PBWriter { value("Unknown", 0) }
+
+    /// The US index with its category's name; without one, the form known to work on a Band 9.
+    private static func airQuality(_ index: Int?) -> PBWriter {
+        guard let index else { return value("Unknown", 0) }
+        return value(airQualityName(index), Int64(index))
+    }
+
+    /// The EPA's six categories. "Unhealthy for Sensitive Groups" is shortened for the band's screen.
+    static func airQualityName(_ index: Int) -> String {
+        switch index {
+        case ...50: return "Good"
+        case ...100: return "Moderate"
+        case ...150: return "Unhealthy for some"
+        case ...200: return "Unhealthy"
+        case ...300: return "Very unhealthy"
+        default: return "Hazardous"
+        }
+    }
 
     private static func command(_ subtype: UInt64, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
         var command = PBWriter()
