@@ -380,7 +380,10 @@ let expectedCounts: [HealthExportKind: Int] = [
         try context.save()
         await again(s)
         let gone = Set(before.keys).subtracting(health.objects.keys)
-        check("with the import removed, only what the band changed goes", gone.count == 1 && health.objects.count == before.count, "\(gone.count)")
+        // Two: the step's minute, and the rest of the day's calories, which starts after the last record.
+        check("with the import removed, only what the band changed goes",
+              gone.count == 2 && health.objects.count == before.count
+              && gone.allSatisfy { DayKey(date: before[$0]!.end, offsetMinutes: tz) == firstDay.adding(days: 3) }, "\(gone.count)")
     }
 
     // MARK: a few days of the band's own
