@@ -54,6 +54,7 @@ private struct WeatherPage: View {
                     SegmentedPicker(String(localized: "Temperature"), selection: unit, options: [false, true]) { $0 ? "°F" : "°C" }
                     Footnote(String(localized: "New weather goes to the band after a sync, about once an hour at most. With the app closed, iOS decides when that is; Stay connected makes it more regular."))
                     WeatherCredit(text: "Weather data by [Open-Meteo.com](https://open-meteo.com/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband rounds the values and uses the band's own weather types.")
+                    WeatherCredit(text: "Air quality: US index from [CAMS ENSEMBLE data](https://atmosphere.copernicus.eu/) through [Open-Meteo.com](https://open-meteo.com/).")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -116,6 +117,9 @@ private struct WeatherPage: View {
             if let today = sent.report.days(in: .current).first {
                 Text("Highest \(degrees(today.highest, sent.fahrenheit)), lowest \(degrees(today.lowest, sent.fahrenheit))")
                     .textStyle(.subhead).foregroundStyle(.textSecondary)
+            }
+            if let index = sent.report.now.airQuality {
+                Text("Air quality index \(index)").textStyle(.subhead).foregroundStyle(.textSecondary)
             }
         }
         .accessibilityElement(children: .combine)

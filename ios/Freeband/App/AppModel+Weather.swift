@@ -139,8 +139,12 @@ final class WeatherCenter: ObservableObject {
         return try OpenMeteo.cities(try await Self.get(url))
     }
 
+    /// The forecast, and the air quality with it where that can be had: weather goes without it.
     fileprivate func fetch(_ city: WeatherCity) async throws -> WeatherReport {
-        try OpenMeteo.report(try await Self.get(OpenMeteo.forecastURL(city)), fetchedAt: Date())
+        async let air = try? OpenMeteo.airQuality(try await Self.get(OpenMeteo.airQualityURL(city)))
+        let report = try OpenMeteo.report(try await Self.get(OpenMeteo.forecastURL(city)), fetchedAt: Date())
+        guard let air = await air else { return report }
+        return report.adding(air)
     }
 
     // MARK: demo
@@ -153,7 +157,8 @@ final class WeatherCenter: ObservableObject {
 
     private static func demoReport() -> WeatherReport {
         let now = Date()
-        return WeatherReport(fetchedAt: now, now: .init(temperature: -2.4, code: 2, humidity: 81, windSpeed: 3.1, windDirection: 240, uv: 0.4),
+        return WeatherReport(fetchedAt: now, now: .init(temperature: -2.4, code: 2, humidity: 81, windSpeed: 3.1, windDirection: 240, uv: 0.4,
+                                                         airQuality: 42),
                              hours: [], days: [.init(date: WeatherReport.date(of: now, in: .current), highest: 1.2, lowest: -4.6, code: 71,
                                                      sunrise: nil, sunset: nil)])
     }
@@ -270,6 +275,7 @@ extension AppModel {
                 let new = try await weather.fetch(city)
                 guard weather.settings.city == city else { return nil }
                 link.note("weather: forecast received")
+                if new.now.airQuality == nil { link.note("weather: no air quality") }
                 weather.report = new
                 report = new
             } catch {
