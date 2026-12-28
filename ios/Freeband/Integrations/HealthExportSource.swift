@@ -260,8 +260,7 @@ struct HealthExportSource: Sendable {
                 let start = key.start(offsetMinutes: offset), end = Self.end(key, offset)
                 let read = total.map { fetched[$0.sourceFileID] ?? imports[day]?.importedAt ?? $0.updatedAt } ?? end
                 for s in HealthExportMapping.steps(series, total: total?.steps, start: start, end: min(end, read), namespace: ns) { add(s) }
-                for s in HealthExportMapping.activeEnergy(series, total: total?.activeCalories, start: start, end: min(end, read),
-                                                          namespace: ns) { add(s) }
+                for s in HealthExportMapping.activeEnergy(series, start: start, namespace: ns) { add(s) }
                 own([.steps, .activeEnergy], start, day, offset)
             }
             if let total {

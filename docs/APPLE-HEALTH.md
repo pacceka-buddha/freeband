@@ -11,7 +11,7 @@ The source is the stored rows the screens show, not the band's raw files, so imp
 | Kind | Samples |
 |---|---|
 | Steps | One a minute. Where the day's total is higher than its minutes, the rest is one sample over the longest stretch without any record; without minutes, one sample for the day |
-| Active calories | One a minute that has some. Where the day's total is higher than its minutes, the rest is one sample over the longest stretch without any record (without minutes, the whole day); with a record for every minute it is left out |
+| Active calories | One a minute that has some, and nothing else: what the day's total has beyond its minutes is not written |
 | Resting heart rate | The band's value, one sample over the day |
 | Heart rate, blood oxygen | One reading a minute: from the minutes, else a reading started on the band, else the night's series. Live heart rates where the band has no record of the minute |
 | Sleep | One sample a stage. A sleep without stages is one "asleep" sample without a stage |
@@ -19,8 +19,8 @@ The source is the stored rows the screens show, not the band's raw files, so imp
 
 - Samples for a day end a second before it does, or when its total was read. Apple advises against samples of 24 hours or more ([saving data](https://developer.apple.com/documentation/healthkit/saving-data-to-healthkit)).
 - Up to build 223 the active calories were one sample with the day's total, which Apple Health spreads evenly: a flat line all day. The next export removes or replaces those samples of Freeband's own and writes the minutes. Imported days are looked at again only while "Include imported days" is on.
-- The minutes and the day's total don't always agree. `[MEASURED]` in one person's Mi Fitness history of 619 days (2026-12-29), the calories by the minute added up to the day's figure exactly on 588 days and within 2% on 618; 27 days had a few less and 4 had more. More is written as measured, never scaled down.
-- A day whose files have different UTC offsets (a flight) keeps its totals only: a stored day has one offset, so the times of its minutes are not certain.
+- The minutes and the day's total don't always agree, and only the minutes are written: Apple Health spreads a sample over a stretch evenly, which draws a flat line nobody measured. So on a day with lost minutes (another app took the band's files) Apple Health shows fewer active calories than Freeband. `[MEASURED]` in one person's Mi Fitness history of 619 days (2026-12-29), the calories by the minute added up to the day's figure exactly on 588 days and within 2% on 618; 27 days had a few less and 4 had more. In Freeband's export from the same phone, every one of 629 days with a calorie total also had calories by the minute. More is written as measured, never scaled down.
+- A day whose files have different UTC offsets (a flight) keeps its totals only: a stored day has one offset, so the times of its minutes are not certain. Apple Health then gets its steps and resting heart rate, and no active calories.
 - Not written: scores, stress, the nightly RMSSD, distance, workouts.
 
 ## 2. Imported Mi Fitness days
@@ -92,7 +92,7 @@ The iPhone counts steps too. Nothing is built for that yet; this is what is know
 **What that means for the samples**
 
 - Minutes are the safest shape: whatever the rule is, a minute can only stand against the same minute of the iPhone.
-- The remainder sample (section 1) is the risky one. It can cover hours, and as the higher source it might push out all the iPhone counted in that time. A day without minutes is one such sample over the whole day.
+- The remainder sample of the steps (section 1) is the risky one. It can cover hours, and as the higher source it might push out all the iPhone counted in that time. A day without minutes is one such sample over the whole day.
 
 **Where to change it.** `HealthExportMapping.steps` alone decides which step samples a day gets. It takes the day's minutes and total and returns samples, with no store and no HealthKit, and `ios/tests/health-export/main.swift` ("a day's steps") tests it. `HealthExportSource.samples` calls it once per day. Samples it no longer returns are removed from Apple Health when that day is looked at again; raise `HealthExportSource.version` so that every day is.
 

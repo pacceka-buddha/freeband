@@ -88,27 +88,21 @@ func energy(_ values: [Int: Int], records: Range<Int> = 0 ..< 0) -> MinuteSeries
     for (m, v) in values { s.kcal[m] = v }
     return s
 }
-func kcal(_ s: MinuteSeries?, _ total: Int?, end: Int = 1440) -> [HealthExportSample] {
-    HealthExportMapping.activeEnergy(s, total: total, start: start, end: at(end), namespace: namespace)
+func kcal(_ s: MinuteSeries?) -> [HealthExportSample] {
+    HealthExportMapping.activeEnergy(s, start: start, namespace: namespace)
 }
-check("calories by the minute, none for zero", kcal(energy([5: 4, 6: 0, 700: 3]), 7) == [burned(5, 4), burned(700, 3)])
-let lost = kcal(energy([600: 4], records: 500 ..< 700), 100)
-check("calories of lost minutes go where nothing was recorded",
-      lost.count == 2 && lost.map(\.value).reduce(0, +) == 100 && lost[1].start == at(700) && lost[1].end == at(1440))
-check("without minutes the total covers the day so far", kcal(nil, 300, end: 600).map { [$0.start, $0.end] } == [[at(0), at(600)]])
-check("minutes above the total stay as measured", kcal(energy([5: 9]), 4) == [burned(5, 9)])
-check("nowhere for a rest, so none", kcal(energy([5: 9], records: 0 ..< 1440), 12) == [burned(5, 9)])
-
-// The one sample a day that earlier versions wrote goes, whether or not minute 0 takes its name.
+check("calories by the minute, none for zero", kcal(energy([5: 4, 6: 0, 700: 3])) == [burned(5, 4), burned(700, 3)])
+check("nothing where minutes are missing", kcal(energy([600: 4], records: 500 ..< 700)) == [burned(600, 4)])
+check("and nothing without minutes", kcal(nil).isEmpty)
 let oldDay = HealthExportSample(namespace: namespace, kind: .activeEnergy, start: at(0), end: at(1439), value: 7)
 let oldEntries = saved(try Plan.reconcile(samples: [oldDay], entries: [], scopes: []).entries)
 let energyScope = [HealthExportScope(kind: .activeEnergy, start: start, end: at(1440))]
-let split = try Plan.reconcile(samples: kcal(energy([5: 4, 700: 3]), 7), entries: oldEntries, scopes: energyScope)
+let split = try Plan.reconcile(samples: kcal(energy([5: 4, 700: 3])), entries: oldEntries, scopes: energyScope)
 check("the day-long sample is removed", split.changes.count == 3 && split.changes.contains {
     if case .delete(let e) = $0 { e.identifier == oldDay.identifier } else { false } })
-let reused = try Plan.reconcile(samples: kcal(energy([0: 4, 700: 3]), 7), entries: oldEntries, scopes: energyScope)
+let reused = try Plan.reconcile(samples: kcal(energy([0: 4, 700: 3])), entries: oldEntries, scopes: energyScope)
 check("or replaced under its own name", reused.changes.count == 2 && reused.changes.contains(.save(burned(0, 4), version: 2)))
-let again = try Plan.reconcile(samples: kcal(energy([0: 4, 700: 3]), 7), entries: saved(reused.entries), scopes: energyScope)
+let again = try Plan.reconcile(samples: kcal(energy([0: 4, 700: 3])), entries: saved(reused.entries), scopes: energyScope)
 check("a repeat then sends nothing", again.changes.isEmpty)
 
 // MARK: readings, sleep, HRV
