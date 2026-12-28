@@ -16,6 +16,38 @@ struct SummaryDelivery {
     }
 }
 
+/// When a sync nobody asked for may run (docs/STAY-CONNECTED.md section 4.1).
+struct BackgroundSyncPolicy {
+    /// The last complete sync is older than this,
+    static let after: TimeInterval = 60 * 60
+    /// and the last attempt is, so a band that can't be synced isn't asked on every event.
+    static let retry: TimeInterval = 15 * 60
+
+    static func isDue(lastSync: Date?, lastAttempt: Date, now: Date) -> Bool {
+        if let lastSync, now.timeIntervalSince(lastSync) < after { return false }
+        return now.timeIntervalSince(lastAttempt) >= retry
+    }
+}
+
+/// Whether the night is over, so its summary may go out (docs/STAY-CONNECTED.md section 4.1).
+/// A sync in the middle of the night brings a night that ends too early, and the summary is sent
+/// once a day. The numbers are choices, not measured.
+struct MorningSummaryPolicy {
+    static let settle: TimeInterval = 30 * 60
+    static let steps = 100
+    /// For someone who stays in bed after waking up.
+    static let limit: TimeInterval = 3 * 60 * 60
+
+    /// `sleepEnd`: the end of the latest sleep that counts for today. `asleep`: what the band last
+    /// said about itself; not every band says it.
+    static func nightIsOver(sleepEnd: Date?, stepsSince: Int, asleep: Bool, now: Date) -> Bool {
+        if asleep { return false }
+        guard let sleepEnd else { return true }
+        let awake = now.timeIntervalSince(sleepEnd)
+        return awake >= limit || (awake >= settle && stepsSince >= steps)
+    }
+}
+
 /// Keeps a background expiration handler from stopping a later, unrelated session.
 struct SessionPolicy {
     static func owns(_ token: Int, current: Int, busy: Bool) -> Bool {

@@ -266,6 +266,8 @@ final class BandLink: NSObject, ObservableObject {
     var canAcknowledge: ((UUID, String) -> Bool)?
     /// The band asks for new weather (Command{10,3}).
     var onWeatherRequest: ((UUID) -> Void)?
+    /// The band sent something on the open held session, and nothing is on its way to it.
+    var onHeldMessage: (() -> Void)?
     /// A health monitoring setting as the band returned it (MiMonitoring).
     var onMonitoring: ((UUID, MiMonitoring.Setting, Data) -> Void)?
 
@@ -1682,6 +1684,10 @@ final class BandLink: NSObject, ObservableObject {
             return
         }
         if case .exchange(let exchange) = purpose, takeAnswer(command, body, for: exchange) { return }
+        let held = purpose == .hold && authed
+        defer {
+            if held, active, purpose == .hold, holdState == .connected, weather == nil { onHeldMessage?() }
+        }
         // Weather replies can contain locations. Keep them out of diagnostic hex dumps.
         if command.varints[1] == MiWeather.type {
             if purpose.isSampling, active, authed, !finishing {
