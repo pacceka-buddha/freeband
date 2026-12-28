@@ -32,6 +32,8 @@ struct WeatherReport: Codable, Equatable {
         let windSpeed: Double
         let windDirection: Double
         let uv: Double
+        /// US air quality index; nil when there is none.
+        var airQuality: Int? = nil
     }
 
     struct Hour: Codable, Equatable {
@@ -40,6 +42,7 @@ struct WeatherReport: Codable, Equatable {
         let code: Int
         let windSpeed: Double
         let windDirection: Double
+        var airQuality: Int? = nil
     }
 
     struct Day: Codable, Equatable {
@@ -51,12 +54,23 @@ struct WeatherReport: Codable, Equatable {
         /// nil where the sun doesn't rise or set that day.
         let sunrise: Date?
         let sunset: Date?
+        /// The highest hour of the day.
+        var airQuality: Int? = nil
     }
 
     let fetchedAt: Date
-    let now: Now
-    let hours: [Hour]
-    let days: [Day]
+    var now: Now
+    var hours: [Hour]
+    var days: [Day]
+
+    /// With what the air quality service said, which is asked separately and may be missing.
+    func adding(_ air: AirQuality) -> WeatherReport {
+        var report = self
+        report.now.airQuality = air.now
+        for i in report.hours.indices { report.hours[i].airQuality = air.hours[Int(report.hours[i].start.timeIntervalSince1970)] }
+        for i in report.days.indices { report.days[i].airQuality = air.days[report.days[i].date] }
+        return report
+    }
 
     /// The date on a clock in `zone`, as days since 1970-01-01.
     static func date(of moment: Date, in zone: TimeZone) -> Int {
@@ -68,6 +82,13 @@ struct WeatherReport: Codable, Equatable {
         let today = Self.date(of: fetchedAt, in: zone)
         return Array(days.filter { $0.date >= today }.prefix(7))
     }
+}
+
+/// The US air quality index for a city: now, by the hour (Unix time) and by the city's day.
+struct AirQuality: Equatable {
+    let now: Int?
+    let hours: [Int: Int]
+    let days: [Int: Int]
 }
 
 /// When the band gets new weather (docs/WEATHER.md section 5).
