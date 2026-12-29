@@ -1229,10 +1229,10 @@ func verdictWord(_ event: InstallEvent) -> String {
     return MiWatchFaces.verdict(PBMessage(data)!, for: faceID).map { "\($0)" } ?? "nil"
 }
 let halka = faceEntry("123456789", "Halka", current: true, canDelete: false)
-let second = faceEntry("345678901", "Saat", current: false, canDelete: true)
+let otherFace = faceEntry("345678901", "Saat", current: false, canDelete: true)
 let added = faceEntry(faceID, "Made-up face", current: false, canDelete: true)
-let facesBefore = faceList([halka, second])
-let facesAfter = faceList([halka, second, added])
+let facesBefore = faceList([halka, otherFace])
+let facesAfter = faceList([halka, otherFace, added])
 func faceInstallRun(_ events: [InstallEvent]) -> [String] {
     var ends: [String] = []
     let install = MiWatchFaces.install(face) { faces, result in
