@@ -52,6 +52,75 @@ check(missing.update(filesDone: false, timedOut: true) == .stopStream, "bound th
 check(missing.update(filesDone: true) == .finish, "no extra wait")
 var late = SyncPulse()
 check(late.update(filesDone: true) == .armGrace && late.update(filesDone: true, valid: true) == .finish, "late good reading")
+// The low battery alert (docs/STAY-CONNECTED.md section 4.2).
+let suite = "freeband-low-battery-test"
+let defaults = UserDefaults(suiteName: suite)!
+defaults.removePersistentDomain(forName: suite)
+var low = LowBatteryAlerts(store: defaults)
+/// One reading; an alert is answered the way iOS would, `accepted` or not.
+func feed(_ id: UUID, _ level: Int, charging: Bool = false, limit: Int? = 20, accepted: Bool = true) -> Bool {
+    let send = low.reading(id, level: level, charging: charging, limit: limit)
+    if send, let limit { low.finished(id, limit: limit, accepted: accepted) }
+    return send
+}
+func restart() { low = LowBatteryAlerts(store: defaults) }
+let first = UUID(), second = UUID()
+check(!feed(first, 80), "well charged")
+check(!feed(first, 21), "one above the limit")
+check(feed(first, 20), "at the limit")
+check(!feed(first, 19), "once")
+restart()
+check(!feed(first, 5), "once, also after a restart")
+check(!feed(first, 29), "wavering under the re-arm level")
+check(!feed(first, 18), "and back down")
+check(!feed(first, 30, charging: true), "charged far enough, still on the charger")
+check(feed(first, 20), "armed again by that charge")
+check(!feed(first, 29) && !feed(first, 20), "one short of the re-arm level")
+check(!feed(first, 100), "charged full")
+restart()
+check(feed(first, 3), "next discharge, under the limit at once")
+// On the charger nothing is sent and nothing counts.
+check(!feed(second, 8, charging: true), "on the charger")
+check(!feed(second, 9, charging: true), "still on the charger")
+check(feed(second, 9), "taken off still low")
+// Each band has its own state: the first level ever seen may already be low.
+let third = UUID()
+check(feed(third, 4), "first level ever seen is low")
+check(!feed(third, 4) && !feed(first, 3) && !feed(second, 9), "each band once")
+check(!feed(UUID(), 55), "another band, not low")
+check(!feed(first, 3), "back to the first band")
+// Changing the limit.
+let changed = UUID()
+check(!feed(changed, 25, limit: 10), "above a low limit")
+check(feed(changed, 25, limit: 30), "raised over the level, not yet alerted")
+check(!feed(changed, 24, limit: 10) && !feed(changed, 39, limit: 10), "lowered after an alert: not armed by that")
+check(!feed(changed, 9, limit: 10), "no second alert at the lower limit")
+check(!feed(changed, 40, limit: 10), "charged past the old limit's re-arm level")
+check(feed(changed, 10, limit: 10), "armed by that charge")
+check(!feed(changed, 25, limit: 30), "raised after an alert, small charge: not armed")
+check(!feed(changed, 9, limit: 30), "raised after an alert: no second one")
+check(!feed(changed, 40, limit: 30) && feed(changed, 30, limit: 30), "armed above the raised limit")
+// Off, and turned on later.
+let off = UUID()
+check(!feed(off, 5, limit: nil), "off")
+check(feed(off, 5), "turned on: the next reading")
+check(!feed(off, 5, limit: nil) && !feed(off, 5), "off and on again, same discharge")
+check(!feed(off, 90, limit: nil), "charged while off")
+check(feed(off, 15), "that charge armed it")
+// Only an alert iOS accepted counts.
+let refused = UUID()
+check(feed(refused, 12, accepted: false), "refused")
+restart()
+check(feed(refused, 12), "tried again")
+check(!feed(refused, 12), "accepted once")
+let waiting = UUID()
+check(low.reading(waiting, level: 10, charging: false, limit: 20), "on its way")
+check(!low.reading(waiting, level: 10, charging: false, limit: 20), "not twice while iOS answers")
+check(low.reading(UUID(), level: 10, charging: false, limit: 20), "another band meanwhile")
+low.finished(waiting, limit: 20, accepted: false)
+check(low.reading(waiting, level: 10, charging: false, limit: 20), "free again after a refusal")
+check(LowBatteryAlerts.limits.contains(LowBatteryAlerts.defaultLimit), "the default is a choice")
+defaults.removePersistentDomain(forName: suite)
 let consent = SharingConsent(selected: band)
 for flags in 0..<16 {
     let eligible = consent.mayRequest(connected: flags & 1 > 0 ? band : UUID(),

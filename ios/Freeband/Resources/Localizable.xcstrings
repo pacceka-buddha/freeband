@@ -521,6 +521,16 @@
         }
       }
     },
+    "A notification on this iPhone when the battery of %@ is low, once until it has been charged.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pili azaldığında bu iPhone’a bir bildirim gelir; şarj edilene kadar yinelenmez."
+          }
+        }
+      }
+    },
     "A rough night": {
       "localizations": {
         "tr": {
@@ -697,6 +707,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alarmlar bantta durur ve telefonun olmadan da titrer."
+          }
+        }
+      }
+    },
+    "Alert level": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uyarı seviyesi"
+          }
+        }
+      }
+    },
+    "Low battery": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pil azaldı"
+          }
+        }
+      }
+    },
+    "Low battery alert": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük pil uyarısı"
+          }
+        }
+      }
+    },
+    "Notifications are off": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler kapalı"
           }
         }
       }
@@ -887,6 +937,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bantta alarm yok"
+          }
+        }
+      }
+    },
+    "The battery of %@ is at %lld%%.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pili %%%2$lld seviyesinde."
+          }
+        }
+      }
+    },
+    "The level is only checked when Freeband syncs, so the alert can come some time after the battery gets there.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pil seviyesi yalnızca Freeband senkron yaptığında kontrol edilir; bu yüzden uyarı, pil o seviyeye indikten bir süre sonra gelebilir."
+          }
+        }
+      }
+    },
+    "The level is only checked when Freeband syncs. Turn on Stay connected to hear about it in time.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pil seviyesi yalnızca Freeband senkron yaptığında kontrol edilir. Zamanında haber almak için Bağlı kal’ı aç."
+          }
+        }
+      }
+    },
+    "This alert can't show. Tap to open iPhone settings and allow notifications for Freeband.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu uyarı gösterilemiyor. iPhone ayarlarını açmak için dokun ve Freeband bildirimlerine izin ver."
           }
         }
       }

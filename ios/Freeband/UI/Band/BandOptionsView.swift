@@ -18,6 +18,8 @@ struct BandOptionsView: View {
     @AppStorage(AppModel.clearBandKey) private var clearBand = false
     @AppStorage(AppModel.shareLocationKey) private var shareLocation = false
     @AppStorage(AppModel.sleepToBandKey) private var sleepToBand = false
+    @AppStorage(AppModel.lowBatteryKey) private var lowBattery = false
+    @AppStorage(AppModel.lowBatteryLimitKey) private var lowBatteryLimit = LowBatteryAlerts.defaultLimit
 
     init(bandID: UUID) {
         self.bandID = bandID
@@ -48,6 +50,7 @@ struct BandOptionsView: View {
                 if !model.isDemo || DebugScreen.current == .connection {
                     notificationStatus
                 }
+                lowBatteryOptions
                 group(String(localized: "Records")) {
                     ListRow(title: String(localized: "Clear the band after sync"),
                             subtitle: String(localized: "The band deletes records Freeband has stored. Mi Fitness won't get them."),
@@ -91,7 +94,8 @@ struct BandOptionsView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-freeband-demo") {
                 let share: SharingState = ProcessInfo.processInfo.arguments.contains("-simulate-unconfirmed") ? .unconfirmed : .authorized
-                state = NotificationReadiness(sharing: share, alerts: .authorized, refresh: true)
+                let alerts: UNAuthorizationStatus = ProcessInfo.processInfo.arguments.contains("-simulate-alerts-denied") ? .denied : .authorized
+                state = NotificationReadiness(sharing: share, alerts: alerts, refresh: true)
                 return
             }
             #endif
@@ -153,6 +157,47 @@ struct BandOptionsView: View {
                         subtitle: state.refreshDetail, systemImage: "arrow.clockwise", accessory: .none, showsDivider: false)
             }
             Footnote(String(localized: "If some messages are missing, check Focus, the source app’s Notification Center setting and Do Not Disturb on the band."))
+        }
+    }
+
+    private var lowBatteryOptions: some View {
+        VStack(alignment: .leading, spacing: FBSpace.xs) {
+            group(String(localized: "Battery")) {
+                ListRow(title: String(localized: "Low battery alert"),
+                        subtitle: String(localized: "A notification on this iPhone when the battery of \(name) is low, once until it has been charged."),
+                        systemImage: "battery.25percent",
+                        accessory: .toggle(Binding(get: { lowBattery }, set: { setLowBattery($0) })),
+                        showsDivider: lowBattery)
+                if lowBattery {
+                    SegmentedPicker(String(localized: "Alert level"), selection: $lowBatteryLimit, options: LowBatteryAlerts.limits) {
+                        String(localized: "\($0)%")
+                    }
+                    .padding(FBSpace.s)
+                    if state.alerts == .denied {
+                        Button { BandPresentation.openSystemSettings() } label: {
+                            ListRow(title: String(localized: "Notifications are off"),
+                                    subtitle: String(localized: "This alert can't show. Tap to open iPhone settings and allow notifications for Freeband."),
+                                    systemImage: "bell.slash", showsDivider: false)
+                        }
+                        .buttonStyle(.fbRow)
+                    }
+                }
+            }
+            if lowBattery {
+                Footnote(stayConnected
+                    ? String(localized: "The level is only checked when Freeband syncs, so the alert can come some time after the battery gets there.")
+                    : String(localized: "The level is only checked when Freeband syncs. Turn on Stay connected to hear about it in time."))
+            }
+        }
+    }
+
+    /// Turning it on asks iOS for notifications; a refusal shows on the screen.
+    private func setLowBattery(_ on: Bool) {
+        lowBattery = on
+        guard on, !model.isDemo else { return }
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+            await refresh()
         }
     }
 

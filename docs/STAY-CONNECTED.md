@@ -89,6 +89,20 @@ A sync used to run only with the app in front, and leaving the app stopped it. N
 
 Not checked on a band: whether a Band 10 sends `2/79` on an idle held session [UNVERIFIED], how much of a sync fits in the time iOS gives [UNVERIFIED], what started each sync on the measured day, what the syncs cost in battery, when the morning summary comes after them, and walking out of range and back [UNVERIFIED].
 
+## 4.2 Low battery alert
+
+A notification on the phone when the band's battery is at or below a limit. The switch and the limit (10, 15, 20 or 30 %) are in the band's options. It is off by default, and the limit starts at 20 %. The rule (`LowBatteryAlerts`) is ours: the numbers are choices, not measured.
+
+- **Where the level comes from.** Only a level just read from the band, in a session's battery reply. Charging comes from the same reply. The stored last level, imported data and demo data never alert.
+- **It adds no syncs.** The level is read when Freeband syncs anyway (section 4.1), so the alert can be about an hour late by day with Stay connected on, and much later without it. The screen says so. A held session alone reads no battery.
+- **Once per discharge.** The first reading at or below the limit sends it, also when that is the first level Freeband ever sees. No other follows, also after the app restarts.
+- **Armed again** when a reading is 10 points or more above the limit, so a level that wavers around the limit can't alert twice. The limit meant here is the higher of the one the alert went out at and the one chosen now. So changing the limit alone never brings a second alert.
+- **A changed limit** counts from the next reading. Not yet alerted and the level under the new limit: the alert goes out. Already alerted: nothing, whichever way the limit moved.
+- **On the charger** nothing is sent, and nothing counts as sent. A band taken off the charger still low alerts at its next reading.
+- **Each band has its own state.** The switch and the limit apply to all of them. A band removed and added again starts over.
+- **Counted only when iOS took it.** Without permission for notifications, or when the request fails, the next reading tries again.
+- **Not seen.** A band charged and drained again with no reading above the re-arm level in between stays quiet. A band lasts days and Freeband syncs far more often, so this should not happen. [UNVERIFIED]
+
 ## 5. Limits
 
 - The band can only reach the phone while the hold is open. Find Phone doesn't work after the user swipes Freeband away, while Bluetooth is off, or while another session runs. In those cases the hold reopens within a few seconds when Freeband next runs.
