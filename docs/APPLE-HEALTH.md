@@ -119,6 +119,6 @@ The iPhone counts steps too. Nothing is built for that yet; this is what is know
 `[MEASURED]` on 2026-12-29 and 30 (build 236), active calories by the minute. The flat line is gone, and the user closed that bug on 2026-12-30.
 
 - The first launch wrote 1,471 entries and removed the 6 day-long samples. 3,418 found of 3,418, none twice.
-- A full day: 756 kcal in Health and in Freeband. A day another app had the band for hours: the hours with minutes matched, the others stayed empty.
+- A full day: 756 kcal in Health and in Freeband. A day another app had the band for hours: the hours with minutes matched, the others held only what the iPhone counted.
 - Health keeps a source order for each kind of data. For active energy the iPhone was above Freeband, so one hour showed 13 of Freeband's 39 kcal until Freeband was moved to the top.
 - The Fitness app's Move figure for the full day was 530, under Health's 756. `[UNVERIFIED]` how Fitness adds up sources on an iPhone without a Watch.
