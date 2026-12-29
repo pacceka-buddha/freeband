@@ -169,6 +169,9 @@ struct RootView: View {
         case .watchFaces:
             router.tab = .band
             if let band { router.bandPath = [.watchFaces(band.id)] }
+        case .apps:
+            router.tab = .band
+            if let band { router.bandPath = [.apps(band.id)] }
         case .weather:
             router.tab = .band
             if let band { router.bandPath = [.weather(band.id)] }
@@ -186,6 +189,7 @@ enum DebugScreen: String {
     case hrv
     case alarms
     case watchFaces = "watch-faces"
+    case apps
     case weather
     case scoreRecovery = "score-recovery"
     case scoreSleep = "score-sleep"

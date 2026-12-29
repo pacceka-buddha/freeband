@@ -770,6 +770,382 @@ let weatherVectors: [String: Any] = [
     "weather_log": weatherLog,
 ]
 
+// Apps and the file upload (docs/BAND-APPS.md), all made up.
+/// A zip without compression, built here from the format (APPNOTE.TXT sections 4.3.7, 4.3.12, 4.3.16).
+func storedZip(_ entries: [(String, Data)]) -> Data {
+    func u16(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)] }
+    func u32(_ v: Int) -> [UInt8] { u16(v & 0xFFFF) + u16(v >> 16 & 0xFFFF) }
+    var files = [UInt8](), directory = [UInt8]()
+    for (name, body) in entries {
+        var crc = CRC32()
+        crc.update([UInt8](body))
+        let offset = files.count
+        let common = u16(20) + u16(0) + u16(0) + u16(0) + u16(0x21) + u32(Int(crc.value)) + u32(body.count) + u32(body.count) + u16(name.utf8.count) + u16(0)
+        files += u32(0x0403_4B50) + common + Array(name.utf8) + [UInt8](body)
+        directory += u32(0x0201_4B50) + u16(20) + common + u16(0) + u16(0) + u16(0) + u32(0) + u32(offset) + Array(name.utf8)
+    }
+    let end = u32(0x0605_4B50) + u16(0) + u16(0) + u16(entries.count) + u16(entries.count) + u32(directory.count) + u32(files.count) + u16(0)
+    return Data(files + directory + end)
+}
+let manifestText = #"{"package":"com.example.timer","name":"Tea timer","versionName":"1.2","versionCode":3}"#
+let filler = Data((0..<700).map { UInt8($0 % 251) })
+func rpk(_ manifest: String, _ more: [(String, Data)] = [("app.js", filler)]) -> Data {
+    storedZip([("manifest.json", Data(manifest.utf8))] + more)
+}
+func readRpk(_ data: Data) -> String {
+    do {
+        let file = try RpkFile(data)
+        return "\(file.package)/\(file.name)/\(file.versionCode)/\(file.data.count)"
+    } catch let problem as RpkFile.Problem { return "\(problem)" } catch { return "other" }
+}
+func withVersion(_ text: String) -> String { readRpk(rpk(#"{"package":"a.b","name":"n","versionCode":"# + text + "}", [])) }
+let goodData = rpk(manifestText)
+let good = try! RpkFile(goodData)
+let packed = d("504b030414000000080000002100037269c8580000007f0000000d0000006d616e69666573742e6a736f6e758a390a80301444ef3275482ba4f502f662f1d15144b3904514f1ee92c2d2f22d37828c9b2c84c1e8ade62936ecd4d5728282135b5bf7f1c19856ef5a3f11a6519829b9442698fefee674a54caba32f99118ffa0bc3f302504b0102140014000000080000002100037269c8580000007f0000000d00000000000000000000008001000000006d616e69666573742e6a736f6e504b050600000000010001003b000000830000000000")
+// byte 50 is inside the manifest, past the 30-byte header and the 13-byte name
+var wrongCRC = goodData
+wrongCRC[wrongCRC.startIndex + 50] ^= 1
+var tooLarge = Data(count: RpkFile.sizeLimit + 1)
+tooLarge.replaceSubrange(0..<4, with: [0x50, 0x4B, 0x03, 0x04])
+
+func appEntry(_ package: String?, _ name: String?, version: UInt64?, removable: Bool? = true, fingerprint: [UInt8] = [0xAA, 0xBB]) -> PBWriter {
+    var entry = PBWriter()
+    if let package { entry.string(1, package) }
+    entry.bytes(2, Data(fingerprint))
+    if let version { entry.varint(3, version) }
+    if let removable { entry.bool(4, removable) }
+    if let name { entry.string(5, name) }
+    return entry
+}
+func appReply(_ subtype: UInt64, status: UInt64? = nil, _ fill: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var command = PBWriter()
+    command.varint(1, 20)
+    command.varint(2, subtype)
+    if let fill {
+        var payload = PBWriter()
+        fill(&payload)
+        command.message(22, payload)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func appList(_ entries: [PBWriter]) -> Data {
+    var list = PBWriter()
+    for entry in entries { list.message(1, entry) }
+    return appReply(0) { $0.message(1, list) }
+}
+let dice = appEntry("com.example.dice", "Dice", version: 1)
+let builtIn = appEntry("com.example.builtin", "Calculator", version: 1, removable: false, fingerprint: [0xCC])
+func timer(_ version: UInt64) -> PBWriter { appEntry("com.example.timer", "Tea timer", version: version) }
+let listBefore = appList([dice, builtIn]), listAfter = appList([dice, builtIn, timer(3)]), listOld = appList([dice, builtIn, timer(2)])
+func parsedApps(_ data: Data) -> String {
+    guard let apps = PBMessage(data).flatMap(MiApps.list) else { return "nil" }
+    return apps.map { "\($0.package)/\($0.name)/\($0.version)/\($0.canRemove)/\(hex($0.fingerprint))" }.joined(separator: ";")
+}
+let diceApp = MiApps.App(package: "com.example.dice", fingerprint: Data([0x01]), version: 9, canRemove: true, name: "Dice")
+let builtInApp = MiApps.App(package: "com.example.builtin", fingerprint: Data(), version: 1, canRemove: true, name: "Calculator")
+let goneApp = MiApps.App(package: "com.example.gone", fingerprint: Data(), version: 1, canRemove: true, name: "Gone")
+
+func word(_ result: MiApps.Result) -> String {
+    switch result {
+    case .done: return "done"
+    case .opened: return "opened"
+    case .askedToOpen: return "asked"
+    case .openRefused: return "open refused"
+    case .stillThere(let answer): return "still there, " + word(answer)
+    case .unknown: return "unknown"
+    case .notSent(let obstacle): return "not sent, \(obstacle)"
+    case .failed(.silent): return "failed, silent"
+    case .failed(.refused(let code)): return "failed, refused \(code)"
+    case .failed(.interrupted): return "failed, interrupted"
+    }
+}
+func appRun(_ change: MiApps.Change?, _ events: [BandEvent]) -> [String] {
+    var ends: [String] = []
+    let exchange = MiApps.exchange(change) { apps, result in
+        ends.append((apps.map { $0.map(\.package).joined(separator: " ") } ?? "nil") + ": " + word(result))
+    }
+    var waits: [String] = []
+    var out: [String] = []
+    // The time allowed for each answer: nil for the usual one.
+    func wait() { waits.append(exchange.replyLimit.map { "\(Int($0))" } ?? "-") }
+    func add(_ step: BandExchange.Step?) {
+        switch step {
+        case .send(let command)?: out.append(hex(command)); wait()
+        case .pause(let seconds)?: out.append("pause \(Int(seconds))")
+        case .finish?: out.append("finish")
+        case nil: out.append("-")
+        }
+    }
+    add(exchange.start())
+    for event in events {
+        switch event {
+        case .reply(let data): add(exchange.receive(PBMessage(data)!))
+        case .silence: add(exchange.timedOut())
+        case .resume: add(exchange.resume())
+        }
+    }
+    out.append(exchange.answeredAll ? "keep" : "drop")
+    exchange.close()
+    return out + ["waits " + waits.joined(separator: " ")] + ends
+}
+
+func massReply(_ md5: Data, status: UInt64? = 0, compress: UInt64? = nil, resume: UInt64? = nil, slice: UInt64? = nil) -> Data {
+    var ack = PBWriter()
+    ack.bytes(1, md5)
+    if let status { ack.varint(2, status) }
+    if let compress { ack.varint(3, compress) }
+    if let resume { ack.varint(4, resume) }
+    if let slice { ack.varint(5, slice) }
+    var payload = PBWriter()
+    payload.message(2, ack)
+    var command = PBWriter()
+    command.varint(1, 22)
+    command.varint(2, 0)
+    command.message(24, payload)
+    return command.data
+}
+func massControl(_ md5: Data, _ op: UInt64) -> Data {
+    var control = PBWriter()
+    control.varint(1, op)
+    control.varint(2, 64)
+    control.bytes(3, md5)
+    var payload = PBWriter()
+    payload.message(3, control)
+    var command = PBWriter()
+    command.varint(1, 22)
+    command.varint(2, 1)
+    command.message(24, payload)
+    return command.data
+}
+func startWord(_ data: Data, hint: UInt64 = 0, fallback: UInt64 = 2048) -> String {
+    var upload = FileUpload(type: 64, file: goodData, fallbackSlice: fallback)
+    let start = upload.begin(PBMessage(data)!, hint: hint)
+    return start == .ready ? "ready \(upload.total) of \(upload.slice)" : "\(start)"
+}
+let goodMD5 = FileUpload(type: 64, file: goodData).md5
+/// Every packet's payload, acknowledged a window at a time.
+func allParts(type: UInt8, slice: UInt64) -> [String] {
+    var upload = FileUpload(type: type, file: goodData)
+    _ = upload.begin(PBMessage(massReply(upload.md5, slice: slice))!, hint: 0)
+    var out: [String] = [], seq: UInt8 = 254, windows: [Int] = []
+    while !upload.complete {
+        var sent: [UInt8] = []
+        while let payload = upload.next(seq: seq) { out.append(hex(payload)); sent.append(seq); seq &+= 1 }
+        windows.append(sent.count)
+        guard let last = sent.last, upload.acknowledge(last) else { break }
+    }
+    return out + ["windows \(windows.map(String.init).joined(separator: " "))", "percent \(upload.percent)"]
+}
+func windowRun() -> [String] {
+    var upload = FileUpload(type: 64, file: goodData)
+    _ = upload.begin(PBMessage(massReply(upload.md5, slice: 106))!, hint: 0)
+    var out: [String] = []
+    func again(_ seqs: [UInt8]?) -> String { seqs.map { $0.map(String.init).joined(separator: " ") } ?? "gave up" }
+    for seq: UInt8 in [254, 255, 0, 1, 2] { out.append(upload.next(seq: seq) == nil ? "full" : "part") }
+    out.append(again(upload.retry(from: 255)))
+    out.append(again(upload.retry(from: 77)))
+    out.append("\(upload.acknowledge(0)) \(upload.confirmed)")
+    out.append("\(upload.acknowledge(254)) \(upload.confirmed)")
+    for _ in 0..<4 { out.append(again(upload.retry())) }
+    return out
+}
+
+enum InstallEvent { case reply(Data), silence, upload, window, stall, nack(UInt8), ack(UInt8) }
+func word(_ stage: BandInstall.Stage) -> String { "\(stage)".components(separatedBy: ".").last! }
+func word(_ stop: BandInstall.Stop) -> String {
+    switch stop {
+    case .silent(let stage): return "silent " + word(stage)
+    case .refused(let stage, let code): return "refused \(word(stage)) \(code)"
+    case .declined(let code): return "declined \(code)"
+    case .unreadable(let stage): return "unreadable " + word(stage)
+    case .wrongFile: return "wrong file"
+    case .partlyThere: return "partly there"
+    case .badSlice: return "bad slice"
+    case .cancelled(let op): return "cancelled \(op)"
+    case .stalled: return "stalled"
+    case .interrupted(let stage): return "interrupted " + word(stage)
+    case .notWanted: return "not wanted"
+    }
+}
+func word(_ result: MiApps.InstallResult) -> String {
+    switch result {
+    case .installed: return "installed"
+    case .reportedUnread: return "reported, unread"
+    case .reportedMissing: return "reported, missing"
+    case .failed(let code): return "failed \(code)"
+    case .unknown: return "unknown"
+    case .stopped(let stop): return "stopped, " + word(stop)
+    }
+}
+/// What goes out after each event ("-" for nothing), where it ends, and what `onEnd` gets.
+func installRun(_ events: [InstallEvent], progress: Bool = false) -> [String] {
+    var out: [String] = [], ends: [String] = [], steps: [String] = []
+    let install = MiApps.install(good, onProgress: { steps.append("\(word($0)) \($1)") }) { apps, result in
+        ends.append((apps.map { "\($0.count)" } ?? "nil") + ": " + word(result))
+    }
+    func add(_ command: Data?) { out.append(command.map(hex) ?? "-") }
+    func send() -> [UInt8] {
+        var sent: [UInt8] = []
+        while install.next(seq: seq) != nil { sent.append(seq); seq &+= 1 }
+        return sent
+    }
+    var seq: UInt8 = 0
+    // the last packet of a window that hasn't been acknowledged by the run
+    var waiting: UInt8?
+    add(install.start())
+    for event in events {
+        switch event {
+        case .reply(let data): add(install.accept(PBMessage(data)!))
+        case .silence: add(install.timedOut())
+        case .upload:
+            var count = 0
+            if let waiting { install.acknowledge(waiting) }
+            while true {
+                let sent = send()
+                guard let last = sent.last else { break }
+                count += sent.count
+                install.acknowledge(last)
+            }
+            out.append("parts \(count)")
+        case .window:
+            let sent = send()
+            waiting = sent.last
+            out.append("sent \(sent.count)")
+        case .stall: out.append("again \(install.retry(from: nil).count)")
+        case .nack(let from): out.append("again \(install.retry(from: from).count)")
+        case .ack(let number):
+            install.acknowledge(number)
+            out.append("confirmed \(install.confirmed)")
+        }
+    }
+    out.append("\(word(install.stage)) \(Int(install.patience))")
+    install.close()
+    install.close()
+    return out + ends + (progress ? steps : [])
+}
+func yes(_ status: UInt64 = 0, slice: UInt64? = 106) -> InstallEvent {
+    .reply(appReply(1) { payload in
+        var reply = PBWriter()
+        reply.varint(1, status)
+        if let slice { reply.varint(2, slice) }
+        payload.message(3, reply)
+    })
+}
+func verdict(_ code: UInt64?, _ package: String = "com.example.timer", asItem: Bool = false) -> InstallEvent {
+    .reply(appReply(2) { payload in
+        var result = PBWriter()
+        if let code { result.varint(1, code) }
+        if asItem { result.message(3, appEntry(package, "x", version: 3)) } else { result.string(2, package) }
+        payload.message(4, result)
+    })
+}
+let ready = InstallEvent.reply(massReply(goodMD5, slice: 106))
+let asked: [InstallEvent] = [.reply(listBefore), yes(), ready]
+let uploaded = asked + [.upload]
+let launched = appReply(6) { payload in payload.message(5, appEntry("com.example.dice", nil, version: nil, removable: nil)) }
+let otherLaunched = appReply(6) { payload in payload.message(5, appEntry("com.example.timer", nil, version: nil, removable: nil)) }
+func installAfter(_ before: Data, _ after: Data) -> [String] {
+    installRun([.reply(before), yes(), ready, .upload, .silence, .reply(after)])
+}
+
+let declinedEach = [1, 2, 3, 4, 5, 6, 7, 255].map { (status: UInt64) -> String in installRun([.reply(listBefore), yes(status)]).last! }
+let appBytes: [String: Any] = [
+    "rpk_read": [readRpk(goodData), readRpk(packed), readRpk(rpk(#"{"package":"a.b-c_d","name":" x "}"#, [])),
+                 readRpk(rpk("\u{FEFF}" + #"{"package":"a","name":"n","versionCode":0}"#, [])), withVersion("4294967295")],
+    "rpk_refused": [readRpk(Data("hello".utf8)), readRpk(Data()), readRpk(storedZip([("app.js", filler)])),
+                    readRpk(storedZip([("sub/manifest.json", Data(manifestText.utf8))])),
+                    readRpk(rpk("not json")), readRpk(rpk("[1]")), readRpk(rpk(#"{"name":"n"}"#)), readRpk(rpk(#"{"package":"a.b"}"#)),
+                    readRpk(rpk(#"{"package":"a/b","name":"n"}"#)), readRpk(rpk(#"{"package":"","name":"n"}"#)),
+                    readRpk(rpk(#"{"package":"a.b","name":"  "}"#)), readRpk(rpk("{\"package\":\"" + String(repeating: "a", count: 129) + "\",\"name\":\"n\"}")),
+                    withVersion("\"3\""), withVersion("1.5"), withVersion("true"), withVersion("-1"), withVersion("4294967296"),
+                    readRpk(rpk(String(repeating: " ", count: RpkFile.manifestLimit) + manifestText, [])),
+                    readRpk(Data(goodData.prefix(goodData.count - 10))), readRpk(wrongCRC), readRpk(tooLarge)],
+    "app_list_cmd": hex(MiApps.listCommand),
+    "app_install_cmd": hex(MiApps.installCommand(good)),
+    "app_remove_cmd": hex(MiApps.removeCommand(diceApp)),
+    "app_open_cmd": hex(MiApps.openCommand(diceApp)),
+    "app_list_parsed": parsedApps(appList([dice, builtIn, appEntry("x", nil, version: nil, removable: nil, fingerprint: [])])),
+    "app_list_empty": [parsedApps(appReply(0) { _ in }), parsedApps(appList([]))],
+    "app_list_bad": [parsedApps(appReply(0)), parsedApps(appReply(0) { $0.varint(2, 1) }), parsedApps(appList([dice, dice])),
+                     parsedApps(appList([appEntry(nil, "n", version: 1)])), parsedApps(appList([appEntry("", "n", version: 1)]))],
+    "app_summary": MiApps.summary(PBMessage(appList([dice, builtIn]))!) ?? [],
+    "app_summary_other": MiApps.summary(PBMessage(appReply(1))!) == nil,
+
+    "upload_request": [hex(FileUpload(type: 64, file: goodData).request), hex(FileUpload(type: 16, file: goodData).request)],
+    "upload_start": [startWord(massReply(goodMD5, slice: 106)), startWord(massReply(goodMD5), hint: 206), startWord(massReply(goodMD5)),
+                     startWord(massReply(goodMD5), fallback: 4096), startWord(massReply(goodMD5, slice: 506), hint: 206),
+                     startWord(massReply(goodMD5, slice: 32)), startWord(massReply(goodMD5, slice: 64512)),
+                     startWord(massReply(goodMD5, slice: 31)), startWord(massReply(goodMD5, slice: 64513)),
+                     startWord(massReply(goodMD5, status: 3)), startWord(massReply(goodMD5, status: nil)), startWord(listBefore),
+                     startWord(massReply(Data(count: 16))), startWord(massReply(goodMD5, compress: 1)), startWord(massReply(goodMD5, resume: 7))],
+    "upload_parts": allParts(type: 64, slice: 106),
+    "upload_parts_face": allParts(type: 16, slice: 4096),
+    "upload_window": windowRun(),
+]
+let appRuns: [String: Any] = [
+    "app_run_read": appRun(nil, [.reply(listBefore)]),
+    "app_run_silent": appRun(nil, [.silence]),
+    "app_run_remove": appRun(.remove(diceApp), [.reply(listBefore), .silence, .reply(appList([builtIn]))]),
+    "app_run_remove_answered": appRun(.remove(diceApp), [.reply(listBefore), .reply(appReply(3)), .resume, .reply(appList([builtIn]))]),
+    "app_run_remove_kept": appRun(.remove(diceApp), [.reply(listBefore), .silence, .reply(listBefore)]),
+    "app_run_remove_refused": appRun(.remove(diceApp), [.reply(listBefore), .reply(appReply(3, status: 2)), .resume, .reply(listBefore)]),
+    "app_run_remove_builtin": appRun(.remove(builtInApp), [.reply(listBefore)]),
+    "app_run_remove_gone": appRun(.remove(goneApp), [.reply(listBefore)]),
+    "app_run_remove_lost": appRun(.remove(diceApp), [.reply(listBefore)]),
+    "app_run_remove_unread": appRun(.remove(diceApp), [.reply(listBefore), .silence, .silence]),
+    "app_run_open": appRun(.open(diceApp), [.reply(listBefore), .reply(otherLaunched), .reply(launched), .resume, .reply(listBefore)]),
+    "app_run_open_silent": appRun(.open(diceApp), [.reply(listBefore), .silence, .reply(listBefore)]),
+    "app_run_open_refused": appRun(.open(diceApp), [.reply(listBefore), .reply(appReply(4, status: 1)), .resume, .reply(listBefore)]),
+    "app_run_open_builtin": appRun(.open(builtInApp), [.reply(listBefore), .silence, .reply(listBefore)]),
+]
+let installRuns: [String: Any] = [
+    "install_ok": installRun(uploaded + [verdict(0), .reply(listAfter)], progress: true),
+    "install_item_verdict": installRun(uploaded + [verdict(0, asItem: true), .reply(listAfter)]),
+    "install_no_hint": installRun([.reply(listBefore), yes(slice: nil), .reply(massReply(goodMD5)), .upload, verdict(0), .reply(listAfter)]),
+    "install_hint_only": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5)), .upload, verdict(0), .reply(listAfter)]),
+    "install_missing": installRun(uploaded + [verdict(0), .reply(listBefore)]),
+    "install_unread": installRun(uploaded + [verdict(0), .silence]),
+    "install_unread_refused": installRun(uploaded + [verdict(0), .reply(appReply(0, status: 1))]),
+    // another app's verdict, one without a code and a stray message count for nothing
+    "install_strays": installRun(uploaded + [verdict(0, "com.example.other"), verdict(nil), .reply(launched), verdict(1), .reply(launched), .reply(listBefore)]),
+    "install_early_success": installRun(asked + [.window, verdict(0), .upload, verdict(0), .reply(listAfter)]),
+    "install_early_failure": installRun(asked + [.window, verdict(2), .reply(listBefore)]),
+    "install_verdict_before_last_ack": installRun(asked + [.window, .ack(3), .window, .ack(7), .window, verdict(0), .reply(listAfter)]),
+    "install_failed": installRun(uploaded + [verdict(2), .reply(listOld)]),
+    "install_quiet_new": installAfter(listBefore, listAfter),
+    "install_quiet_newer": installAfter(listOld, listAfter),
+    "install_quiet_same": installAfter(listAfter, listAfter),
+    "install_quiet_absent": installAfter(listBefore, listBefore),
+    "install_quiet_unread": installRun(uploaded + [.silence, .silence]),
+    "install_declined": declinedEach,
+    "install_declined_run": installRun([.reply(listBefore), yes(3)]),
+    "install_declined_upload": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, status: 4, slice: 106))]),
+    "install_refused_prepare": installRun([.reply(listBefore), .reply(appReply(1, status: 5))]),
+    "install_refused_upload": // field 100 = 5 on the upload answer
+                                       installRun([.reply(listBefore), yes(), .reply(massControl(Data(count: 16), 2)), .reply(d("08161000a00605"))]),
+    "install_unreadable_prepare": installRun([.reply(listBefore), .reply(appReply(1))]),
+    "install_unreadable_list": installRun([.reply(appReply(0))]),
+    "install_no_list": installRun([.silence]),
+    "install_no_prepare": installRun([.reply(listBefore), .silence]),
+    "install_no_upload_answer": installRun([.reply(listBefore), yes(), .silence]),
+    "install_wrong_file": installRun([.reply(listBefore), yes(), .reply(massReply(Data(count: 16)))]),
+    "install_partly_there": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, resume: 100))]),
+    "install_bad_slice": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, slice: 5))]),
+    "install_cancelled": installRun(asked + [.window, .reply(massControl(goodMD5, 2))]),
+    "install_cancelled_late": installRun(uploaded + [.reply(massControl(goodMD5, 3))]),
+    "install_cancel_other": installRun(asked + [.reply(massControl(Data(count: 16), 2)), .upload, verdict(0), .reply(listAfter)]),
+    "install_stalled": installRun(asked + [.window, .stall, .nack(2), .nack(99), .stall, .stall]),
+    "install_recovered": installRun(asked + [.window, .stall, .stall, .stall, .ack(3), .stall, .upload, verdict(0), .reply(listAfter)]),
+    "install_lost_listing": installRun([]),
+    "install_lost_preparing": installRun([.reply(listBefore)]),
+    "install_lost_uploading": installRun(asked + [.window, .ack(3)]),
+    "install_lost_all_sent": installRun(asked + [.window, .ack(3), .window, .ack(7), .window]),
+    "install_lost_confirming": installRun(uploaded),
+    "install_lost_listing_again": installRun(uploaded + [verdict(0)]),
+    "install_after_end": installRun([.reply(listBefore), yes(3), .reply(listAfter), .silence]),
+]
+
 let out: [String: Any] = [
     "crc_123456789": String(format: "%04x", MiFrame.crc16arc(Data("123456789".utf8))),
     "okm": hex(okm),
@@ -815,4 +1191,4 @@ let out: [String: Any] = [
     "gps_info_no_altitude": hex(MiAuth.gpsInfoCommand(at: Date(timeIntervalSince1970: 1_760_000_000), latitude: -33.8688, longitude: 151.2093, altitude: nil)),
     "resend_seqs": [(10, 10), (10, 7), (3, 250), (40, 8), (40, 7), (10, 11)].map { MiFrame.resendSeqs(next: $0.0, nack: $0.1) },
 ]
-print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(weatherVectors) { $1 }.merging(alarmVectors) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
+print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(weatherVectors) { $1 }.merging(alarmVectors) { $1 }.merging(appBytes) { $1 }.merging(appRuns) { $1 }.merging(installRuns) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)

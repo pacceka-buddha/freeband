@@ -83,6 +83,8 @@ final class AppModel: ObservableObject {
     let backupExport = FileJob<URL>()
     /// The files for other programs.
     let dataExport = FileJob<URL>()
+    /// The apps on each band, as last listed (AppModel+Apps.swift).
+    var appLists: [UUID: BandAppList] = [:]
     /// Weather for the band (AppModel+Weather.swift).
     let weather: WeatherCenter
     /// Mi Fitness's folder on this iPhone, once chosen (AppModel+MiFitnessFolder.swift).

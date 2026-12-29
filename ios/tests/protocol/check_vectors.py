@@ -483,6 +483,132 @@ want.update({
 leaks = [line for line in got.get("weather_log", []) + got.get("weather_log_text", []) for name, code in [(p[1], p[0][5:]) for p in (CITY, OLD, THEIRS)]
          if name in line or name.encode().hex() in line.lower() or code in line and len(code) > 1 or "accu" in line]
 want["weather_log_leaks"], got["weather_log_leaks"] = [], leaks
+# Apps and the file upload (docs/BAND-APPS.md): commands 20/0-4 with field 22, the upload request
+# 22/0 with field 24, then data parts 02 01 | parts | number | slice of the envelope.
+import io, struct, zipfile, zlib
+def stored_zip(entries):
+    files, directory = b"", b""
+    for name, body in entries:
+        common = struct.pack("<HHHHHIIIHH", 20, 0, 0, 0, 0x21, zlib.crc32(body), len(body), len(body), len(name), 0)
+        offset = len(files)
+        files += struct.pack("<I", 0x04034B50) + common + name + body
+        directory += struct.pack("<IH", 0x02014B50, 20) + common + struct.pack("<HHHII", 0, 0, 0, 0, offset) + name
+    return files + directory + struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, len(entries), len(entries), len(directory), len(files), 0)
+MANIFEST = b'{"package":"com.example.timer","name":"Tea timer","versionName":"1.2","versionCode":3}'
+RPK = stored_zip([(b"manifest.json", MANIFEST), (b"app.js", bytes(i % 251 for i in range(700)))])
+assert zipfile.ZipFile(io.BytesIO(RPK)).testzip() is None
+PACKED_SIZE = 212
+PKG, MD5, SIZE = b"com.example.timer", hashlib.md5(RPK).digest(), len(RPK)
+def app_cmd(sub, payload=None): return (f_varint(1, 20) + f_varint(2, sub) + (b"" if payload is None else f_bytes(22, payload))).hex()
+def ref(package, fp): return f_bytes(1, package) + f_bytes(2, fp)
+def envelope(kind): 
+    body = bytes([0, kind]) + MD5 + struct.pack("<I", SIZE) + RPK
+    return body + struct.pack("<I", zlib.crc32(body))
+def request(kind): return f_varint(1, 22) + f_varint(2, 0) + f_bytes(24, f_bytes(1, f_varint(1, kind) + f_bytes(2, MD5) + f_varint(3, SIZE)))
+def parts(kind, slice_):
+    body, size = envelope(kind), slice_ - 6
+    total = -(-len(body) // size)
+    return [(bytes([2, 1]) + struct.pack("<HH", total, i + 1) + body[i * size:(i + 1) * size]).hex() for i in range(total)]
+def ready(slice_): return f"ready {len(parts(64, slice_))} of {slice_ - 6}"
+N = len(parts(64, 106))
+assert N == 11, N  # the runs below are written for three windows: 4, 4, 3
+LIST, INSTALL, UPLOAD = app_cmd(0), app_cmd(1, f_bytes(2, f_bytes(1, PKG) + f_varint(2, 3) + f_varint(3, SIZE))), request(64).hex()
+REMOVE, OPEN = app_cmd(3, f_bytes(5, ref(b"com.example.dice", b"\xaa\xbb"))), app_cmd(4, f_bytes(6, f_bytes(1, ref(b"com.example.dice", b"\xaa\xbb")) + f_bytes(2, b"com.example.dice")))
+OPEN_BUILTIN = app_cmd(4, f_bytes(6, f_bytes(1, ref(b"com.example.builtin", b"\xcc")) + f_bytes(2, b"com.example.builtin")))
+ALL, BOTH = "com.example.dice com.example.builtin", [LIST, INSTALL, UPLOAD]
+ASKED = BOTH + ["-"]
+SENT = ASKED + [f"parts {N}"]
+def run(steps, at, end): return steps + [at, end]
+def zipped(manifest): return len(stored_zip([(b'manifest.json', manifest)]))
+OTHER_MANIFESTS = [
+    ('a.b-c_d/x/1', b'{"package":"a.b-c_d","name":" x "}'),
+    ('a/n/0', b'\xef\xbb\xbf{"package":"a","name":"n","versionCode":0}'),
+    ('a.b/n/4294967295', b'{"package":"a.b","name":"n","versionCode":4294967295}'),
+]
+want.update({
+    "rpk_read": [f"com.example.timer/Tea timer/3/{SIZE}", f"com.example.packed/Packed/7/{PACKED_SIZE}"]
+        + [f"{shown}/{zipped(manifest)}" for shown, manifest in OTHER_MANIFESTS],
+    "rpk_refused": ["notAZip", "notAZip", "noManifest", "noManifest"] + ["badManifest"] * 14 + ["damaged", "damaged", "tooBig"],
+    "app_list_cmd": "08141000",
+    "app_install_cmd": INSTALL,
+    "app_remove_cmd": app_cmd(3, f_bytes(5, ref(b"com.example.dice", b"\x01"))),
+    "app_open_cmd": app_cmd(4, f_bytes(6, f_bytes(1, ref(b"com.example.dice", b"\x01")) + f_bytes(2, b"com.example.dice"))),
+    "app_list_parsed": "com.example.dice/Dice/1/true/aabb;com.example.builtin/Calculator/1/false/cc;x//0/true/",
+    "app_list_empty": ["", ""],
+    "app_list_bad": ["nil"] * 5,
+    "app_summary": ["2 app(s)", '  com.example.dice "Dice" version 1, fingerprint 2 bytes, removable 1',
+                    '  com.example.builtin "Calculator" version 1, fingerprint 1 bytes, removable 0'],
+    "app_summary_other": True,
+    "upload_request": [UPLOAD, request(16).hex()],
+    "upload_start": [ready(106), ready(206), ready(2048), ready(4096), ready(506), ready(32), ready(64512), "badSlice", "badSlice",
+                     "refused(3)", "unreadable", "unreadable", "wrongFile", "wrongFile", "partlyThere"],
+    "upload_parts": parts(64, 106) + ["windows 4 4 3", "percent 100"],
+    "upload_parts_face": parts(16, 4096) + ["windows 1", "percent 100"],
+    "upload_window": ["part"] * 4 + ["full", "255 0 1", "", "true 3", "false 3", "1", "1", "1", "gave up"],
+
+    "app_run_read": [LIST, "finish", "keep", "waits -", ALL + ": done"],
+    "app_run_silent": [LIST, "finish", "drop", "waits -", "nil: failed, silent"],
+    "app_run_remove": [LIST, REMOVE, LIST, "finish", "keep", "waits - 3 -", "com.example.builtin: done"],
+    "app_run_remove_answered": [LIST, REMOVE, "pause 1", LIST, "finish", "keep", "waits - 3 -", "com.example.builtin: done"],
+    "app_run_remove_kept": [LIST, REMOVE, LIST, "finish", "keep", "waits - 3 -", ALL + ": still there, silent"],
+    "app_run_remove_refused": [LIST, REMOVE, "pause 1", LIST, "finish", "keep", "waits - 3 -", ALL + ": still there, refused 2"],
+    "app_run_remove_builtin": [LIST, "finish", "keep", "waits -", ALL + ": not sent, notRemovable"],
+    "app_run_remove_gone": [LIST, "finish", "keep", "waits -", ALL + ": not sent, gone"],
+    "app_run_remove_lost": [LIST, REMOVE, "drop", "waits - 3", "nil: unknown"],
+    "app_run_remove_unread": [LIST, REMOVE, LIST, "finish", "drop", "waits - 3 -", "nil: unknown"],
+    "app_run_open": [LIST, OPEN, "-", "pause 1", LIST, "finish", "keep", "waits - 3 -", ALL + ": opened"],
+    "app_run_open_silent": [LIST, OPEN, LIST, "finish", "keep", "waits - 3 -", ALL + ": asked"],
+    "app_run_open_refused": [LIST, OPEN, "pause 1", LIST, "finish", "keep", "waits - 3 -", ALL + ": open refused"],
+    "app_run_open_builtin": [LIST, OPEN_BUILTIN, LIST, "finish", "keep", "waits - 3 -", ALL + ": asked"],
+
+    "install_ok": run(SENT + [LIST, "-"], "over 10", "3: installed")
+        + ["listing 0", "preparing 0", "negotiating 0", "uploading 0", f"uploading {400 // N}", f"uploading {800 // N}", "confirming 100",
+           "listingAgain 100", "over 100"],
+    "install_item_verdict": run(SENT + [LIST, "-"], "over 10", "3: installed"),
+    "install_no_hint": run(BOTH + ["-", "parts 1", LIST, "-"], "over 10", "3: installed"),
+    "install_hint_only": run(SENT + [LIST, "-"], "over 10", "3: installed"),
+    "install_missing": run(SENT + [LIST, "-"], "over 10", "2: reported, missing"),
+    "install_unread": run(SENT + [LIST, "-"], "over 10", "nil: reported, unread"),
+    "install_unread_refused": run(SENT + [LIST, "-"], "over 10", "nil: reported, unread"),
+    "install_strays": run(SENT + ["-", "-", "-", LIST, "-", "-"], "over 10", "2: failed 1"),
+    "install_early_success": run(ASKED + ["sent 4", "-", f"parts {N - 4}", LIST, "-"], "over 10", "3: installed"),
+    "install_early_failure": run(ASKED + ["sent 4", LIST, "-"], "over 10", "2: failed 2"),
+    "install_verdict_before_last_ack": run(ASKED + ["sent 4", "confirmed 4", "sent 4", "confirmed 8", "sent 3", LIST, "-"], "over 10", "3: installed"),
+    "install_failed": run(SENT + [LIST, "-"], "over 10", "3: failed 2"),
+    "install_quiet_new": run(SENT + [LIST, "-"], "over 10", "3: installed"),
+    "install_quiet_newer": run(SENT + [LIST, "-"], "over 10", "3: installed"),
+    "install_quiet_same": run(SENT + [LIST, "-"], "over 10", "3: unknown"),
+    "install_quiet_absent": run(SENT + [LIST, "-"], "over 10", "2: unknown"),
+    "install_quiet_unread": run(SENT + [LIST, "-"], "over 10", "nil: unknown"),
+    "install_declined": [f"2: stopped, declined {n}" for n in (1, 2, 3, 4, 5, 6, 7, 255)],
+    "install_declined_run": run([LIST, INSTALL, "-"], "over 10", "2: stopped, declined 3"),
+    "install_declined_upload": run(BOTH + ["-"], "over 10", "2: stopped, declined 4"),
+    "install_refused_prepare": run([LIST, INSTALL, "-"], "over 10", "2: stopped, refused preparing 5"),
+    "install_refused_upload": run(BOTH + ["-", "-"], "over 10", "2: stopped, refused negotiating 5"),
+    "install_unreadable_prepare": run([LIST, INSTALL, "-"], "over 10", "2: stopped, unreadable preparing"),
+    "install_unreadable_list": run([LIST, "-"], "over 10", "nil: stopped, not wanted"),
+    "install_no_list": run([LIST, "-"], "over 10", "nil: stopped, silent listing"),
+    "install_no_prepare": run([LIST, INSTALL, "-"], "over 10", "2: stopped, silent preparing"),
+    "install_no_upload_answer": run(BOTH + ["-"], "over 10", "2: stopped, silent negotiating"),
+    "install_wrong_file": run(BOTH + ["-"], "over 10", "2: stopped, wrong file"),
+    "install_partly_there": run(BOTH + ["-"], "over 10", "2: stopped, partly there"),
+    "install_bad_slice": run(BOTH + ["-"], "over 10", "2: stopped, bad slice"),
+    "install_cancelled": run(ASKED + ["sent 4", "-"], "over 10", "2: stopped, cancelled 2"),
+    "install_cancelled_late": run(SENT + ["-"], "over 10", "nil: stopped, cancelled 3"),
+    "install_cancel_other": run(ASKED + ["-", f"parts {N}", LIST, "-"], "over 10", "3: installed"),
+    "install_stalled": run(ASKED + ["sent 4", "again 4", "again 2", "again 0", "again 4", "again 0"], "over 10", "2: stopped, stalled"),
+    "install_recovered": run(ASKED + ["sent 4", "again 4", "again 4", "again 4", "confirmed 4", "again 0", f"parts {N - 4}", LIST, "-"],
+                             "over 10", "3: installed"),
+    # a session that ends: what the phone was waiting for, and what may be on the band
+    "install_lost_listing": run([LIST], "listing 10", "nil: stopped, interrupted listing"),
+    "install_lost_preparing": run([LIST, INSTALL], "preparing 30", "2: stopped, interrupted preparing"),
+    "install_lost_uploading": run(ASKED + ["sent 4", "confirmed 4"], "uploading 6", "2: stopped, interrupted uploading"),
+    "install_lost_all_sent": run(ASKED + ["sent 4", "confirmed 4", "sent 4", "confirmed 8", "sent 3"], "uploading 6", "nil: unknown"),
+    "install_lost_confirming": run(SENT, "confirming 120", "nil: unknown"),
+    "install_lost_listing_again": run(SENT + [LIST], "listingAgain 10", "nil: reported, unread"),
+    "install_after_end": run([LIST, INSTALL, "-", "-", "-"], "over 10", "2: stopped, declined 3"),
+})
+
 bad = [k for k in want if got.get(k) != want[k]]
 for k in want:
     print(("OK  " if k not in bad else "FAIL"), k)
