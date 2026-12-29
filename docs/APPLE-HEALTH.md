@@ -118,7 +118,22 @@ The 39 steps too many are the end of a phone sample that reaches into the next q
 `[MEASURED]` on an iPhone with a Smart Band 9 on 2026-12-25 (build 212, signed with Feather, a certificate that has HealthKit): the first export wrote 743 entries of 5 days in 0.3 s, a repeat right after it wrote none, and "Check for duplicates" found 743 of 743, none twice. The time asleep and the end of the night in the Health app were the ones in Freeband.
 
 - [x] The time and the counts of a first export and of a repeat right after it.
-- [ ] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
+- [x] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
+- [x] Active calories in Health hour by hour are Freeband's minutes, with no flat line.
 - [ ] After reinstalling and restoring a backup: whether iOS still takes the old entries for this app's own.
 - [ ] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
 - [ ] A copy signed without the entitlement: it starts, syncs, and says so.
+
+`[MEASURED]` on the same iPhone on 2026-12-29 (build 223):
+
+- A repeat export wrote nothing. 1,943 entries found of 1,943, none twice.
+- With imported days on, the app was closed after 336 of 639 days; the next launch wrote the rest and asked for 5,375 again. 268,361 found of 268,361, none twice. "Remove Freeband's entries" left 0, and the next export wrote the band's days again.
+- Resting heart rate (3 days), the day's heart rate range (3 days) and the time asleep (1 night) were Freeband's. Blood oxygen and HRV samples were there.
+- The active calories, one sample a day then, drew a flat line all day in the Fitness app's Move chart.
+
+`[MEASURED]` on 2026-12-29 and 30 (build 236), active calories by the minute. The flat line is gone, and the user closed that bug on 2026-12-30.
+
+- The first launch wrote 1,471 entries and removed the 6 day-long samples. 3,418 found of 3,418, none twice.
+- A full day: 756 kcal in Health and in Freeband. A day another app had the band for hours: the hours with minutes matched, the others stayed empty.
+- Health keeps a source order for each kind of data. For active energy the iPhone was above Freeband, so one hour showed 13 of Freeband's 39 kcal until Freeband was moved to the top.
+- The Fitness app's Move figure for the full day was 530, under Health's 756. `[UNVERIFIED]` how Fitness adds up sources on an iPhone without a Watch.
