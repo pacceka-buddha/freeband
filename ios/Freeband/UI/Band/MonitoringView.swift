@@ -52,8 +52,19 @@ struct MonitoringView: View {
                                 model.writeMonitoring(band, .heartRate, MiMonitoring.heartRate(heartRate, sleep: $0))
                             }))
                         }
+                        optionalToggle(String(localized: "Breathing rate during sleep"), band, heartRate, .sleepBreathingRate)
                     } footer: {
                         Text("Every minute gives Strain and resting heart rate the most to work with, and uses the most battery.")
+                    }
+                    .fbFormRow()
+                }
+                if let heartRate, hasHeartAlerts(heartRate) {
+                    Section {
+                        alertPicker(String(localized: "High heart rate alert"), band, heartRate, .highHeartRate)
+                        alertPicker(String(localized: "Low heart rate alert"), band, heartRate, .lowHeartRate)
+                        optionalToggle(String(localized: "Irregular heart rhythm alert"), band, heartRate, .irregularRhythm)
+                    } footer: {
+                        Text("These are notifications from the band, not a diagnosis or an emergency service.")
                     }
                     .fbFormRow()
                 }
@@ -67,6 +78,16 @@ struct MonitoringView: View {
                             // accepts it but shows it as off. List it for all once a band is seen to honour it.
                             if mode == 1 { Text("During sleep").tag(1) }
                             Text("All day").tag(2)
+                        }
+                        alertPicker(String(localized: "Low blood oxygen alert"), band, spo2, .lowSpO2)
+                    } footer: {
+                        if MiMonitoring.alert(spo2, .lowSpO2) != nil {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if mode == 0 {
+                                    Text("The low blood oxygen alert needs blood oxygen measuring, which is off.")
+                                }
+                                Text("These are notifications from the band, not a diagnosis or an emergency service.")
+                            }
                         }
                     }
                     .fbFormRow()
@@ -86,6 +107,52 @@ struct MonitoringView: View {
         .navigationTitle(String(localized: "Health monitoring"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if let band, !busy { model.readMonitoring(band) } }
+    }
+
+    private func hasHeartAlerts(_ body: Data) -> Bool {
+        MiMonitoring.alert(body, .highHeartRate) != nil || MiMonitoring.alert(body, .lowHeartRate) != nil
+            || MiMonitoring.isOn(body, .irregularRhythm) != nil
+    }
+
+    /// Off and the listed limits, plus the band's own limit when it is another one.
+    @ViewBuilder
+    private func alertPicker(_ title: String, _ band: Band, _ body: Data, _ kind: MiMonitoring.AlertKind) -> some View {
+        if let alert = MiMonitoring.alert(body, kind) {
+            let limits = Self.limits(kind, alert)
+            Picker(title, selection: Binding(get: { alert }, set: {
+                model.writeMonitoring(band, kind.setting, MiMonitoring.alert(body, kind, $0))
+            })) {
+                Text("Off").tag(MiMonitoring.Alert.off)
+                ForEach(limits, id: \.self) { limit in
+                    Group {
+                        if limit == 0 {
+                            Text("On")
+                        } else if kind == .lowSpO2 {
+                            Text("\(limit)%")
+                        } else {
+                            Text("\(limit) bpm")
+                        }
+                    }
+                    .tag(MiMonitoring.Alert.on(limit))
+                }
+            }
+        }
+    }
+
+    /// No row when the band doesn't have the setting.
+    @ViewBuilder
+    private func optionalToggle(_ title: String, _ band: Band, _ body: Data, _ which: MiMonitoring.OptionalSwitch) -> some View {
+        if let on = MiMonitoring.isOn(body, which) {
+            Toggle(title, isOn: Binding(get: { on }, set: {
+                model.writeMonitoring(band, .heartRate, MiMonitoring.turn(body, which, on: $0))
+            }))
+        }
+    }
+
+    private static func limits(_ kind: MiMonitoring.AlertKind, _ alert: MiMonitoring.Alert) -> [Int] {
+        var all = kind.limits
+        if case .on(let limit) = alert, !all.contains(limit) { all.append(limit) }
+        return all.sorted()
     }
 
     /// 1, 10 and 30 minutes, plus the band's own interval when it is another one.

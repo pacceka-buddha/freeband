@@ -701,6 +701,56 @@
         }
       }
     },
+    "Breathing rate during sleep": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uykuda solunum hızı"
+          }
+        }
+      }
+    },
+    "High heart rate alert": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yüksek nabız uyarısı"
+          }
+        }
+      }
+    },
+    "Irregular heart rhythm alert": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzensiz kalp ritmi uyarısı"
+          }
+        }
+      }
+    },
+    "Low blood oxygen alert": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük kan oksijeni uyarısı"
+          }
+        }
+      }
+    },
+    "Low heart rate alert": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük nabız uyarısı"
+          }
+        }
+      }
+    },
     "Once": {
       "localizations": {
         "tr": {
@@ -887,6 +937,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bantta alarm yok"
+          }
+        }
+      }
+    },
+    "The low blood oxygen alert needs blood oxygen measuring, which is off.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük kan oksijeni uyarısı için kan oksijeni ölçümü gerekir; ölçüm kapalı."
+          }
+        }
+      }
+    },
+    "These are notifications from the band, not a diagnosis or an emergency service.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunlar banttan gelen bildirimlerdir; tanı ya da acil yardım hizmeti değildir."
           }
         }
       }

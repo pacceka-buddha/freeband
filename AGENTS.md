@@ -30,7 +30,7 @@ Instructions for coding agents (and people) changing this repository. The README
 
 ```sh
 # protocol vectors (V2, V1, the local bind, and the watch faces, the alarms and the weather with the conversations around them); needs python3 with `cryptography`. TZ=UTC: notify_cmd's expected time is UTC.
-cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift ../../Freeband/Band/BandExchange.swift ../../Freeband/Band/MiWatchFaces.swift ../../Freeband/Band/MiAlarms.swift ../../Freeband/Band/MiWeather.swift ../../Freeband/Weather/*.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | python3 check_vectors.py
+cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift ../../Freeband/Band/MiMonitoring+Alerts.swift ../../Freeband/Band/BandExchange.swift ../../Freeband/Band/MiWatchFaces.swift ../../Freeband/Band/MiAlarms.swift ../../Freeband/Band/MiWeather.swift ../../Freeband/Weather/*.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | python3 check_vectors.py
 
 # the band's key: read from the Mi Fitness folder, or entered by hand
 cd ios/tests/keystore && swiftc ../../Freeband/Band/KeyStore.swift main.swift -o /tmp/keystore && /tmp/keystore
