@@ -80,7 +80,14 @@ A sync used to run only with the app in front, and leaving the app stopped it. N
   - The check runs after each background sync, so the summary can come up to about an hour later than the rule allows. The three numbers are choices, not measured.
 - **The log.** `background sync: <reason>`, with the reason `background refresh`, `held session opened`, `band state changed` or `message from the band`. A refresh request that iOS turns down is logged with its error domain and code. A summary that waits is logged as `morning summary: waiting for the night to end`.
 
-Not checked on a band: whether a Band 10 sends `2/79` on an idle held session [UNVERIFIED], how much of a sync fits in the time iOS gives [UNVERIFIED], a full day with syncs started by the band's messages, what they cost in battery, and when the morning summary comes after them [UNVERIFIED].
+**A day without opening the app.** [MEASURED] `M2345B1`, firmware 3.1.35, 2026-12-29, build 236 (this section's code plus other features), Stay connected and weather on, Mi Fitness's Bluetooth off:
+
+- About 14 syncs from 04:33 to 00:03, roughly at 08:50, 09:58, 11:08, 12:26, 13:29, 14:30, 15:32, 17:04, 18:11, 19:15, 20:28, 21:45, 22:46 and 00:03. By day the longest wait was about 90 minutes. The longest of all was about 4 h 20 min, during the night.
+- No minute is missing from 02:08 to 00:03, and the night (04:29 to 09:59) is there. The summary for that day was sent; when it came is not known.
+- The times come from the band's minute files: a sync makes the band start a new one, which matched known sync times on 2026-12-28. The log could not say what started each sync, because it is kept in memory and iOS had started the app again at 00:22. That restart opened the held session again within 2 seconds.
+- The band's battery went from 27 % to 15 % in about 22 hours. That includes some hours of other tests at the start, so it is not the cost of the syncs alone.
+
+Not checked on a band: whether a Band 10 sends `2/79` on an idle held session [UNVERIFIED], how much of a sync fits in the time iOS gives [UNVERIFIED], what started each sync on the measured day, what the syncs cost in battery, when the morning summary comes after them, and walking out of range and back [UNVERIFIED].
 
 ## 5. Limits
 
