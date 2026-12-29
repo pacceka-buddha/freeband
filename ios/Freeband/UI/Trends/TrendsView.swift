@@ -227,9 +227,6 @@ struct TrendDetailView: View {
                         TrendChart(metric: metric, points: points, range: range)
                     }
                 }
-                if metric == .hrv {
-                    Footnote(String(localized: "The shaded band uses up to 14 recorded nights in the preceding 60 days."))
-                }
                 VStack(alignment: .leading, spacing: FBSpace.xs) {
                     SectionHeader(title: listTitle)
                     if rows.isEmpty {

@@ -53,7 +53,7 @@ struct MonitoringView: View {
                             }))
                         }
                     } footer: {
-                        Text("Every minute gives Strain and resting heart rate the most to work with, and uses the most battery.")
+                        Text("Every minute is the most accurate and uses the most battery.")
                     }
                     .fbFormRow()
                 }

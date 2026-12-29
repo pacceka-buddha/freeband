@@ -194,7 +194,7 @@ private struct TodayContent: View {
                         DailyScores(history: history, day: day)
                         Card {
                             VStack(alignment: .leading, spacing: FBSpace.s) {
-                                SectionHeader(title: String(localized: "Day timeline"), trailing: String(localized: "24 hours"))
+                                SectionHeader(title: String(localized: "Day timeline"))
                             DayTrace(minutes: dayMinutes, sleep: daySleep, dayStart: day.date, now: isToday ? Date() : nil,
                                      nightHeart: dayNightHeart, workouts: dayWorkouts)
                             }
@@ -216,7 +216,7 @@ private struct TodayContent: View {
                                     Text("Add your birth year")
                                         .textStyle(.headline)
                                         .foregroundStyle(.textPrimary)
-                                    Text("Strain is worked out from your maximum heart rate, which depends on your age. Until you add it, Freeband assumes one.")
+                                    Text("Strain depends on your age. Until you add it, Freeband assumes one.")
                                         .textStyle(.subhead)
                                         .foregroundStyle(.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -312,7 +312,7 @@ private struct TodayContent: View {
         } else if isToday, history.score(.recovery, day) == nil, calibratingNights < 3 {
             EmptyState(systemImage: "hourglass",
                        title: String(localized: "Calibrating · \(calibratingNights) of 3 nights"),
-                       message: String(localized: "Recovery compares each morning with your normal. Wear the band tonight; it needs three nights to learn it."))
+                       message: String(localized: "Recovery needs three nights to learn your normal. Wear the band tonight."))
         }
     }
 

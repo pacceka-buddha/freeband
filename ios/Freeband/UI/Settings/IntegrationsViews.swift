@@ -14,7 +14,7 @@ struct WebhooksView: View {
     var body: some View {
         Form {
             Section {
-                Text("After every sync Freeband sends that sync's data to these addresses as JSON. Requests are signed; check them with the secret on the receiving side.")
+                Text("After every sync, Freeband sends the new data to these addresses as JSON, signed with each one's secret.")
                     .textStyle(.subhead)
                     .foregroundStyle(.textSecondary)
             }
@@ -48,7 +48,7 @@ struct WebhooksView: View {
             } header: {
                 Text("New address")
             } footer: {
-                Text(urlError ?? String(localized: "Up to 5 addresses, https:// only. The signature format is in the API docs (Web access › Open API docs)."))
+                Text(urlError ?? String(localized: "Up to 5 addresses, https:// only."))
             }
             .fbFormRow()
         }

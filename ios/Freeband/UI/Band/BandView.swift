@@ -133,14 +133,12 @@ private struct BandPage: View {
                     if band.supportsWeather { WeatherRow(bandID: band.id, weather: model.weather) }
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),
-                                subtitle: String(localized: "Notification permissions"),
                                 value: stayConnected ? String(localized: "Stays connected") : nil, systemImage: "link")
                     }
                     .buttonStyle(.fbRow)
                     if band.hardwareModel == TapTransfer.model || band.model == "band10pro" {
                         Button { showingScores = true } label: {
-                            ListRow(title: "Freeband Scores", subtitle: String(localized: "Today's scores"),
-                                    systemImage: "circle.dotted.circle")
+                            ListRow(title: "Freeband Scores", systemImage: "circle.dotted.circle")
                         }
                         .buttonStyle(.fbRow)
                         Button { showingLiveFace = true } label: {
@@ -270,7 +268,6 @@ struct NotifySheet: View {
                             .textStyle(.subhead)
                             .foregroundStyle(isFailure ? Color.textPrimary : Color.textSecondary)
                     }
-                    Footnote(String(localized: "This tests a Freeband message. Other apps use iPhone notification sharing."))
                 }
                 .padding(.horizontal, FBSpace.gutter)
                 .padding(.top, FBSpace.xs)
@@ -292,7 +289,7 @@ struct NotifySheet: View {
 
     private var status: String {
         switch link.phase {
-        case .done: String(localized: "The band confirmed receipt of the packet.")
+        case .done: String(localized: "The band got the message.")
         case .failed(let message): message
         default: link.phase.label
         }

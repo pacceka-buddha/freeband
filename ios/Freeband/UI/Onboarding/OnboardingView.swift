@@ -93,7 +93,7 @@ private struct WelcomeStep: View {
                     .textStyle(.body)
                     .foregroundStyle(.textBody)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Keep Mi Fitness. Freeband reads the band's key from it, and the band still needs it for updates now and then.")
+                Text("Keep Mi Fitness: the band still needs it for updates.")
                     .textStyle(.body)
                     .foregroundStyle(.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -120,7 +120,7 @@ private struct WelcomeStep: View {
                 VStack(alignment: .leading, spacing: FBSpace.xxs) {
                     Button(String(localized: "Try with demo data"), action: demo)
                         .buttonStyle(.fbTertiary)
-                    Text("No band at hand? See every screen with 30 days of made-up data. Your real data isn't touched.")
+                    Text("30 days of made-up data, no band needed.")
                         .textStyle(.subhead)
                         .foregroundStyle(.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -171,7 +171,7 @@ private struct KeyFolderStep: View {
             VStack(alignment: .leading, spacing: FBSpace.m) {
                 StepTitle(text: title)
                     .padding(.top, FBSpace.m)
-                Text("The band only talks to an app that knows its key. Mi Fitness keeps it in its folder on this phone; Freeband reads it from there and stores it only in this phone's keychain.")
+                Text("Freeband needs the band's key. It reads it from the Mi Fitness folder and stores it only in this phone's keychain.")
                     .textStyle(.body)
                     .foregroundStyle(.textBody)
                     .fixedSize(horizontal: false, vertical: true)

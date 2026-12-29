@@ -154,12 +154,12 @@
         }
       }
     },
-    "%@ readings on this phone. Parsing again rebuilds sleep, minutes and scores from the stored raw files.": {
+    "%@ readings on this phone.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu telefonda %@ ölçüm var. Yeniden çözmek; uykuyu, dakika verisini ve skorları saklanan ham dosyalardan baştan kurar."
+            "value": "Bu telefonda %@ ölçüm var."
           }
         }
       }
@@ -651,12 +651,12 @@
         }
       }
     },
-    "After every sync Freeband sends that sync's data to these addresses as JSON. Requests are signed; check them with the secret on the receiving side.": {
+    "After every sync, Freeband sends the new data to these addresses as JSON, signed with each one's secret.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband her senkrondan sonra o senkronda okunan veriyi bu adreslere JSON olarak gönderir. İstekler imzalıdır; alıcı tarafta gizli anahtarla doğrulayabilirsin."
+            "value": "Freeband her senkrondan sonra yeni verileri bu adreslere, her birinin gizli anahtarıyla imzalanmış JSON olarak gönderir."
           }
         }
       }
@@ -671,12 +671,12 @@
         }
       }
     },
-    "Age sets your maximum heart rate (208 − 0.7 × age); sex sets how strain weighs effort. Unknown values use averages, and the scores say so.": {
+    "Age and sex shape your strain score. Unknown values use averages.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yaş, maksimum nabzını belirler (208 − 0,7 × yaş); cinsiyet, yükün eforu nasıl tarttığını belirler. Bilinmeyen değerler için ortalamalar kullanılır ve skorlar bunu belirtir."
+            "value": "Yaş ve cinsiyet yük puanını etkiler. Bilinmeyen değerler için ortalama kullanılır."
           }
         }
       }
@@ -1453,12 +1453,12 @@
         }
       }
     },
-    "Close Mi Fitness while live.": {
+    "Close Mi Fitness. Stops after 2 minutes.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canlı ölçüm sırasında Mi Fitness kapalı olsun."
+            "value": "Mi Fitness'ı kapat. 2 dakika sonra durur."
           }
         }
       }
@@ -1968,16 +1968,6 @@
         }
       }
     },
-    "Freeband follows the language you choose for it in iOS Settings.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband, iOS Ayarları'nda kendisi için seçtiğin dili kullanır."
-          }
-        }
-      }
-    },
     "Freeband is an independent project, not affiliated with Xiaomi. Xiaomi, Mi Band and Mi Fitness are trademarks of Xiaomi Inc.": {
       "localizations": {
         "tr": {
@@ -2034,26 +2024,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yaştan"
-          }
-        }
-      }
-    },
-    "From the band's sleep file.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bandın uyku dosyasından."
-          }
-        }
-      }
-    },
-    "From the band's sleep stages file.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bandın uyku evreleri dosyasından."
           }
         }
       }
@@ -2440,12 +2410,12 @@
         }
       }
     },
-    "Keep Mi Fitness. Freeband reads the band's key from it, and the band still needs it for updates now and then.": {
+    "Keep Mi Fitness: the band still needs it for updates.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mi Fitness'ı silme. Freeband bandın anahtarını ondan okur; bant da güncellemeler için arada bir ona ihtiyaç duyar."
+            "value": "Mi Fitness'ı silme: bant güncellemeler için ona hâlâ ihtiyaç duyar."
           }
         }
       }
@@ -2774,12 +2744,12 @@
         }
       }
     },
-    "Mi Fitness can list one band more than once. Merging keeps one band per device and moves its records, files and keys.": {
+    "Mi Fitness can list one band more than once. Merging keeps all its data.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mi Fitness aynı bandı birden çok kez listeleyebilir. Birleştirme her cihaz için tek bant bırakır; kayıtlarını, dosyalarını ve anahtarlarını ona taşır."
+            "value": "Mi Fitness aynı bandı birden çok kez listeleyebilir. Birleştirince tüm verileri korunur."
           }
         }
       }
@@ -3798,12 +3768,12 @@
         }
       }
     },
-    "Recovery compares each morning with your normal. Wear the band tonight; it needs three nights to learn it.": {
+    "Recovery needs three nights to learn your normal. Wear the band tonight.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toparlanma her sabahı normalinle karşılaştırır. Bu gece bandı tak; normalini öğrenmesi için üç gece gerekiyor."
+            "value": "Toparlanmanın normalini öğrenmesi için üç gece gerekiyor. Bu gece bandı tak."
           }
         }
       }
@@ -4099,12 +4069,12 @@
         }
       }
     },
-    "Set a maximum heart rate only if you measured it. Sleep need is what a full sleep score asks for.": {
+    "Set a maximum heart rate only if you measured it.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maksimum nabzı yalnızca ölçtüysen gir. Uyku ihtiyacı, tam uyku skoru için gereken süredir."
+            "value": "En yüksek nabzı yalnızca ölçtüysen gir."
           }
         }
       }
@@ -4993,16 +4963,6 @@
         }
       }
     },
-    "Stops after 2 minutes.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2 dakika sonra durur."
-          }
-        }
-      }
-    },
     "Strain": {
       "comment": "Score name",
       "localizations": {
@@ -5238,12 +5198,12 @@
         }
       }
     },
-    "The band only talks to an app that knows its key. Mi Fitness keeps it in its folder on this phone; Freeband reads it from there and stores it only in this phone's keychain.": {
+    "Freeband needs the band's key. It reads it from the Mi Fitness folder and stores it only in this phone's keychain.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant yalnızca anahtarını bilen uygulamayla konuşur. Mi Fitness bu anahtarı telefondaki klasöründe tutar; Freeband onu oradan okur ve yalnızca bu telefonun anahtar zincirinde saklar."
+            "value": "Freeband'in bandın anahtarına ihtiyacı var. Onu Mi Fitness klasöründen okur ve yalnızca bu telefonun anahtar zincirinde saklar."
           }
         }
       }
@@ -5579,12 +5539,12 @@
         }
       }
     },
-    "Up to 5 addresses, https:// only. The signature format is in the API docs (Web access › Open API docs).": {
+    "Up to 5 addresses, https:// only.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En fazla 5 adres, yalnızca https://. İmza biçimi API belgesinde (Web erişimi › API belgesini aç)."
+            "value": "En fazla 5 adres, yalnızca https://."
           }
         }
       }
@@ -6449,12 +6409,12 @@
         }
       }
     },
-    "No band at hand? See every screen with 30 days of made-up data. Your real data isn't touched.": {
+    "30 days of made-up data, no band needed.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant yanında değil mi? Uydurma 30 günlük veriyle bütün ekranları gör. Gerçek verine dokunulmaz."
+            "value": "30 günlük uydurma veri, bant gerekmez."
           }
         }
       }
@@ -6539,12 +6499,12 @@
         }
       }
     },
-    "Every minute gives Strain and resting heart rate the most to work with, and uses the most battery.": {
+    "Every minute is the most accurate and uses the most battery.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dakikada bir ölçüm, Yük ve dinlenik nabız için en çok veriyi sağlar ve en çok pili harcar."
+            "value": "Dakikada bir ölçüm en doğru sonucu verir ve en çok pili harcar."
           }
         }
       }
@@ -6839,12 +6799,12 @@
         }
       }
     },
-    "The band asks where this phone is at every sync. Freeband answers only while this is on.": {
+    "The band asks for it at every sync.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bant her senkronda bu telefonun konumunu soruyor. Freeband yalnız bu açıkken cevap verir."
+            "value": "Bant her senkronda konumu soruyor."
           }
         }
       }
@@ -7289,12 +7249,12 @@
         }
       }
     },
-    "Experimental. After a night is synced, Freeband sends its summary to the band, as Mi Fitness does to fill the band's own sleep screen. Not tried on a band yet.": {
+    "Experimental. Fills the band's own sleep screen after a sync.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deneysel. Bir gece senkronlanınca Freeband özetini banda gönderir; Mi Fitness bandın uyku ekranını böyle dolduruyor. Bantta henüz denenmedi."
+            "value": "Deneysel. Senkrondan sonra bandın kendi uyku ekranını doldurur."
           }
         }
       }
@@ -7319,12 +7279,12 @@
         }
       }
     },
-    "Strain is worked out from your maximum heart rate, which depends on your age. Until you add it, Freeband assumes one.": {
+    "Strain depends on your age. Until you add it, Freeband assumes one.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yük, yaşına bağlı olan en yüksek nabzından hesaplanır. Sen ekleyene kadar Freeband bir yaş varsayar."
+            "value": "Yük yaşına bağlıdır. Sen ekleyene kadar Freeband bir yaş varsayar."
           }
         }
       }
@@ -7860,16 +7820,6 @@
         }
       }
     },
-    "Slept": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uyunan"
-          }
-        }
-      }
-    },
     "Napped": {
       "localizations": {
         "tr": {
@@ -7920,16 +7870,6 @@
         }
       }
     },
-    "Heart rate variability, ms": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nabız değişkenliği, ms"
-          }
-        }
-      }
-    },
     "Heart rate variability through the night": {
       "localizations": {
         "tr": {
@@ -7940,12 +7880,12 @@
         }
       }
     },
-    "Each point is five minutes. The night's value is the middle one of the shaded second half, when the body is most settled.": {
+    "The night's value comes from the shaded second half.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her nokta beş dakikadır. Gecenin değeri, vücudun en sakin olduğu gölgeli ikinci yarının ortanca değeridir."
+            "value": "Gecenin değeri gölgeli ikinci yarıdan gelir."
           }
         }
       }
@@ -8900,12 +8840,12 @@
         }
       }
     },
-    "This adds a standalone counter as a watch face. Close AstroBox and Mi Fitness. Keep Freeband open and the band nearby.": {
+    "Adds a counter as a watch face. Close AstroBox and Mi Fitness, and keep Freeband open.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Telefonsuz çalışan bir sayaç kadranı yükler. AstroBox ve Mi Fitness’ı kapat. Freeband açık, bileklik yakında olsun."
+            "value": "Saat yüzü olarak bir sayaç ekler. AstroBox ve Mi Fitness'ı kapat, Freeband'i açık tut."
           }
         }
       }
@@ -9060,16 +9000,6 @@
         }
       }
     },
-    "Today's scores": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bugünün skorları"
-          }
-        }
-      }
-    },
     "Send scores": {
       "localizations": {
         "tr": {
@@ -9080,12 +9010,12 @@
         }
       }
     },
-    "Select Freeband Scores on the band. The bottom line shows the date and time you sent the scores.": {
+    "Select Freeband Scores on the band.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bileklikte Freeband Scores kadranını seç. En altta skorları gönderdiğin tarih ve saat yazar."
+            "value": "Bantta Freeband Scores'u seç."
           }
         }
       }
@@ -9100,12 +9030,12 @@
         }
       }
     },
-    "Send today’s scores to a separate watch face. Send again to refresh it. A dash means a score is missing. Weather stays unchanged.": {
+    "Shows today's scores on a separate watch face. Send again to refresh them.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bugünkü skorlar ayrı bir kadrana yazılır. Güncellemek için tekrar gönder. Eksik skor çizgiyle gösterilir. Hava durumu değişmez."
+            "value": "Bugünün skorlarını ayrı bir saat yüzünde gösterir. Yenilemek için tekrar gönder."
           }
         }
       }
@@ -9330,22 +9260,12 @@
         }
       }
     },
-    "This tests a Freeband message. Other apps use iPhone notification sharing.": {
+    "The band got the message.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu düğme Freeband mesajını test eder. Diğer uygulamaların bildirimlerini iPhone paylaşır."
-          }
-        }
-      }
-    },
-    "The band confirmed receipt of the packet.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bileklik paketi aldığını doğruladı."
+            "value": "Bant mesajı aldı."
           }
         }
       }
@@ -9420,22 +9340,22 @@
         }
       }
     },
-    "If some messages are missing, check Focus, the source app’s Notification Center setting and Do Not Disturb on the band.": {
+    "Messages missing? Check Focus, the app's Notification Center setting and Do Not Disturb on the band.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bazı mesajlar gelmiyorsa Odak’ı, ilgili uygulamanın Bildirim Merkezi iznini ve bileklikte Rahatsız Etme modunu kontrol et."
+            "value": "Eksik mesaj mı var? Odak modunu, uygulamanın Bildirim Merkezi ayarını ve banttaki Rahatsız Etme modunu kontrol et."
           }
         }
       }
     },
-    "Allowed for Find Phone and the morning summary.": {
+    "Allowed": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Telefonumu Bul ve sabah özeti için izin var."
+            "value": "İzin verildi"
           }
         }
       }
@@ -9490,32 +9410,12 @@
         }
       }
     },
-    "Available. iOS decides when to sync.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Açık. Eşitleme zamanını iOS belirler."
-          }
-        }
-      }
-    },
     "Restricted. Check Settings → General → Background App Refresh.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Kısıtlı. Ayarlar → Genel → Arka Planda Uygulama Yenile’yi kontrol et."
-          }
-        }
-      }
-    },
-    "iOS allows sharing with this band.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS bu bileklikle paylaşıma izin veriyor."
           }
         }
       }
@@ -9700,16 +9600,6 @@
         }
       }
     },
-    "24 hours": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "24 saat"
-          }
-        }
-      }
-    },
     "Largest effect · %@ %@ pts": {
       "localizations": {
         "tr": {
@@ -9720,12 +9610,12 @@
         }
       }
     },
-    "Contributions in score points. Totals can differ slightly due to rounding.": {
+    "Contributions in score points.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Katkılar puan olarak gösterilir. Yuvarlama nedeniyle toplam biraz farklı olabilir."
+            "value": "Katkılar puan olarak gösterilir."
           }
         }
       }
@@ -9920,36 +9810,6 @@
         }
       }
     },
-    "Nightly HRV": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gece HRV’si"
-          }
-        }
-      }
-    },
-    "Compare nights": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geceleri karşılaştır"
-          }
-        }
-      }
-    },
-    "The shaded band uses up to 14 recorded nights in the preceding 60 days.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renkli alan, önceki 60 gün içindeki son 14 geçerli geceye dayanır. En az 3 gece gerekir."
-          }
-        }
-      }
-    },
     "Tap a point to inspect its value.": {
       "localizations": {
         "tr": {
@@ -9970,12 +9830,12 @@
         }
       }
     },
-    "Sleep includes naps in this summary. Strain and steps use completed days.": {
+    "Sleep includes naps. Strain and steps leave out today.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu özette uykuya şekerlemeler de dahil. Yük ve adım ortalamalarında yalnızca tamamlanan günler kullanılır."
+            "value": "Uykuya şekerlemeler de dahil. Yük ve adımlara bugün katılmaz."
           }
         }
       }

@@ -36,7 +36,6 @@ struct SleepNeedCard: View {
                 .accessibilityHidden(true)
                 VStack(spacing: FBSpace.xs) {
                     FactRow(String(localized: "Needed"), FBFormat.duration(minutes: need))
-                    FactRow(String(localized: "Slept"), FBFormat.duration(minutes: slept))
                     if naps > 0 { FactRow(String(localized: "Napped"), FBFormat.duration(minutes: naps)) }
                     if let debt {
                         FactRow(String(localized: "Last \(debt.nights) nights"), balance(debt.minutes))
@@ -58,11 +57,16 @@ struct SleepNeedCard: View {
 struct NightHRVSection: View {
     let night: SleepRecord
     let value: Double?
+    let day: DayKey
+    /// The person's usual range; nil before there is any night to compare.
+    let reference: VitalRange?
     @Query private var rr: [SleepRR]
 
-    init(night: SleepRecord, value: Double?) {
+    init(night: SleepRecord, value: Double?, day: DayKey, reference: VitalRange?) {
         self.night = night
         self.value = value
+        self.day = day
+        self.reference = reference
         let file = night.sourceFileID
         let band = night.bandID
         _rr = Query(filter: #Predicate<SleepRR> { $0.bandID == band && $0.sourceFileID == file })
@@ -77,58 +81,77 @@ struct NightHRVSection: View {
     var body: some View {
         let points = (rr.first.map { HRV.windows($0.segments, bedTime: night.bedTime, wakeTime: night.wakeTime) } ?? [])
             .filter(\.usable).compactMap { w in w.rmssd.map { Point(date: w.start.addingTimeInterval(w.seconds / 2), rmssd: $0) } }
-        if points.count > 2 {
-            let middle = night.bedTime.addingTimeInterval(night.wakeTime.timeIntervalSince(night.bedTime) / 2)
-            let top = (points.map(\.rmssd).max() ?? 50) * 1.15
+        let showsChart = points.count > 2
+        if showsChart || reference != nil {
             VStack(alignment: .leading, spacing: FBSpace.xs) {
-                SectionHeader(title: String(localized: "Heart rate variability, ms"),
+                SectionHeader(title: String(localized: "Heart rate variability"),
                               trailing: value.map { String(localized: "≈ \(FBFormat.number($0)) ms") })
                 Card {
-                    Chart {
-                        RectangleMark(xStart: .value("Time", middle), xEnd: .value("Time", night.wakeTime),
-                                      yStart: .value("ms", 0), yEnd: .value("ms", top))
-                            .foregroundStyle(Color.textPrimary.opacity(0.05))
-                        ForEach(points) { p in
-                            LineMark(x: .value("Time", p.date), y: .value("ms", p.rmssd))
-                                .foregroundStyle(Color.textTertiary)
-                                .lineStyle(StrokeStyle(lineWidth: 1))
-                            PointMark(x: .value("Time", p.date), y: .value("ms", p.rmssd))
-                                .foregroundStyle(Color.good)
-                                .symbolSize(18)
-                        }
-                        if let value {
-                            RuleMark(y: .value("Night", value))
-                                .foregroundStyle(Color.textSecondary)
-                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                        }
-                    }
-                    .chartXScale(domain: night.bedTime ... night.wakeTime)
-                    .chartYScale(domain: 0 ... top)
-                    .chartXAxis {
-                        AxisMarks(values: [night.bedTime, night.wakeTime]) { mark in
-                            AxisValueLabel(anchor: mark.index == 0 ? .topLeading : .topTrailing) {
-                                if let date = mark.as(Date.self) {
-                                    Text(FBFormat.time(date)).font(.fb(.caption)).foregroundStyle(.textSecondary)
+                    VStack(alignment: .leading, spacing: FBSpace.s) {
+                        if showsChart { chart(points) }
+                        if let reference {
+                            NavigationLink(value: Route.trend(.hrv, day: day.index)) {
+                                HStack(spacing: FBSpace.xs) {
+                                    ReferenceLegend(reference: reference, date: day.date)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.textSecondary)
+                                        .accessibilityHidden(true)
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .chartYAxis {
-                        AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { mark in
-                            AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline)).foregroundStyle(.hairline)
-                            AxisValueLabel {
-                                if let v = mark.as(Double.self) {
-                                    Text(FBFormat.number(v)).font(.fb(.caption)).foregroundStyle(.textSecondary)
-                                }
-                            }
-                        }
-                    }
-                    .frame(height: 140)
-                    .accessibilityLabel(Text("Heart rate variability through the night"))
                 }
-                Footnote(String(localized: "Each point is five minutes. The night's value is the middle one of the shaded second half, when the body is most settled."))
+                if showsChart { Footnote(String(localized: "The night's value comes from the shaded second half.")) }
             }
         }
+    }
+
+    private func chart(_ points: [Point]) -> some View {
+        let middle = night.bedTime.addingTimeInterval(night.wakeTime.timeIntervalSince(night.bedTime) / 2)
+        let top = (points.map(\.rmssd).max() ?? 50) * 1.15
+        return Chart {
+            RectangleMark(xStart: .value("Time", middle), xEnd: .value("Time", night.wakeTime),
+                          yStart: .value("ms", 0), yEnd: .value("ms", top))
+                .foregroundStyle(Color.textPrimary.opacity(0.05))
+            ForEach(points) { p in
+                LineMark(x: .value("Time", p.date), y: .value("ms", p.rmssd))
+                    .foregroundStyle(Color.textTertiary)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                PointMark(x: .value("Time", p.date), y: .value("ms", p.rmssd))
+                    .foregroundStyle(Color.good)
+                    .symbolSize(18)
+            }
+            if let value {
+                RuleMark(y: .value("Night", value))
+                    .foregroundStyle(Color.textSecondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            }
+        }
+        .chartXScale(domain: night.bedTime ... night.wakeTime)
+        .chartYScale(domain: 0 ... top)
+        .chartXAxis {
+            AxisMarks(values: [night.bedTime, night.wakeTime]) { mark in
+                AxisValueLabel(anchor: mark.index == 0 ? .topLeading : .topTrailing) {
+                    if let date = mark.as(Date.self) {
+                        Text(FBFormat.time(date)).font(.fb(.caption)).foregroundStyle(.textSecondary)
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { mark in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: FBStroke.hairline)).foregroundStyle(.hairline)
+                AxisValueLabel {
+                    if let v = mark.as(Double.self) {
+                        Text(FBFormat.number(v)).font(.fb(.caption)).foregroundStyle(.textSecondary)
+                    }
+                }
+            }
+        }
+        .frame(height: 140)
+        .accessibilityLabel(Text("Heart rate variability through the night"))
     }
 }
 

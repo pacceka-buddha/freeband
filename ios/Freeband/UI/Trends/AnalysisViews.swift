@@ -56,7 +56,7 @@ struct ReviewCard: View {
                             .accessibilityIdentifier("freeband.review.\(change.metric.rawValue)")
                         }
                     }
-                    Text("Sleep includes naps in this summary. Strain and steps use completed days.")
+                    Text("Sleep includes naps. Strain and steps leave out today.")
                         .textStyle(.caption)
                         .foregroundStyle(.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -110,6 +110,9 @@ private struct ReviewCell: View {
     let change: PeriodChange
     let length: Int
 
+    /// Strain and steps never count the day still running.
+    private var expectedDays: Int { change.metric == .strain || change.metric == .steps ? length - 1 : length }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: FBSpace.xxs) {
@@ -140,9 +143,11 @@ private struct ReviewCell: View {
             } else if change.delta != nil {
                 Text("No change").textStyle(.caption).foregroundStyle(.textTertiary)
             }
-            Text("\(change.days) of \(length) days recorded")
-                .textStyle(.caption)
-                .foregroundStyle(.textSecondary)
+            if change.days < expectedDays {
+                Text("\(change.days) of \(length) days recorded")
+                    .textStyle(.caption)
+                    .foregroundStyle(.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

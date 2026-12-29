@@ -57,20 +57,13 @@ struct SettingsView: View {
                 section(String(localized: "Data")) {
                     ListCard {
                         link(.data, String(localized: "Import and backup"), icon: "arrow.up.arrow.down")
-                        Button { Task { await model.reparseAll() } } label: {
-                            ListRow(title: String(localized: "Parse all files again"),
-                                    value: model.ingestBusy ? String(localized: "Working…") : nil,
-                                    systemImage: "arrow.clockwise", accessory: .none)
-                        }
-                        .buttonStyle(.fbRow)
-                        .disabled(model.ingestBusy)
                         ListRow(title: String(localized: "Demo data"),
                                 subtitle: String(localized: "30 made-up days. Your own data stays as it is."),
                                 systemImage: "sparkles",
                                 accessory: .toggle(Binding(get: { session.isDemo }, set: { session.setDemo($0) })),
                                 showsDivider: false)
                     }
-                    Footnote(String(localized: "\(FBFormat.number(sampleCount)) readings on this phone. Parsing again rebuilds sleep, minutes and scores from the stored raw files."))
+                    Footnote(String(localized: "\(FBFormat.number(sampleCount)) readings on this phone."))
                     FBDestructiveButton(title: String(localized: "Delete data on this phone"),
                                         confirmTitle: String(localized: "Delete data"),
                                         message: String(localized: "Readings, the band's raw files, sleep, scores and imported history are deleted. Bands and their keys stay. Apple Health entries stay too, and older history will not be exported again.")) {
@@ -89,7 +82,6 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.fbRow)
                     }
-                    Footnote(String(localized: "Freeband follows the language you choose for it in iOS Settings."))
                 }
 
                 ListCard {
@@ -164,7 +156,7 @@ struct BandsView: View {
                         .buttonStyle(.fbSecondary(fullWidth: true))
                     Button(String(localized: "Merge duplicates")) { model.mergeDuplicateBands() }
                         .buttonStyle(.fbTertiary(fullWidth: true))
-                    Footnote(String(localized: "Mi Fitness can list one band more than once. Merging keeps one band per device and moves its records, files and keys."))
+                    Footnote(String(localized: "Mi Fitness can list one band more than once. Merging keeps all its data."))
                 }
             }
             .padding(.horizontal, FBSpace.gutter)
@@ -231,7 +223,7 @@ struct ProfileView: View {
                     }
                 }
             } footer: {
-                Text("Age sets your maximum heart rate (208 − 0.7 × age); sex sets how strain weighs effort. Unknown values use averages, and the scores say so.")
+                Text("Age and sex shape your strain score. Unknown values use averages.")
             }
             .fbFormRow()
 
@@ -247,7 +239,7 @@ struct ProfileView: View {
                     }
                 }
             } footer: {
-                Text("Set a maximum heart rate only if you measured it. Sleep need is what a full sleep score asks for.")
+                Text("Set a maximum heart rate only if you measured it.")
             }
             .fbFormRow()
         }

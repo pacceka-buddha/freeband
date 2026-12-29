@@ -63,11 +63,11 @@ struct TapSheet: View {
                     if !message.isEmpty { Text(message).textStyle(.body) }
                     if face == .scores {
                         if complete {
-                            Footnote(String(localized: "Select Freeband Scores on the band. The bottom line shows the date and time you sent the scores."))
+                            Footnote(String(localized: "Select Freeband Scores on the band."))
                         } else if snapshot() == nil {
                             Footnote(String(localized: "No scores for today yet. Sync Freeband, then open this screen again."))
                         } else if !transferring {
-                            Footnote(String(localized: "Send today’s scores to a separate watch face. Send again to refresh it. A dash means a score is missing. Weather stays unchanged."))
+                            Footnote(String(localized: "Shows today's scores on a separate watch face. Send again to refresh them."))
                         }
                     } else if face == .live {
                         if complete {
@@ -81,7 +81,7 @@ struct TapSheet: View {
                     } else if complete {
                         Footnote(String(localized: "Select Freeband Tap on your band and tap +1. The separate menu app is optional and lasts until a restart."))
                     } else {
-                        Footnote(String(localized: "This adds a standalone counter as a watch face. Close AstroBox and Mi Fitness. Keep Freeband open and the band nearby."))
+                        Footnote(String(localized: "Adds a counter as a watch face. Close AstroBox and Mi Fitness, and keep Freeband open."))
                     }
                 }
                 .padding(.horizontal, FBSpace.gutter)

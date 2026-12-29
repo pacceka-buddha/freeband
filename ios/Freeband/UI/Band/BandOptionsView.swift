@@ -53,12 +53,12 @@ struct BandOptionsView: View {
                             subtitle: String(localized: "The band deletes records Freeband has stored. Mi Fitness won't get them."),
                             systemImage: "tray.and.arrow.down", accessory: .toggle($clearBand))
                     ListRow(title: String(localized: "Show sleep on the band"),
-                            subtitle: String(localized: "Experimental. After a night is synced, Freeband sends its summary to the band, as Mi Fitness does to fill the band's own sleep screen. Not tried on a band yet."),
+                            subtitle: String(localized: "Experimental. Fills the band's own sleep screen after a sync."),
                             systemImage: "moon", accessory: .toggle($sleepToBand), showsDivider: false)
                 }
                 group(String(localized: "Phone")) {
                     ListRow(title: String(localized: "Share location with the band"),
-                            subtitle: String(localized: "The band asks where this phone is at every sync. Freeband answers only while this is on."),
+                            subtitle: String(localized: "The band asks for it at every sync."),
                             systemImage: "location",
                             accessory: .toggle(Binding(get: { shareLocation }, set: { model.setShareLocation($0) })),
                             showsDivider: false)
@@ -111,11 +111,14 @@ struct BandOptionsView: View {
         return link.verifiedAccessory(bandID)
     }
 
+    private var refreshes: Bool { state.refresh == true && !state.lowPower }
+
     private var notificationStatus: some View {
         VStack(alignment: .leading, spacing: FBSpace.xs) {
             group(String(localized: "Notification permissions")) {
                 ListRow(title: String(localized: "iPhone notifications"),
-                        subtitle: state.sharing.detail, systemImage: state.sharing == .authorized ? "checkmark.circle" : "iphone", accessory: .none)
+                        subtitle: state.sharing == .authorized ? nil : state.sharing.detail,
+                        value: state.sharing == .authorized ? String(localized: "Allowed") : nil, systemImage: state.sharing == .authorized ? "checkmark.circle" : "iphone", accessory: .none)
                 if state.sharing == .unconfirmed && !model.isDemo {
                     if let accessory = accessoryForSharing {
                         Button {
@@ -146,13 +149,14 @@ struct BandOptionsView: View {
                         BandPresentation.openSystemSettings()
                     }
                 } label: {
-                    ListRow(title: String(localized: "Freeband alerts"), subtitle: state.alertDetail, systemImage: "bell")
+                    ListRow(title: String(localized: "Freeband alerts"), subtitle: state.alerts == .authorized ? nil : state.alertDetail,
+                            value: state.alerts == .authorized ? String(localized: "Allowed") : nil, systemImage: "bell")
                 }
                 .buttonStyle(.fbRow)
                 ListRow(title: String(localized: "Background refresh"),
-                        subtitle: state.refreshDetail, systemImage: "arrow.clockwise", accessory: .none, showsDivider: false)
+                        subtitle: refreshes ? nil : state.refreshDetail, value: refreshes ? String(localized: "On") : nil, systemImage: "arrow.clockwise", accessory: .none, showsDivider: false)
             }
-            Footnote(String(localized: "If some messages are missing, check Focus, the source app’s Notification Center setting and Do Not Disturb on the band."))
+            Footnote(String(localized: "Messages missing? Check Focus, the app's Notification Center setting and Do Not Disturb on the band."))
         }
     }
 

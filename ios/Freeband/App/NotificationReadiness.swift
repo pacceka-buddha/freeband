@@ -10,7 +10,7 @@ struct NotificationReadiness {
 
     var alertDetail: String {
         switch alerts {
-        case .authorized: return String(localized: "Allowed for Find Phone and the morning summary.")
+        case .authorized: return String(localized: "Allowed")
         case .provisional, .ephemeral: return String(localized: "Limited permission. Review notification settings.")
         case .denied: return String(localized: "Off. Tap to open iPhone settings.")
         case .notDetermined: return String(localized: "Tap to allow Find Phone and morning alerts.")
@@ -21,7 +21,7 @@ struct NotificationReadiness {
     var refreshDetail: String {
         if lowPower { return String(localized: "Low Power Mode can delay sync.") }
         switch refresh {
-        case true?: return String(localized: "Available. iOS decides when to sync.")
+        case true?: return String(localized: "On")
         case false?: return String(localized: "Restricted. Check Settings → General → Background App Refresh.")
         case nil: return String(localized: "Checking…")
         }
@@ -31,7 +31,7 @@ struct NotificationReadiness {
 extension SharingState {
     var detail: String {
         switch self {
-        case .authorized: String(localized: "iOS allows sharing with this band.")
+        case .authorized: String(localized: "Allowed")
         case .unconfirmed: String(localized: "Check Settings → Bluetooth → ⓘ → Share System Notifications.")
         case .offline: String(localized: "Bluetooth is unavailable. Check iPhone settings.")
         case .unknown: String(localized: "No connected band to check. Sync and check Bluetooth sharing.")

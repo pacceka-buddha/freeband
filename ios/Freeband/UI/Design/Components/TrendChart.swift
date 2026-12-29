@@ -163,6 +163,8 @@ struct TrendChart: View {
 
     private let period: PlotPeriod
     @State private var selectedDate: Date?
+    /// The hint goes away once a point has been tapped.
+    @AppStorage("usedTrendChart") private var used = false
     @State private var comparing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
@@ -326,7 +328,7 @@ struct TrendChart: View {
                     }
                     .textStyle(.caption)
                     .foregroundStyle(.textSecondary)
-                    if selected == nil {
+                    if selected == nil, !used {
                         Text("Tap a point to inspect its value.").textStyle(.caption).foregroundStyle(.textSecondary)
                     }
                     if let focus = selected ?? buckets.last, let ref = focus.reference {
@@ -475,6 +477,7 @@ struct TrendChart: View {
         .chartYScale(domain: yDomain)
         .inspectDates(style == .full) { date in
             selectedDate = period.bucket(at: date)?.start
+            if selectedDate != nil { used = true }
         }
         .chartXAxis {
             if style == .full {

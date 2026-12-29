@@ -54,6 +54,8 @@ struct Hypnogram: View {
     var showsTable = true
     var pulse: [NightPoint] = []
     @State private var selection: Date?
+    /// The hint goes away once the graph has been used.
+    @AppStorage("usedSleepChart") private var used = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.legibilityWeight) private var legibilityWeight
@@ -105,7 +107,7 @@ struct Hypnogram: View {
                 } else {
                     Text(selection == nil ? String(localized: "Explore sleep stages") : String(localized: "No recorded stage here"))
                         .textStyle(.subhead).foregroundStyle(.textPrimary)
-                    Text("Tap the graph or use the arrows").textStyle(.caption).foregroundStyle(.textSecondary)
+                    if !used { Text("Tap the graph or use the arrows").textStyle(.caption).foregroundStyle(.textSecondary) }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -117,10 +119,10 @@ struct Hypnogram: View {
                         Image(systemName: "xmark").frame(width: 44, height: 44)
                     }.accessibilityIdentifier("freeband.sleep.clear").accessibilityLabel(Text("Clear selection"))
                 }
-                Button { selection = stages[(index ?? stages.count) - 1].start } label: {
+                Button { selection = stages[(index ?? stages.count) - 1].start; used = true } label: {
                     Image(systemName: "chevron.left").frame(width: 44, height: 44)
                 }.disabled(index == 0).accessibilityLabel(Text("Previous stage"))
-                Button { selection = stages[(index ?? -1) + 1].start } label: {
+                Button { selection = stages[(index ?? -1) + 1].start; used = true } label: {
                     Image(systemName: "chevron.right").frame(width: 44, height: 44)
                 }.disabled(index == stages.count - 1).accessibilityIdentifier("freeband.sleep.next").accessibilityLabel(Text("Next stage"))
             }
@@ -167,6 +169,7 @@ struct Hypnogram: View {
             }
             .inspectDates(showsTable) { date in
                 selection = min(date, wake.addingTimeInterval(-0.001))
+                used = true
             }
             .accessibilityIdentifier("freeband.sleep.chart")
             .chartForegroundStyleScale(domain: stageNames, range: HypnogramStage.allCases.map(\.color))

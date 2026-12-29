@@ -47,8 +47,10 @@ struct DailyScores: View {
                         stacked
                     }
                 }
-                Divider()
-                readings
+                if let hrv = history.score(day)?.hrv {
+                    Divider()
+                    hrvRow("\(FBFormat.number(hrv)) ms")
+                }
                 if let now = history.score(.recovery, day), let then = history.score(.recovery, day.adding(days: -1)),
                    let lead = history.movement(.recovery, on: day)?.effects.first, now != then {
                     NavigationLink(value: Route.score(.recovery, day: day.index)) {
@@ -117,22 +119,13 @@ struct DailyScores: View {
         }
     }
 
-    private var readings: some View {
-        let layout = type >= .xLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: FBSpace.s))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: FBSpace.xs))
-        return layout {
-            reading(String(localized: "Resting HR"), history.settledRestingHR(day).map(FBFormat.bpm), .restingHeartRate)
-            reading("HRV", history.score(day)?.hrv.map { "\(FBFormat.number($0)) ms" }, .hrv)
-            reading(String(localized: "Sleep"), history.sleepMinutes(day).map { FBFormat.duration(minutes: $0) }, .sleepHours)
-        }
-    }
-
-    private func reading(_ title: String, _ text: String?, _ metric: TrendMetric) -> some View {
-        NavigationLink(value: Route.trend(metric, day: day.index)) {
-            VStack(alignment: .leading, spacing: FBSpace.xxs) {
-                Text(title).textStyle(.caption).foregroundStyle(.textSecondary)
-                Text(text ?? "–").textStyle(.figureS).foregroundStyle(.textPrimary)
-                    .lineLimit(type.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
+    /// The one reading that has no tile further down the page.
+    private func hrvRow(_ text: String) -> some View {
+        NavigationLink(value: Route.trend(.hrv, day: day.index)) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: "HRV").textStyle(.subhead).foregroundStyle(.textSecondary)
+                Spacer()
+                Text(text).textStyle(.figureS).foregroundStyle(.textPrimary)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
@@ -179,7 +172,7 @@ struct ScoreMovement: View {
                             }.accessibilityElement(children: .combine)
                         }
                         Footnote(change.effects.isEmpty ? String(localized: "No meaningful change in the recorded inputs.")
-                                 : String(localized: "Contributions in score points. Totals can differ slightly due to rounding."))
+                                 : String(localized: "Contributions in score points."))
                     } else if kind != .strain {
                         Footnote(String(localized: "The available inputs changed. Their individual contributions can’t be compared."))
                     }

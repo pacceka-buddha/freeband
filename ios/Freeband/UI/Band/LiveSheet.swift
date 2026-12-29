@@ -88,10 +88,7 @@ struct LiveSheet: View {
 
                     stats
 
-                    VStack(alignment: .leading, spacing: FBSpace.xxs) {
-                        Footnote(String(localized: "Close Mi Fitness while live."))
-                        Footnote(String(localized: "Stops after 2 minutes."))
-                    }
+                    Footnote(String(localized: "Close Mi Fitness. Stops after 2 minutes."))
                 }
                 .padding(.horizontal, FBSpace.gutter)
                 .padding(.top, FBSpace.xs)

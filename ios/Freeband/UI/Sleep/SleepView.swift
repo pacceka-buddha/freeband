@@ -145,21 +145,12 @@ struct SleepNightScreen: View {
             }
         }
 
-        VStack(alignment: .leading, spacing: FBSpace.xs) {
-            NightHRVSection(night: night, value: result?.hrv?.rmssd)
-            let earlier = (1...Baseline.lookbackDays).compactMap { history.score(day.adding(days: -$0))?.hrv }
-            if !earlier.isEmpty || history.score(day)?.hrv != nil {
-                let ref = Analysis.range(history.score(day)?.hrv, previous: earlier, floor: .hrv, bounds: 0...Double.greatestFiniteMagnitude)
-                NavigationLink(value: Route.trend(.hrv, day: day.index)) {
-                    Card {
-                        VStack(alignment: .leading, spacing: FBSpace.xs) {
-                            SectionHeader(title: String(localized: "Nightly HRV"), trailing: String(localized: "Compare nights"))
-                            ReferenceLegend(reference: ref, date: day.date)
-                        }
-                    }
-                }.buttonStyle(.plain)
-            }
-        }.id("hrv")
+        let earlier = (1...Baseline.lookbackDays).compactMap { history.score(day.adding(days: -$0))?.hrv }
+        let hrv = history.score(day)?.hrv
+        NightHRVSection(night: night, value: result?.hrv?.rmssd ?? hrv, day: day,
+                        reference: earlier.isEmpty && hrv == nil ? nil
+                            : Analysis.range(hrv, previous: earlier, floor: .hrv, bounds: 0...Double.greatestFiniteMagnitude))
+            .id("hrv")
 
         let spo2 = night.spo2Points
         if spo2.count > 1 {
@@ -193,7 +184,7 @@ struct SleepNightScreen: View {
             }
         }
 
-        Footnote(sourceNote(night: night, result: result))
+        if let note = sourceNote(night: night, result: result) { Footnote(note) }
     }
 
     /// Each of the last days' sleep with its naps, as the sleep debt insight counts them.
@@ -207,7 +198,6 @@ struct SleepNightScreen: View {
     @ViewBuilder private func details(day: DayKey, night: SleepRecord, result: DayScoreResult?) -> some View {
         let metrics = result?.sleep.metrics
         let rows: [(String, String)] = [
-            result?.hrv.map { (String(localized: "Heart rate variability"), String(localized: "≈ \(FBFormat.number($0.rmssd)) ms")) },
             (metrics?.wakeCount ?? night.wakeCount).map { (String(localized: "Wakings"), FBFormat.number($0)) },
             metrics?.wasoMinutes.map { (String(localized: "Awake after falling asleep"), FBFormat.duration(minutes: $0)) },
             metrics?.hrLowest5Min.map { (String(localized: "Lowest heart rate"), FBFormat.bpm($0)) },
@@ -247,15 +237,15 @@ struct SleepNightScreen: View {
         return "\(ScoreKind.sleep.format(score)) · \(ScoreBand.sleep(score).word)"
     }
 
-    private func sourceNote(night: SleepRecord, result: DayScoreResult?) -> String {
-        let source = switch SleepSourceKind(rawValue: night.kind) {
-        case .imported: String(localized: "Imported from Mi Fitness") + "."
-        case .stages: String(localized: "From the band's sleep stages file.")
-        default: String(localized: "From the band's sleep file.")
+    /// Only what sets the night apart: that it was imported, or why its score is unsure.
+    private func sourceNote(night: SleepRecord, result: DayScoreResult?) -> String? {
+        var parts: [String] = []
+        if SleepSourceKind(rawValue: night.kind) == .imported { parts.append(String(localized: "Imported from Mi Fitness") + ".") }
+        if let confidence = result?.sleep.confidence, confidence.level.isLow {
+            parts.append(confidence.level.title + ".")
+            parts += confidence.reasons.prefix(2).map(\.localizedText)
         }
-        guard let confidence = result?.sleep.confidence else { return source }
-        let reasons = confidence.reasons.prefix(2).map(\.localizedText).joined(separator: " ")
-        return [source, confidence.level.title + ".", reasons].filter { !$0.isEmpty }.joined(separator: " ")
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 }
 
