@@ -128,16 +128,32 @@ enum DemoData {
             }
 
             var liveSteps: [(Date, Int, Int, Int)] = []
+            var gains: [Int] = []
             for n in 0 ..< days {
                 let day = first.adding(days: n)
                 guard let plan = plans[day.index] else { continue }
                 let sleeps = [nights[day.index], nights[day.index + 1], naps[day.index]].compactMap { $0 }
                 let series = makeMinutes(day: day, plan: plan, sleeps: sleeps, rng: &rng)
                 context.insert(MinuteDay(bandID: band, draft: MinuteDayDraft(series: series, sourceFileIDs: ["demo-\(day.string)-details"])))
-                context.insert(DaySummary(bandID: band, draft: summary(series, sleeps: sleeps)))
-                if let workout = makeWorkout(day: day, plan: plan, series: series) {
-                    context.insert(Workout(bandID: band, draft: workout))
+                let workout = makeWorkout(day: day, plan: plan, series: series)
+                // Vitality: a little for walking, more for a run, added up over seven days.
+                let light = min(series.stepTotal / 1500, 6)
+                gains.append(light + (workout?.vitality ?? 0))
+                var daily = summary(series, sleeps: sleeps)
+                daily.vitalityLight = light
+                daily.vitalityModerate = plan.workout == 1 ? workout?.vitality ?? 0 : 0
+                daily.vitalityHigh = plan.workout == 2 ? workout?.vitality ?? 0 : 0
+                daily.vitalityCurrent = gains.suffix(7).reduce(0, +)
+                // One day the band sent neither stand hours nor vitality, to see how that looks.
+                if day == today.adding(days: -3) {
+                    daily.standingMask = nil
+                    daily.vitalityCurrent = nil
+                    daily.vitalityLight = nil
+                    daily.vitalityModerate = nil
+                    daily.vitalityHigh = nil
                 }
+                context.insert(DaySummary(bandID: band, draft: daily))
+                if let workout { context.insert(Workout(bandID: band, draft: workout)) }
                 if day == today { liveSteps = liveReadings(series) }
             }
             for sleep in nights.values.sorted(by: { $0.bedTime < $1.bedTime }) + naps.values.sorted(by: { $0.bedTime < $1.bedTime }) {

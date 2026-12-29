@@ -33,6 +33,19 @@ enum ShownDay {
         result?.spo2?.average ?? ValidRange.spo2(summary?.spo2Avg).map(Double.init)
     }
 
+    /// Hours with a stand, of the 24 the band marks; nil when it sent no such map, 0 when it stood in none.
+    static func standHours(_ summary: DaySummary?) -> Int? { summary?.standingMask?.nonzeroBitCount }
+
+    /// The band's vitality number (docs/ACTIVITY.md 6.2.1); only summaries of version 5 have one.
+    static func vitality(_ summary: DaySummary?) -> Int? { summary?.vitalityCurrent }
+
+    /// The 7 days ending on `day`, it last, of a number only some bands send; nil when none of them
+    /// has it, so that such a band gets no empty tile.
+    static func week(_ value: (DayKey) -> Double?, ending day: DayKey) -> [Double?]? {
+        let week = (0 ..< 7).reversed().map { value(day.adding(days: -$0)) }
+        return week.contains { $0 != nil } ? week : nil
+    }
+
     /// How much of a day came with an import: nil for none, true for a part.
     static func partlyImported(minutes: MinuteDay?, summary: DaySummary?, night: SleepRecord?) -> Bool? {
         let imported = [minutes?.isImported,

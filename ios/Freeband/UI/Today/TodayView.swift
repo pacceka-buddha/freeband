@@ -355,6 +355,16 @@ private struct TodayContent: View {
                 } else {
                     tile(.activeMinutes)
                 }
+                // The band's own counts, only when the shown week has one.
+                ForEach(TrendsView.bandMetrics) { metric in
+                    if let week = ShownDay.week({ history.value(metric, on: $0) }, ending: day) {
+                        NavigationLink(value: Route.trend(metric, day: day.index)) {
+                            StatTile(title: metric.title, value: history.value(metric, on: day).map { FBFormat.number($0) },
+                                     trend: week, color: .activity)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 tile(.restingHeartRate)
                 NavigationLink(value: Route.trend(.stress, day: day.index)) {
                     StatTile(title: String(localized: "Stress"), value: summary?.stressAvg.map { FBFormat.number($0) },

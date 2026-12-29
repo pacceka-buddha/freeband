@@ -61,10 +61,10 @@ enum TrendRange: Int, CaseIterable, Identifiable, Sendable {
 
 enum TrendMark: Sendable { case line, bars }
 
-/// The metrics Trends shows, with their chart form: lines for scores, resting HR, SpO₂ and
-/// stress; bars for steps, sleep hours, strain and active minutes.
+/// The metrics Trends shows, with their chart form: lines for scores, resting HR, SpO₂, stress
+/// and vitality; bars for steps, sleep hours, strain, active minutes and stand hours.
 enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
-    case recovery, sleepScore, strain, sleepHours, restingHeartRate, hrv, steps, bloodOxygen, stress, activeMinutes
+    case recovery, sleepScore, strain, sleepHours, restingHeartRate, hrv, steps, bloodOxygen, stress, activeMinutes, standHours, vitality
 
     var id: String { rawValue }
 
@@ -80,6 +80,8 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
         case .bloodOxygen: String(localized: "Blood oxygen")
         case .stress: String(localized: "Stress")
         case .activeMinutes: String(localized: "Active minutes")
+        case .standHours: String(localized: "Stand hours")
+        case .vitality: String(localized: "Vitality")
         }
     }
 
@@ -96,7 +98,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
 
     var mark: TrendMark {
         switch self {
-        case .steps, .sleepHours, .strain, .activeMinutes: .bars
+        case .steps, .sleepHours, .strain, .activeMinutes, .standHours: .bars
         default: .line
         }
     }
@@ -105,7 +107,7 @@ enum TrendMetric: String, CaseIterable, Identifiable, Sendable {
     var tint: Color {
         switch self {
         case .sleepScore, .sleepHours: .sleep
-        case .strain, .steps, .activeMinutes: .activity
+        case .strain, .steps, .activeMinutes, .standHours, .vitality: .activity
         case .hrv, .restingHeartRate: .heart
         case .recovery, .bloodOxygen, .stress: .textPrimary
         }

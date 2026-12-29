@@ -249,7 +249,7 @@ struct DataExport {
                 "steps": steps,
                 "active_calories": summary?.activeCalories, "total_calories": summary?.calories,
                 "moving_min": row?.series.movingMinutes, "active_min": ShownDay.activeMinutes(result),
-                "stood_hours": summary?.standingMask?.nonzeroBitCount,
+                "stood_hours": ShownDay.standHours(summary),
                 "sleep_min": asleep, "nap_min": napped,
                 "sleep_score": shown["sleep"], "recovery": shown["recovery"], "strain": shown["strain"], "hrv_rmssd": shown["hrv_rmssd"],
                 "rhr": rhr,
@@ -257,7 +257,7 @@ struct DataExport {
                 "stress_avg": summary?.stressAvg, "stress_min": summary?.stressMin, "stress_max": summary?.stressMax,
                 "spo2_avg": oxygen, "spo2_min": summary?.spo2Min, "spo2_max": summary?.spo2Max,
                 "training_load": summary?.trainingLoadDay, "training_load_week": summary?.trainingLoadWeek,
-                "vitality": summary?.vitalityCurrent, "recovery_h": summary?.recoveryHours,
+                "vitality": ShownDay.vitality(summary), "recovery_h": summary?.recoveryHours,
                 "workouts": sessions.count, "workout_s": trained,
             ]
             var record: [String: Any] = values.mapValues { $0 ?? NSNull() }

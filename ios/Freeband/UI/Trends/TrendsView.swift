@@ -9,6 +9,9 @@ struct TrendsView: View {
 
     static let metrics: [TrendMetric] = [.recovery, .sleepHours, .strain, .restingHeartRate, .hrv, .steps, .bloodOxygen, .stress]
 
+    /// Not every band sends these: their cards are there once a day has a value.
+    static let bandMetrics: [TrendMetric] = [.standHours, .vitality]
+
     private var range: Binding<TrendRange> {
         Binding(get: { TrendRange(rawValue: rangeValue) ?? .month }, set: { rangeValue = $0.rawValue })
     }
@@ -26,7 +29,7 @@ struct TrendsView: View {
                                 AnalysisSection(history: history, today: today, range: range.wrappedValue)
                                 SectionHeader(title: String(localized: "Every metric"))
                                     .padding(.top, FBSpace.s)
-                                ForEach(Self.metrics) { metric in
+                                ForEach(Self.metrics + Self.bandMetrics.filter { history.records($0) }) { metric in
                                     NavigationLink(value: Route.trend(metric, day: today.index)) {
                                         Card {
                                             TrendChart(metric: metric, points: history.points(metric, ending: today, days: range.wrappedValue.rawValue * 2),

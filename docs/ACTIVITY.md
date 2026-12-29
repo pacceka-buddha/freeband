@@ -351,6 +351,33 @@ Düzen: gövde = `bitmap | slot0 | slot1 | …`. **Her slot, bit'i kapalı olsa 
 
 Tüm alanlar işaretsiz. Gadgetbridge `steps` ve zaman damgalarını Java `int` (işaretli) okuyor; Swift `UInt32` kullanmalı. Gadgetbridge bu parser'da CRC'yi gövdeden düşmüyor, sadece sabit sayıda slot okuyor (`:166-184`).
 
+#### 6.2.1 Ayakta saatler ve canlılık: sayılar ne demek
+
+Etiketler: [MF] = Mi Fitness kodu (`docs/MIFITNESS-2026-11-13.md` Q2). **[SSS]** = Xiaomi'nin destek sayfaları (mi.com); sayfaların kendisi açılamadı (site otomatik okumayı 403 ile reddediyor, 2026-12-30), aşağıdakiler arama motorunun o sayfalardan verdiği özettir, bu yüzden hepsi **doğrulanmamış** sayılır.
+
+**Ayakta saat (slot 12).**
+
+- 24 saatin her biri için bir bit; bit açıksa o saat "ayakta" sayılmış. [KOD] `DailySummaryParser.java:71-75`, [MF] (`validStand`, her açık bit için bir `ValidStandItem`). Gösterilen sayı açık bitlerin sayısı. [TAHMİN]
+- Günün 24 saati de biçimde var; hangi saatlerin sayılacağına dair bir pencere ne dosyada ne kodda görülüyor. Ayakta durma **hatırlatıcısının** saatleri (`8/12`–`8/13`) ayrı bir ayar ve bu bitmap'e dokunmuyor. [KOD] `X/services/XiaomiHealthService.java:661-709`
+- Mi Fitness'ın verdiği kopyada `valid_stand` satırları "bir ayakta saat = bir satır", her zaman tam bir yerel saat. [ÖLÇÜM] (`docs/MIFITNESS-EXPORT.md`)
+- **Bir saati neyin saydırdığı bilinmiyor.** Bant bilek hareketine ve adıma bakıyor [SSS, Band 10]; eşik (kaç adım, kaç dakika) hiçbir kaynakta yok. Uygulama eşiği hesaplamaz, bandın bitlerini sayar.
+
+**Canlılık (slot 24–27, yalnız sürüm 5).**
+
+- Mi Fitness slot 24–26'ya `dayLow/Medium/HighIntensityVitality`, slot 27'ye `total7daysVitality` diyor. [MF] Yani 27 **son 7 günün toplamı**, 24–26 o günün yoğunluğa göre puanları. Mi Fitness'ın kopyasında aynı alanın adı `latest_accumulated_vitality`. [ÖLÇÜM, alan adı]
+- Bant "7 günlük aşama" ve "günlük üst sınır" için ayrı bildirim ayarları taşıyor (`8/35`–`8/36`, `ActivityReminder{seven_day_stage, day_upper_limit}`) [KOD] `docs/SOURCES-2026-11-13.md` komut tablosu; yani günlük kazancın bir sınırı var, değeri bilinmiyor.
+- [SSS, Band 9] Toplam kişinin son 7 günkü verisine göre; her gece 00:00'da 7 gün önce kazanılan puan düşüyor (bu yüzden bugünkü sayı dünden küçük olabilir); toplam 30, 60 ve 100'ü aşınca bildirim geliyor; 7 günde 100 puan sağlık hedefi olarak anlatılıyor. 100 bir üst sınır değil, hedef. [TAHMİN] Üst sınır bilinmiyor.
+- **Cihazda doğrulanmadı:** slot 27'nin bandın ekranındaki sayıyla aynı olduğu ve 24+25+26'nın o günün kazancı olduğu. Uygulama bu yüzden sayıyı yalnız "Canlılık" adıyla gösterir, açıklama yazmaz; günlük kazancı ayrıca göstermez. [ÖNERİ]
+
+**Gösterim.** Bandın göndermediği değer (bit kapalı, ya da sürüm 3/4'te canlılık slotları hiç yok) gösterilmez; gönderdiği `0` sıfır olarak gösterilir. Son 7 günün hiçbirinde değer yoksa o kutu Bugün'de hiç çizilmez. [ÖNERİ]
+
+**Bantta bakılacaklar** (Band 9, `M2345B1`):
+
+1. Aynı gün, senkrondan hemen sonra: bandın ayakta sayısı = Freeband'in sayısı mı?
+2. Bandın canlılık ekranındaki 7 günlük toplam = Freeband'in "Canlılık" sayısı mı?
+3. 00:00'dan sonra sayı düşüyor mu (7 gün önceki puan)?
+4. Banttaki sayı senkrondan sonra da artmaya devam ederse bir sonraki senkronda Freeband yetişiyor mu?
+
 ### 6.3 Uyku detayı (ACTIVITY / SLEEP 0x08 / her detay tipi)
 
 [KOD] `X/activity/impl/SleepDetailsParser.java:52-301`. Yorum: "Seems to come both as DetailType.DETAILS (version 2) and DetailType.SUMMARY (version 4, 5)" (`:53`).
