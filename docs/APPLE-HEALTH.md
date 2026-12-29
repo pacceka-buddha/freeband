@@ -121,8 +121,10 @@ The 39 steps too many are the end of a phone sample that reaches into the next q
 - [x] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
 - [x] Active calories in Health hour by hour are Freeband's minutes, with no flat line.
 - [ ] After reinstalling and restoring a backup: whether iOS still takes the old entries for this app's own.
-- [ ] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
+- [x] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
 - [ ] A copy signed without the entitlement: it starts, syncs, and says so.
+
+`[MEASURED]` on 2026-12-29 (build 236), a day with the band worn and the iPhone carried, Freeband above the iPhone for steps: Health had 3,265 steps and Freeband 3,173. In the hour from 19:00 Freeband's entries added up to 185 and the iPhone's to 254, and Health counted 185.
 
 `[MEASURED]` on the same iPhone on 2026-12-29 (build 223):
 
