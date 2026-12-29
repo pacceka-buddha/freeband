@@ -90,7 +90,7 @@ Ticked: checked on a Smart Band 9 (firmware 3.1.35) with build 212 on 2026-12-25
 
 The log (Settings › Diagnostics › Share log) has every answer: the list as one line per face with all its fields, the answers to 4/1 and 4/2 whole as hex, and any list that isn't understood whole as hex. A face's id and name are the same on every band and say nothing about whose it is.
 
-- [ ] The list has the same faces as the band, and the right one is marked as shown.
+- [x] The list has the same faces as the band, and the right one is marked as shown.
 - [ ] Which faces have `can be deleted`. All 4 in the list had it. Are the ones that came with the band without it, or not in the list?
 - [x] What names look like, and whether any is empty: Chinese names for Xiaomi's faces, none empty.
 - [x] The answer to 4/1: `success 4`, within a second.
@@ -99,6 +99,8 @@ The log (Settings › Diagnostics › Share log) has every answer: the list as o
 - [ ] Whether it sends one when a face is chosen on the band (needs Stay connected).
 - [ ] The answer to 4/2, and that the face is gone from the band's own list too.
 - [ ] A switch with the band out of reach halfway ends as "don't know", not as done.
+
+`[MEASURED]` again on 2026-12-29 (build 223): the page listed 4 faces; a face chosen on the band showed on the page; the first face was set again from the phone. With Bluetooth off the page says so, greys the list and claims no change, and it works again once Bluetooth is back. Turning Bluetooth off right after a tap did not catch a switch halfway: it had finished.
 
 ## 6. Tests
 
