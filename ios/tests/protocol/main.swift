@@ -1170,6 +1170,8 @@ func faceFile(id: String = faceID, name: [UInt8] = Array("Made-up face".utf8), p
     }
     file += (0 ..< 900).map { UInt8($0 % 251) }
     if let table {
+        // one length and one name per language, lowest bit first
+        let table = table.sorted { $0.0 < $1.0 }
         put([0xFF, 0xFF, 0xFF, 0xFF], 0x68)
         var block = le(table.reduce(0) { $0 | 1 << $1.0 }, 8)
         for (_, text) in table { block += le(text.utf8.count, 4) }
