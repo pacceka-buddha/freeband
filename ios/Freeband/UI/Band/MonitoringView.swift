@@ -58,16 +58,6 @@ struct MonitoringView: View {
                     }
                     .fbFormRow()
                 }
-                if let heartRate, hasHeartAlerts(heartRate) {
-                    Section {
-                        alertPicker(String(localized: "High heart rate alert"), band, heartRate, .highHeartRate)
-                        alertPicker(String(localized: "Low heart rate alert"), band, heartRate, .lowHeartRate)
-                        optionalToggle(String(localized: "Irregular heart rhythm alert"), band, heartRate, .irregularRhythm)
-                    } footer: {
-                        Text("These are notifications from the band, not a diagnosis or an emergency service.")
-                    }
-                    .fbFormRow()
-                }
                 if let spo2, let mode = MiMonitoring.spo2Mode(spo2) {
                     Section {
                         Picker(String(localized: "Blood oxygen"), selection: Binding(get: { mode }, set: {
@@ -79,15 +69,26 @@ struct MonitoringView: View {
                             if mode == 1 { Text("During sleep").tag(1) }
                             Text("All day").tag(2)
                         }
-                        alertPicker(String(localized: "Low blood oxygen alert"), band, spo2, .lowSpO2)
+                    }
+                    .fbFormRow()
+                }
+                // One section for all the alerts, so the note about them is there once.
+                if hasAlerts(heartRate, spo2) {
+                    Section {
+                        if let heartRate {
+                            alertPicker(String(localized: "High heart rate alert"), band, heartRate, .highHeartRate)
+                            alertPicker(String(localized: "Low heart rate alert"), band, heartRate, .lowHeartRate)
+                            optionalToggle(String(localized: "Irregular heart rhythm alert"), band, heartRate, .irregularRhythm)
+                        }
+                        if let spo2 {
+                            alertPicker(String(localized: "Low blood oxygen alert"), band, spo2, .lowSpO2)
+                        }
                     } footer: {
-                        if MiMonitoring.alert(spo2, .lowSpO2) != nil {
-                            VStack(alignment: .leading, spacing: 8) {
-                                if mode == 0 {
-                                    Text("The low blood oxygen alert needs blood oxygen measuring, which is off.")
-                                }
-                                Text("These are notifications from the band, not a diagnosis or an emergency service.")
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let spo2, MiMonitoring.alert(spo2, .lowSpO2) != nil, MiMonitoring.spo2Mode(spo2) == 0 {
+                                Text("The low blood oxygen alert needs blood oxygen measuring, which is off.")
                             }
+                            Text("These are notifications from the band, not a diagnosis or an emergency service.")
                         }
                     }
                     .fbFormRow()
@@ -109,9 +110,12 @@ struct MonitoringView: View {
         .onAppear { if let band, !busy { model.readMonitoring(band) } }
     }
 
-    private func hasHeartAlerts(_ body: Data) -> Bool {
-        MiMonitoring.alert(body, .highHeartRate) != nil || MiMonitoring.alert(body, .lowHeartRate) != nil
-            || MiMonitoring.isOn(body, .irregularRhythm) != nil
+    private func hasAlerts(_ heartRate: Data?, _ spo2: Data?) -> Bool {
+        let heart = heartRate.map {
+            MiMonitoring.alert($0, .highHeartRate) != nil || MiMonitoring.alert($0, .lowHeartRate) != nil
+                || MiMonitoring.isOn($0, .irregularRhythm) != nil
+        }
+        return heart == true || spo2.map { MiMonitoring.alert($0, .lowSpO2) != nil } == true
     }
 
     /// Off and the listed limits, plus the band's own limit when it is another one.
