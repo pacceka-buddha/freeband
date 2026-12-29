@@ -1620,7 +1620,11 @@ final class BandLink: NSObject, ObservableObject {
                   let current = self.transfer else { return }
             if current.revision == revision {
                 if current.isUploading {
-                    self.note("\(self.purpose.label): retry")
+                    if let tap = current as? TapTransfer {
+                        self.note("Tap: retry after part \(tap.confirmed)")
+                    } else {
+                        self.note("\(self.purpose.label): retry")
+                    }
                     self.resend(current.retry(from: nil))
                 } else {
                     if let command = current.timedOut() { self.sendTransferCommand(command) }
