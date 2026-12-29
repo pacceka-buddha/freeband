@@ -85,12 +85,13 @@ final class TapTransfer: BandTransfer {
     private let lastScoreVersion: UInt64
     private(set) var scoreVersion: UInt64?
     private var hint: UInt64 = 0
-    /// Set when the band's prepare reply is in: the file is final then.
-    private var upload: FileUpload?
-    var slice: Int { upload?.slice ?? 0 }
-    var total: Int { upload?.total ?? 0 }
-    var sent: Int { upload?.sent ?? 0 }
-    var confirmed: Int { upload?.confirmed ?? 0 }
+    /// There from the start, so that the band's cancel for this file counts at any step. Made again
+    /// when the file changes (the score face's version).
+    private var upload: FileUpload
+    var slice: Int { upload.slice }
+    var total: Int { upload.total }
+    var sent: Int { upload.sent }
+    var confirmed: Int { upload.confirmed }
 
     let selected: TrialFace
 
@@ -108,6 +109,12 @@ final class TapTransfer: BandTransfer {
             guard scores == nil else { return nil }
             self.file = file
         }
+        upload = Self.upload(self.file)
+    }
+
+    /// The built-in faces keep the part size they were tried with when the band names none.
+    private static func upload(_ file: Data) -> FileUpload {
+        FileUpload(type: 16, file: file, fallbackSlice: 4096)
     }
 
     private func move(_ state: Step) {
@@ -133,7 +140,7 @@ final class TapTransfer: BandTransfer {
             stop("CMD \(type)/\(sub) · \(status)")
             return nil
         }
-        if sub == 1, let op = upload?.interruption(message) {
+        if sub == 1, let op = upload.interruption(message) {
             stop("22/1 · \(op)")
             return nil
         }
@@ -178,6 +185,7 @@ final class TapTransfer: BandTransfer {
                 let version = high + 1
                 withUnsafeBytes(of: UInt32(version).littleEndian) { file.replaceSubrange(4..<8, with: $0) }
                 scoreVersion = version
+                upload = Self.upload(file)
             }
             var info = PBWriter()
             info.string(1,selected.id)
@@ -198,16 +206,11 @@ final class TapTransfer: BandTransfer {
             }
             guard let code = reply?.varints[2] ?? face?.varints[5] else { stop("4/4"); return nil }
             guard code == 0 else { stop("4/4 · \(code)"); return nil }
-            // The built-in faces keep the part size they were tried with when the band names none.
-            let upload = FileUpload(type: 16, file: file, fallbackSlice: 4096)
-            self.upload = upload
             move(.negotiating)
             return upload.request
         case (.negotiating,22,0):
-            guard var upload else { return nil }
             switch upload.begin(message, hint: hint) {
             case .ready:
-                self.upload = upload
                 move(.uploading(0))
             case .unreadable: stop("22/0")
             case .refused(let status): stop("22/0 · \(status)")
@@ -221,19 +224,17 @@ final class TapTransfer: BandTransfer {
 
     func next(seq: UInt8) -> Data? {
         guard case .uploading = step else { return nil }
-        return upload?.next(seq: seq)
+        return upload.next(seq: seq)
     }
 
     func acknowledge(_ seq: UInt8) {
-        guard case .uploading = step, var upload, upload.acknowledge(seq) else { return }
-        self.upload = upload
+        guard case .uploading = step, upload.acknowledge(seq) else { return }
         move(upload.complete ? .confirming : .uploading(upload.percent))
     }
 
     func retry(from seq: UInt8? = nil) -> [UInt8] {
-        guard case .uploading = step, var upload else { return [] }
+        guard case .uploading = step else { return [] }
         let again = upload.retry(from: seq)
-        self.upload = upload
         guard let again else { stop("ACK"); return [] }
         if !again.isEmpty { revision += 1 }
         return again

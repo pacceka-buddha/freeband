@@ -10,4 +10,4 @@ for row,size in zip(rows,[256,4096,4096,64512]):
     assert int(width)==size-6
     assert int(count)==math.ceil(len(body)/(size-6))
     assert digest==hashlib.sha256(body).hexdigest()
-print('Tap PASS: preflight, guards, ACK wrap, bounded retry, install confirmation and 4 full reassemblies match Python')
+print('Tap PASS: preflight, guards, cancel, ACK wrap, bounded retry, install confirmation and 4 full reassemblies match Python')
