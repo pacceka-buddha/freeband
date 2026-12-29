@@ -57,6 +57,9 @@ cd ios/tests/health-export/migration && true
 # Open-Meteo's answers and when weather is due: made-up answers, and what Python reads from them
 cd ios/tests/weather && true
 
+# the three built-in Band 10 Pro faces on their way to the band (docs/FREEBAND-TAP.md): preflight, cancel, resends and the parts put together again in Python
+cd ios/tests/tap && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/FileUpload.swift ../../Freeband/Band/TapTransfer.swift main.swift -o /tmp/freeband-tap && /tmp/freeband-tap | python3 check.py
+
 # rules for sessions, background syncs and the morning summary
 cd ios/tests/reliability && true
 
