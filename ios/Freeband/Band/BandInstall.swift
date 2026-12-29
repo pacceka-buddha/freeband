@@ -1,7 +1,7 @@
 import Foundation
 
 /// Asks the band what is installed, sends a file it has agreed to take, waits for its verdict and
-/// asks again (docs/BAND-APPS.md section 3). Apps now, watch faces later: `Rules` says what differs.
+/// asks again (docs/BAND-APPS.md section 3). Apps and watch faces: `Rules` says what differs.
 ///
 /// BandLink runs one per session (`Purpose.install`) and does the Bluetooth and the waiting; this
 /// only says what comes next. It judges nothing: `onEnd` gets what the band said.
@@ -35,6 +35,22 @@ final class BandInstall: BandTransfer, Equatable {
         let summary: (PBMessage) -> [String]?
     }
 
+    /// What came of an install.
+    enum Result: Equatable {
+        /// The band's list has it.
+        case installed
+        /// The band said so, but its list couldn't be read.
+        case reportedUnread
+        /// The band said so, but its list doesn't have it.
+        case reportedMissing
+        /// The band said the install failed, with this code.
+        case failed(UInt64)
+        /// The file went out, and nothing says whether it was installed.
+        case unknown
+        /// It ended before the band could have installed it.
+        case stopped(Stop)
+    }
+
     enum Stage: Equatable { case listing, preparing, negotiating, uploading, confirming, listingAgain, over }
 
     /// Why it ended before the last step.
@@ -65,6 +81,24 @@ final class BandInstall: BandTransfer, Equatable {
         /// The last part went out: the band may have the whole file.
         fileprivate(set) var allSent = false
         fileprivate(set) var stop: Stop?
+    }
+
+    /// "Installed" only from the band's own list, or its own word: never because the file went out.
+    /// `listed`: whether the list read afterwards has it; nil when that list couldn't be read.
+    /// `appeared`: whether that list shows something the list from before didn't.
+    static func result(_ report: Report, listed: Bool?, appeared: Bool) -> Result {
+        if case .failed(let code)? = report.verdict { return .failed(code) }
+        switch report.stop {
+        case .cancelled?, .stalled?: return .stopped(report.stop!)
+        case let stop?: if !report.allSent { return .stopped(stop) }
+        case nil: break
+        }
+        if report.verdict == .installed {
+            guard let listed else { return .reportedUnread }
+            return listed ? .installed : .reportedMissing
+        }
+        // No verdict: the list counts only when it shows something that wasn't there before.
+        return appeared ? .installed : .unknown
     }
 
     private let rules: Rules

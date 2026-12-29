@@ -55,21 +55,7 @@ enum MiApps {
         case failed(BandExchange.Trouble)
     }
 
-    /// What came of an install.
-    enum InstallResult: Equatable {
-        /// The band's list has it.
-        case installed
-        /// The band said so, but its list couldn't be read.
-        case reportedUnread
-        /// The band said so, but its list doesn't have it.
-        case reportedMissing
-        /// The band said the install failed, with this code.
-        case failed(UInt64)
-        /// The file went out, and nothing says whether it was installed.
-        case unknown
-        /// It ended before the band could have installed it.
-        case stopped(BandInstall.Stop)
-    }
+    typealias InstallResult = BandInstall.Result
 
     // MARK: commands
 
@@ -230,23 +216,13 @@ enum MiApps {
         }
     }
 
-    /// "Installed" only from the band's own list, or its own word: never because the file went out.
     static func installResult(of package: String, _ report: BandInstall.Report) -> InstallResult {
-        if case .failed(let code)? = report.verdict { return .failed(code) }
-        switch report.stop {
-        case .cancelled?, .stalled?: return .stopped(report.stop!)
-        case let stop?: if !report.allSent { return .stopped(stop) }
-        case nil: break
-        }
         let after = report.after.flatMap(list)
         let now = after?.first { $0.package == package }
-        if report.verdict == .installed {
-            if after == nil { return .reportedUnread }
-            return now == nil ? .reportedMissing : .installed
+        var appeared = false
+        if let now, let before = report.before.flatMap(list) {
+            appeared = !before.contains { $0.package == package && $0.version == now.version }
         }
-        // No verdict: the list counts only when it shows something that wasn't there before.
-        guard let now, let before = report.before.flatMap(list),
-              !before.contains(where: { $0.package == package && $0.version == now.version }) else { return .unknown }
-        return .installed
+        return BandInstall.result(report, listed: after.map { _ in now != nil }, appeared: appeared)
     }
 }

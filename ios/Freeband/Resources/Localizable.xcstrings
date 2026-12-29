@@ -274,6 +274,26 @@
         }
       }
     },
+    "%@. Its preview picture has the shape of this band's screen, but the file names no model, so Freeband can't tell which band it was made for. The band decides whether to take it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Önizleme resmi bu bandın ekran biçiminde, ama dosyada model yazmıyor; bu yüzden Freeband hangi bant için yapıldığını bilemiyor. Alıp almayacağına bant karar verir."
+          }
+        }
+      }
+    },
+    "%@. The file has no preview picture, so Freeband can't tell which screen it was made for. A face for another model may look wrong or not work. The band decides whether to take it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Dosyada önizleme resmi yok, bu yüzden Freeband hangi ekran için yapıldığını bilemiyor. Başka model için yapılmış bir kadran bozuk görünebilir ya da çalışmayabilir. Alıp almayacağına bant karar verir."
+          }
+        }
+      }
+    },
     "%@: %@.": {
       "comment": "Score sentence: lead, then reasons",
       "localizations": {
@@ -571,6 +591,16 @@
         }
       }
     },
+    "A face is installed from a .bin or .mwz file in Files.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran, Dosyalar'daki bir .bin ya da .mwz dosyasından yüklenir."
+          }
+        }
+      }
+    },
     "A fair night": {
       "localizations": {
         "tr": {
@@ -791,6 +821,16 @@
         }
       }
     },
+    "Freeband can't put it back. To have it again, install its file, or use Mi Fitness.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband onu geri yükleyemez. Yeniden istersen dosyasını yükle ya da Mi Fitness'ı kullan."
+          }
+        }
+      }
+    },
     "Freeband doesn't understand the band's answer, so %@ wasn't installed. The log in Diagnostics has it.": {
       "localizations": {
         "tr": {
@@ -807,6 +847,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Freeband bandın uygulama listesini anlayamıyor. Liste Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "Install %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yükle"
+          }
+        }
+      }
+    },
+    "Install %@ on the band?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banda yüklensin mi?"
+          }
+        }
+      }
+    },
+    "Install a watch face": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran yükle"
           }
         }
       }
@@ -911,6 +981,16 @@
         }
       }
     },
+    "That face is made for another screen: its preview is %lld × %lld, and a Smart Band 9's screen is 192 × 490. Nothing was sent.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kadran başka bir ekran için yapılmış: önizlemesi %1$lld × %2$lld, Smart Band 9'un ekranı ise 192 × 490. Hiçbir şey gönderilmedi."
+          }
+        }
+      }
+    },
     "That file has no manifest.json, so it isn't a band app.": {
       "localizations": {
         "tr": {
@@ -931,6 +1011,16 @@
         }
       }
     },
+    "That file is larger than 16 MB. Freeband doesn't send it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya 16 MB'tan büyük. Freeband onu göndermiyor."
+          }
+        }
+      }
+    },
     "That file is larger than 8 MB. Freeband installs only small apps.": {
       "localizations": {
         "tr": {
@@ -941,12 +1031,62 @@
         }
       }
     },
+    "That isn't a watch face file. Pick a .bin or .mwz file made for this band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bir kadran dosyası değil. Bu bant için yapılmış bir .bin ya da .mwz dosyası seç."
+          }
+        }
+      }
+    },
     "That isn't an app file. Pick an .rpk file.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bu bir uygulama dosyası değil. Bir .rpk dosyası seçin."
+          }
+        }
+      }
+    },
+    "That package has no watch face in it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu pakette kadran yok."
+          }
+        }
+      }
+    },
+    "That package holds several watch faces, and Freeband can't tell which one is for this band. Unzip it and pick one .bin file.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu pakette birden fazla kadran var ve Freeband hangisinin bu bant için olduğunu bilemiyor. Paketi açıp tek bir .bin dosyası seç."
+          }
+        }
+      }
+    },
+    "That watch face file has no id, so it can't be installed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kadran dosyasında kimlik numarası yok, bu yüzden yüklenemez."
+          }
+        }
+      }
+    },
+    "That watch face has a format Freeband can't install.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kadranın biçimini Freeband yükleyemiyor."
           }
         }
       }
@@ -981,12 +1121,32 @@
         }
       }
     },
+    "The band already has the face %@, so it wasn't installed again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kadranı bantta zaten var, bu yüzden yeniden yüklenmedi."
+          }
+        }
+      }
+    },
     "The band couldn't install %@ (code %lld).": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bant %1$@ uygulamasını yükleyemedi (kod %2$lld)."
+          }
+        }
+      }
+    },
+    "The band couldn't install the face %@ (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %1$@ kadranını yükleyemedi (kod %2$lld)."
           }
         }
       }
@@ -1021,12 +1181,32 @@
         }
       }
     },
+    "The band doesn't support the face %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranını desteklemiyor."
+          }
+        }
+      }
+    },
     "The band has a newer version of %@, so this one wasn't installed.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bantta %@ uygulamasının daha yeni bir sürümü var, bu yüzden bu sürüm yüklenmedi."
+          }
+        }
+      }
+    },
+    "The band has this face in the same or a newer version, so %@ wasn't installed. To install this file, delete that face first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta bu kadranın aynı ya da daha yeni bir sürümü var, bu yüzden %@ yüklenmedi. Bu dosyayı yüklemek için önce o kadranı sil."
           }
         }
       }
@@ -1041,6 +1221,16 @@
         }
       }
     },
+    "The band has too many faces to take %@. Delete one and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta %@ için fazla kadran var. Birini silip tekrar dene."
+          }
+        }
+      }
+    },
     "The band is busy, so %@ wasn't installed. Try again in a moment.": {
       "localizations": {
         "tr": {
@@ -1051,12 +1241,32 @@
         }
       }
     },
+    "The band is busy, so the face %@ wasn't installed. Try again in a moment.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant meşgul, bu yüzden %@ kadranı yüklenmedi. Biraz sonra tekrar dene."
+          }
+        }
+      }
+    },
     "The band is full, so %@ wasn't installed. Remove an app and try again.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bantta yer kalmadı, bu yüzden %@ yüklenmedi. Bir uygulamayı kaldırıp yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The band is full, so the face %@ wasn't installed. Delete a face and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta yer kalmadı, bu yüzden %@ kadranı yüklenmedi. Bir kadran silip tekrar dene."
           }
         }
       }
@@ -1151,6 +1361,16 @@
         }
       }
     },
+    "The band refused to install the face %@ (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %1$@ kadranını yüklemeyi reddetti (kod %2$lld)."
+          }
+        }
+      }
+    },
     "The band refused to list its apps (code %lld).": {
       "localizations": {
         "tr": {
@@ -1197,6 +1417,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bant %@ uygulamasının yüklendiğini söylüyor, ama listesi okunamadı. Kontrol etmek için listeyi yeniden okuyun."
+          }
+        }
+      }
+    },
+    "The band says the face %@ is installed, but doesn't list it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranının yüklendiğini söylüyor, ama listesinde yok."
+          }
+        }
+      }
+    },
+    "The band says the face %@ is installed, but its list of faces couldn't be read. Read it again to check.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ kadranının yüklendiğini söylüyor, ama kadran listesi okunamadı. Kontrol etmek için listeyi yeniden oku."
           }
         }
       }
@@ -1347,6 +1587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bandın pili %@ uygulamasını yüklemek için çok düşük. Bandı şarj edip yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The band's battery is too low to install the face %@. Charge it and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın pili %@ kadranını yüklemek için çok az. Bandı şarj edip tekrar dene."
           }
         }
       }
@@ -9276,16 +9526,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sil: %@"
-          }
-        }
-      }
-    },
-    "Freeband can't put it back. To have it again, install it with Mi Fitness.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freeband onu geri yükleyemez. Yeniden istersen Mi Fitness ile yükle."
           }
         }
       }

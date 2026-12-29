@@ -609,6 +609,74 @@ want.update({
     "install_after_end": run([LIST, INSTALL, "-", "-", "-"], "over 10", "2: stopped, declined 3"),
 })
 
+# Installing a watch face (docs/WATCH-FACES.md section 7): the file built here from the header in the
+# notes, the command 4/4 with field 6.6, the upload as type 16.
+FACE_ID = b"987654321"
+def face_bin(ident=FACE_ID, preview=(134, 342), version=0x00020001):
+    head = bytearray(0x100)
+    head[0:4] = bytes.fromhex("5aa53412")
+    head[4:8] = struct.pack("<I", version)
+    head[0x28:0x28 + len(ident)] = ident
+    head[0x68:0x68 + 12] = b"Made-up face"
+    body = b""
+    if preview:
+        head[0x20:0x24] = struct.pack("<I", 0x100)
+        body = bytes(4) + struct.pack("<HHI", preview[0], preview[1], 900)
+    return bytes(head) + body + bytes(i % 251 for i in range(900))
+FACE = face_bin()
+assert len(FACE) == 0x100 + 12 + 900
+FMD5, FSIZE = hashlib.md5(FACE).digest(), len(FACE)
+def face_envelope():
+    body = bytes([0, 16]) + FMD5 + struct.pack("<I", FSIZE) + FACE
+    return body + struct.pack("<I", zlib.crc32(body))
+FN = -(-len(face_envelope()) // 100)
+assert FN == 12, FN  # three windows of 4
+FLIST = "08041000"
+FMAY = (f_varint(1, 4) + f_varint(2, 4) + f_bytes(6, f_bytes(6, f_bytes(1, FACE_ID) + f_varint(2, FSIZE) + f_varint(3, 0x00020001)))).hex()
+FUP = (f_varint(1, 22) + f_varint(2, 0) + f_bytes(24, f_bytes(1, f_varint(1, 16) + f_bytes(2, FMD5) + f_varint(3, FSIZE)))).hex()
+FBOTH = [FLIST, FMAY, FUP]
+FSENT = FBOTH + ["-", f"parts {FN}"]
+OLD_FACES, NEW_FACES = "123456789 345678901", "123456789 345678901 987654321"
+def fdone(end): return run(FSENT + [FLIST, "-"], "over 10", end)
+def ok(name="Made-up face", version=131073, preview="134x342", size=len(FACE)): return f"987654321/{name}/{version}/{preview}/{size}"
+want.update({
+    "face_file": [ok(), ok(preview="none", size=len(face_bin(preview=None))), ok(preview="192x490"), ok(name="", version=0, preview="122x310"),
+                  ok(name="ab"), ok(preview="none"), ok(preview="none")],
+    "face_file_refused": ["notAFace"] * 5 + ["unsupportedFormat", "noID", "noID", "noID", "otherScreen(width: 336, height: 480)", "tooBig"],
+    "face_file_largest": True,
+    # 2 % around 192:490, and never larger than the screen
+    "face_shapes": ["taken" if w <= 192 and h <= 490 and abs((w / h) / (192 / 490) - 1) <= 0.02 else "refused"
+                    for w, h in [(192, 490), (96, 245), (122, 310), (192, 481), (192, 480), (192, 491), (193, 490), (212, 520), (106, 260),
+                                 (172, 320), (230, 328), (336, 480), (490, 192)]],
+    # the made-up file grows by the table: mask, a length per name, the names
+    "face_names": [ok(name=n, size=len(FACE) + 8 + 4 * len(t) + len("".join(t).encode())) for n, t in
+                   [("Halkalar", ["Rings", "Halkalar", "Ringe"]), ("Rings", ["Rings", "Halkalar"]), ("Ringe", ["Ringe", "Anneaux"]), ("", [])]],
+    "face_package": [ok(), ok(), ok(), "severalInPackage", "severalInPackage", "noFaceInPackage", "notAFace",
+                     "otherScreen(width: 336, height: 480)", "damaged", "damaged", "tooBig"],
+    "face_package_data": True,
+    "face_install_cmd": FMAY,
+    "face_may": ["0/106", "0/0", "2/0", "0/0", "3/0", "nil", "nil", "nil", "nil"],
+    "face_verdicts": ["failed(0)", "failed(1)", "installed", "installed", "failed(4)", "nil", "nil", "nil"],
+
+    "face_install_ok": fdone(f"{NEW_FACES}: installed"),
+    "face_install_in_use": fdone(f"{NEW_FACES}: installed"),
+    "face_install_bare": fdone(f"{NEW_FACES}: installed"),
+    "face_install_verify_failed": fdone(f"{OLD_FACES}: failed 0"),
+    "face_install_failed": fdone(f"{OLD_FACES}: failed 1"),
+    "face_install_strays": run(FSENT + ["-", "-", FLIST, "-"], "over 10", f"{NEW_FACES}: installed"),
+    "face_install_missing": fdone(f"{OLD_FACES}: reported, missing"),
+    "face_install_unread": fdone("nil: reported, unread"),
+    "face_install_quiet_absent": fdone(f"{OLD_FACES}: unknown"),
+    "face_install_quiet_there_before": fdone(f"{NEW_FACES}: unknown"),
+    "face_install_declined": [f"{OLD_FACES}: stopped, declined {n}" for n in (1, 2, 3, 4, 5, 6, 7, 255)],
+    "face_install_declined_bare": run([FLIST, FMAY, "-"], "over 10", f"{OLD_FACES}: stopped, declined 2"),
+    "face_install_refused": run([FLIST, FMAY, "-"], "over 10", f"{OLD_FACES}: stopped, refused preparing 7"),
+    "face_install_other_face": run([FLIST, FMAY, "-"], "over 10", f"{OLD_FACES}: stopped, unreadable preparing"),
+    "face_install_no_list": run([FLIST, "-"], "over 10", "nil: stopped, not wanted"),
+    "face_install_lost_uploading": run(FBOTH + ["-", "sent 4", "confirmed 4"], "uploading 6", f"{OLD_FACES}: stopped, interrupted uploading"),
+    "face_install_lost_confirming": run(FSENT, "confirming 120", "nil: unknown"),
+})
+
 bad = [k for k in want if got.get(k) != want[k]]
 for k in want:
     print(("OK  " if k not in bad else "FAIL"), k)
