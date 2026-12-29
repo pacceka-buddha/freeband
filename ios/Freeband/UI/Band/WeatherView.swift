@@ -52,9 +52,8 @@ private struct WeatherPage: View {
                     lastSent
                     SectionHeader(title: String(localized: "Temperature"))
                     SegmentedPicker(String(localized: "Temperature"), selection: unit, options: [false, true]) { $0 ? "°F" : "°C" }
-                    Footnote(String(localized: "New weather goes to the band after a sync, about once an hour at most. With the app closed, iOS decides when that is; Stay connected makes it more regular."))
-                    WeatherCredit(text: "Weather data by [Open-Meteo.com](https://open-meteo.com/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband rounds the values and uses the band's own weather types.")
-                    WeatherCredit(text: "Air quality: US index from [CAMS ENSEMBLE data](https://atmosphere.copernicus.eu/) through [Open-Meteo.com](https://open-meteo.com/).")
+                    Footnote(String(localized: "Updates after a sync, at most about once an hour."))
+                    WeatherCredit(text: "Weather by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted. Air quality (US index) from [CAMS ENSEMBLE data](https://atmosphere.copernicus.eu/).")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

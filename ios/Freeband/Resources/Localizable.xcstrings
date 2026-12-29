@@ -1001,12 +1001,12 @@
         }
       }
     },
-    "With smart wake, the band looks for light sleep in the 10 minutes before the alarm and may wake you then.": {
+    "Smart wake may wake you up to 10 minutes early, in light sleep.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akıllı uyandırma açıkken bant, alarmdan önceki 10 dakikada hafif uyku arar ve seni o sırada uyandırabilir."
+            "value": "Akıllı uyandırma seni hafif uykudayken en fazla 10 dakika erken uyandırabilir."
           }
         }
       }
@@ -4358,22 +4358,22 @@
         }
       }
     },
-    "Freeband can write what your band recorded to Apple Health: steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep.": {
+    "Freeband can write your band's steps, active calories, heart rate, HRV, blood oxygen and sleep to Apple Health.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband, bandının kaydettiklerini Apple Health’e yazabilir: adım, aktif kalori, nabız, dinlenik nabız, kalp atış hızı değişkenliği, kandaki oksijen ve uyku."
+            "value": "Freeband, bandının adım, aktif kalori, nabız, HRV, kandaki oksijen ve uyku verilerini Apple Health’e yazabilir."
           }
         }
       }
     },
-    "Let only one app do this. If Mi Fitness or another copy of Freeband also writes to Apple Health, turn it off there first, or everything is there twice.": {
+    "If Mi Fitness or another copy of Freeband also writes to Apple Health, turn it off there first, or everything is there twice.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bunu tek bir uygulama yapsın. Mi Fitness ya da başka bir Freeband kopyası da Apple Health’e yazıyorsa önce orada kapat; yoksa her şey iki kez görünür."
+            "value": "Mi Fitness ya da başka bir Freeband kopyası da Apple Health’e yazıyorsa önce orada kapat; yoksa her şey iki kez görünür."
           }
         }
       }
@@ -4488,22 +4488,12 @@
         }
       }
     },
-    "Imported days are those that only came from a Mi Fitness import. Leave this off if Mi Fitness wrote them to Apple Health itself.": {
+    "Leave imported days off if Mi Fitness already wrote them to Apple Health.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İçe aktarılan günler, yalnızca Mi Fitness’ten içe aktarmayla gelen günlerdir. Mi Fitness bunları Apple Health’e kendisi yazdıysa kapalı bırak."
-          }
-        }
-      }
-    },
-    "Exports": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktarımlar"
+            "value": "Mi Fitness bunları Apple Health’e zaten yazdıysa içe aktarılan günleri kapalı bırak."
           }
         }
       }
@@ -4538,22 +4528,22 @@
         }
       }
     },
-    "In Apple Health": {
+    "Details": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Health’te"
+            "value": "Ayrıntılar"
           }
         }
       }
     },
-    "Checking counts only what this copy of Freeband wrote. What other apps wrote stays unseen. Entries stay when you turn the export off or delete data in Freeband.": {
+    "Entries stay when you turn the export off or delete data in Freeband.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arama yalnızca bu Freeband kopyasının yazdıklarını sayar. Diğer uygulamaların yazdıkları görülmez. Aktarımı kapatsan da Freeband’deki verileri silsen de kayıtlar kalır."
+            "value": "Aktarımı kapattığında ya da Freeband’deki verileri sildiğinde kayıtlar kalır."
           }
         }
       }
@@ -8200,22 +8190,22 @@
         }
       }
     },
-    "New weather goes to the band after a sync, about once an hour at most. With the app closed, iOS decides when that is; Stay connected makes it more regular.": {
+    "Updates after a sync, at most about once an hour.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yeni hava durumu, senkrondan sonra ve en fazla saatte bir kez banda gider. Uygulama kapalıyken bunun zamanını iOS belirler; Bağlı kal bunu daha düzenli yapar."
+            "value": "Senkrondan sonra, en fazla saatte bir kez yenilenir."
           }
         }
       }
     },
-    "Weather data by [Open-Meteo.com](https://open-meteo.com/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband rounds the values and uses the band's own weather types.": {
+    "Weather by [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted. Air quality (US index) from [CAMS ENSEMBLE data](https://atmosphere.copernicus.eu/).": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hava durumu verileri: [Open-Meteo.com](https://open-meteo.com/), lisans [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Freeband değerleri yuvarlar ve bandın kendi hava türlerini kullanır."
+            "value": "Hava durumu: [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), uyarlanmıştır. Hava kalitesi (ABD indeksi): [CAMS ENSEMBLE verileri](https://atmosphere.copernicus.eu/)."
           }
         }
       }
@@ -8226,16 +8216,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hava kalitesi indeksi %lld"
-          }
-        }
-      }
-    },
-    "Air quality: US index from [CAMS ENSEMBLE data](https://atmosphere.copernicus.eu/) through [Open-Meteo.com](https://open-meteo.com/).": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hava kalitesi: [Open-Meteo.com](https://open-meteo.com/) üzerinden [CAMS ENSEMBLE verilerinden](https://atmosphere.copernicus.eu/) ABD indeksi."
           }
         }
       }
@@ -8680,12 +8660,12 @@
         }
       }
     },
-    "Tap a face to show it on the band. The face on show and the ones built into the band have no bin: they can't be deleted.": {
+    "Tap a face to show it. Built-in faces and the current one can't be deleted.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bantta göstermek için bir kadrana dokun. Gösterilen kadranın ve bandın kendi kadranlarının yanında çöp kutusu yok: silinemezler."
+            "value": "Göstermek için bir yüze dokun. Bandın kendi yüzleri ve şu anki yüz silinemez."
           }
         }
       }
@@ -10110,12 +10090,12 @@
         }
       }
     },
-    "One file with everything Freeband keeps, for a new iPhone or to be on the safe side.": {
+    "Everything Freeband keeps, in one file.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband'in tuttuğu her şey tek dosyada; yeni bir iPhone için ya da tedbir olarak."
+            "value": "Freeband'in sakladığı her şey tek dosyada."
           }
         }
       }
@@ -10290,16 +10270,6 @@
         }
       }
     },
-    "Removing asks first. What your band recorded stays.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kaldırmadan önce sorulur. Bandının kaydettikleri kalır."
-          }
-        }
-      }
-    },
     "Bring my data over": {
       "localizations": {
         "tr": {
@@ -10310,12 +10280,12 @@
         }
       }
     },
-    "Used Freeband before? Bring everything from another iPhone or a backup.": {
+    "From another iPhone or a backup.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Freeband'i daha önce kullandın mı? Her şeyi başka bir iPhone'dan ya da bir yedekten getir."
+            "value": "Başka bir iPhone'dan ya da yedekten."
           }
         }
       }
@@ -11010,12 +10980,12 @@
         }
       }
     },
-    "Days, minutes, sleep, scores and workouts. For a spreadsheet.": {
+    "For a spreadsheet.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Günler, dakikalar, uyku, skorlar ve antrenmanlar. Hesap tablosu için."
+            "value": "Hesap tablosu için."
           }
         }
       }
@@ -11030,22 +11000,12 @@
         }
       }
     },
-    "The same in one file, for other apps.": {
+    "For other apps.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aynısı tek dosyada, diğer uygulamalar için."
-          }
-        }
-      }
-    },
-    "CSV and JSON come in a zip file. Imported days are marked.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CSV ve JSON bir zip dosyasında gelir. İçe aktarılan günler işaretlidir."
+            "value": "Diğer uygulamalar için."
           }
         }
       }

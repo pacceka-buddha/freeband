@@ -35,7 +35,7 @@ struct WatchFacesView: View {
                     }
                     .disabled(busy || list.isOld)
                     .opacity(list.isOld ? 0.5 : 1)
-                    Footnote(String(localized: "Tap a face to show it on the band. The face on show and the ones built into the band have no bin: they can't be deleted."))
+                    Footnote(String(localized: "Tap a face to show it. Built-in faces and the current one can't be deleted."))
                 } else if busy {
                     Footnote(String(localized: "Reading from the band…"))
                 }

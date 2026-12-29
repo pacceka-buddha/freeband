@@ -112,7 +112,7 @@ private struct WelcomeStep: View {
                 VStack(alignment: .leading, spacing: FBSpace.xxs) {
                     Button(String(localized: "Bring my data over"), action: restore)
                         .buttonStyle(.fbTertiary)
-                    Text("Used Freeband before? Bring everything from another iPhone or a backup.")
+                    Text("From another iPhone or a backup.")
                         .textStyle(.subhead)
                         .foregroundStyle(.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

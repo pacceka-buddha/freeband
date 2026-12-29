@@ -119,9 +119,8 @@ private struct DataOutPage: View {
                         ChoiceCard(title: String(localized: "Full backup"), detail: String(localized: "Everything, to bring back into Freeband."), systemImage: "externaldrive")
                     }
                     .buttonStyle(.plain)
-                    file(.csv, String(localized: "All days as CSV"), String(localized: "Days, minutes, sleep, scores and workouts. For a spreadsheet."), icon: "tablecells")
-                    file(.json, String(localized: "All days as JSON"), String(localized: "The same in one file, for other apps."), icon: "curlybraces")
-                    Footnote(String(localized: "CSV and JSON come in a zip file. Imported days are marked."))
+                    file(.csv, String(localized: "All days as CSV"), String(localized: "For a spreadsheet."), icon: "tablecells")
+                    file(.json, String(localized: "All days as JSON"), String(localized: "For other apps."), icon: "curlybraces")
                     Footnote(String(localized: "These files aren't locked. Keep them somewhere only you can open."))
                 }
             }
@@ -169,7 +168,7 @@ private struct FullBackupPage: View {
                     WorkingView(title: String(localized: "Making the backup…"), done: done)
                 } else {
                     PageTitle(String(localized: "Full backup"),
-                              detail: String(localized: "One file with everything Freeband keeps, for a new iPhone or to be on the safe side."))
+                              detail: String(localized: "Everything Freeband keeps, in one file."))
                     if case .failed(let text) = job.state { ProblemLabel(text: text) }
                     if lastBackup > 0 {
                         ListCard {
@@ -241,7 +240,6 @@ struct ImportedDaysView: View {
                         }
                     }
                 }
-                Footnote(String(localized: "Removing asks first. What your band recorded stays."))
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.xl)

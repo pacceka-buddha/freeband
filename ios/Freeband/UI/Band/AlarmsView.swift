@@ -219,7 +219,7 @@ private struct AlarmEditor: View {
                         if alarm != nil { ListRow(title: String(localized: "Alarm on"), accessory: .toggle($isOn)) }
                         ListRow(title: String(localized: "Smart wake"), accessory: .toggle($isSmart), showsDivider: false)
                     }
-                    Footnote(String(localized: "With smart wake, the band looks for light sleep in the 10 minutes before the alarm and may wake you then."))
+                    Footnote(String(localized: "Smart wake may wake you up to 10 minutes early, in light sleep."))
                     if let alarm {
                         FBDestructiveButton(title: String(localized: "Delete alarm"),
                                             confirmTitle: String(localized: "Delete \(alarm.settings.time)"),

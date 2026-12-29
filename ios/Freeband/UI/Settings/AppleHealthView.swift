@@ -16,10 +16,10 @@ private struct AppleHealthDetails: View {
     var body: some View {
         Form {
             Section {
-                Text("Freeband can write what your band recorded to Apple Health: steps, active calories, heart rate, resting heart rate, heart rate variability, blood oxygen and sleep.")
+                Text("Freeband can write your band's steps, active calories, heart rate, HRV, blood oxygen and sleep to Apple Health.")
                 switch service.access {
                 case .ready:
-                    Text("Let only one app do this. If Mi Fitness or another copy of Freeband also writes to Apple Health, turn it off there first, or everything is there twice.")
+                    Text("If Mi Fitness or another copy of Freeband also writes to Apple Health, turn it off there first, or everything is there twice.")
                 case .notSigned:
                     Text("This copy of Freeband can't use Apple Health: the certificate it was signed with doesn't allow it. Everything else works as usual.")
                         .fontWeight(.semibold)
@@ -31,10 +31,9 @@ private struct AppleHealthDetails: View {
             if service.access == .ready {
                 export
                 if service.enabled {
-                    access
-                    if !service.runs.isEmpty { history }
+                    if !blocked.isEmpty { access }
                 }
-                if service.hasWritten { entries }
+                if service.hasWritten || !service.runs.isEmpty { more }
             }
         }
         .fbFormStyle()
@@ -81,7 +80,7 @@ private struct AppleHealthDetails: View {
                     .disabled(service.otherWork != nil)
             }
         } footer: {
-            Text("Imported days are those that only came from a Mi Fitness import. Leave this off if Mi Fitness wrote them to Apple Health itself.")
+            Text("Leave imported days off if Mi Fitness already wrote them to Apple Health.")
         }
         .fbFormRow()
     }
@@ -91,9 +90,14 @@ private struct AppleHealthDetails: View {
             .disabled(service.otherWork != nil)
     }
 
+    /// What Freeband may not write; nothing to show while everything is allowed.
+    private var blocked: [HealthExportKind] {
+        HealthExportKind.allCases.filter { kind in service.permissions[kind].map { $0 != .sharingAuthorized } ?? false }
+    }
+
     private var access: some View {
         Section {
-            ForEach(HealthExportKind.allCases, id: \.self) { kind in
+            ForEach(blocked, id: \.self) { kind in
                 LabeledContent(name(kind), value: permission(kind))
             }
             if service.permissions.values.contains(.notDetermined) {
@@ -107,36 +111,33 @@ private struct AppleHealthDetails: View {
         .fbFormRow()
     }
 
-    private var history: some View {
+    /// The log, the duplicate check and the removal, folded away until asked for.
+    private var more: some View {
         Section {
-            ForEach(service.runs.reversed(), id: \.started) { run in
-                VStack(alignment: .leading, spacing: FBSpace.xs) {
-                    Text(title(run))
-                    Text(details(run)).textStyle(.subhead).foregroundStyle(.textSecondary)
+            if let share = service.otherWork { ProgressView(value: share) }
+            DisclosureGroup(String(localized: "Details")) {
+                if service.hasWritten { entries }
+                ForEach(service.runs.reversed(), id: \.started) { run in
+                    VStack(alignment: .leading, spacing: FBSpace.xs) {
+                        Text(title(run))
+                        Text(details(run)).textStyle(.subhead).foregroundStyle(.textSecondary)
+                    }
                 }
             }
-        } header: {
-            Text("Exports")
+        } footer: {
+            if service.hasWritten { Text("Entries stay when you turn the export off or delete data in Freeband.") }
         }
         .fbFormRow()
     }
 
-    private var entries: some View {
-        Section {
-            if let share = service.otherWork { ProgressView(value: share) }
-            if let check = service.lastCheck {
-                Text("\(FBFormat.number(check.found)) entries found, \(FBFormat.number(check.expected)) expected, \(FBFormat.number(check.twice)) there twice, \(FBFormat.number(check.others)) from an earlier installation.")
-            }
-            Button(String(localized: "Check for duplicates")) { Task { await service.check() } }
-                .disabled(service.isRunning || service.otherWork != nil)
-            Button(String(localized: "Remove Freeband's entries"), role: .destructive) { removing = true }
-                .disabled(service.otherWork != nil)
-        } header: {
-            Text("In Apple Health")
-        } footer: {
-            Text("Checking counts only what this copy of Freeband wrote. What other apps wrote stays unseen. Entries stay when you turn the export off or delete data in Freeband.")
+    @ViewBuilder private var entries: some View {
+        if let check = service.lastCheck {
+            Text("\(FBFormat.number(check.found)) entries found, \(FBFormat.number(check.expected)) expected, \(FBFormat.number(check.twice)) there twice, \(FBFormat.number(check.others)) from an earlier installation.")
         }
-        .fbFormRow()
+        Button(String(localized: "Check for duplicates")) { Task { await service.check() } }
+            .disabled(service.isRunning || service.otherWork != nil)
+        Button(String(localized: "Remove Freeband's entries"), role: .destructive) { removing = true }
+            .disabled(service.otherWork != nil)
     }
 
     private func name(_ kind: HealthExportKind) -> String {
