@@ -33,6 +33,18 @@ enum HealthExportMapping {
         return samples
     }
 
+    /// The day's active calories: one sample a minute that has some, and nothing else. What the
+    /// day's own total has beyond the minutes is left out: one sample over a stretch is spread
+    /// evenly by Apple Health, a flat line nobody measured (docs/APPLE-HEALTH.md, section 1).
+    static func activeEnergy(_ series: MinuteSeries?, start: Date, namespace: UUID) -> [HealthExportSample] {
+        guard let series else { return [] }
+        return (0 ..< MinuteSeries.slots).compactMap { minute in
+            guard series.hasRecord(minute), let energy = series.kcal[minute], energy > 0 else { return nil }
+            let time = start.addingTimeInterval(TimeInterval(minute * 60))
+            return .init(namespace: namespace, kind: .activeEnergy, start: time, end: time.addingTimeInterval(60), value: energy)
+        }
+    }
+
     /// Heart rate and blood oxygen, one a minute.
     static func readings(_ series: MinuteSeries, namespace: UUID) -> [HealthExportSample] {
         var samples: [HealthExportSample] = []

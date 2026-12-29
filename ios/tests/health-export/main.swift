@@ -150,6 +150,34 @@ check("lost minutes with many steps count as the band's", (5100 ... 5140).contai
 let dayOnly = together(nil, 8000, phone: both + third)
 check("a day with a total only has that total", near(dayOnly.bandFirst, 8000), "\(dayOnly)")
 
+// MARK: a day's active calories
+
+func burned(_ minute: Int, _ value: Int) -> HealthExportSample {
+    HealthExportSample(namespace: namespace, kind: .activeEnergy, start: at(minute), end: at(minute + 1), value: value)
+}
+func energy(_ values: [Int: Int], records: Range<Int> = 0 ..< 0) -> MinuteSeries {
+    var s = MinuteSeries(day: day, tzOffsetMinutes: 120)
+    for m in records { s.kcal[m] = 0 }
+    for (m, v) in values { s.kcal[m] = v }
+    return s
+}
+func kcal(_ s: MinuteSeries?) -> [HealthExportSample] {
+    HealthExportMapping.activeEnergy(s, start: start, namespace: namespace)
+}
+check("calories by the minute, none for zero", kcal(energy([5: 4, 6: 0, 700: 3])) == [burned(5, 4), burned(700, 3)])
+check("nothing where minutes are missing", kcal(energy([600: 4], records: 500 ..< 700)) == [burned(600, 4)])
+check("and nothing without minutes", kcal(nil).isEmpty)
+let oldDay = HealthExportSample(namespace: namespace, kind: .activeEnergy, start: at(0), end: at(1439), value: 7)
+let oldEntries = saved(try Plan.reconcile(samples: [oldDay], entries: [], scopes: []).entries)
+let energyScope = [HealthExportScope(kind: .activeEnergy, start: start, end: at(1440))]
+let split = try Plan.reconcile(samples: kcal(energy([5: 4, 700: 3])), entries: oldEntries, scopes: energyScope)
+check("the day-long sample is removed", split.changes.count == 3 && split.changes.contains {
+    if case .delete(let e) = $0 { e.identifier == oldDay.identifier } else { false } })
+let reused = try Plan.reconcile(samples: kcal(energy([0: 4, 700: 3])), entries: oldEntries, scopes: energyScope)
+check("or replaced under its own name", reused.changes.count == 2 && reused.changes.contains(.save(burned(0, 4), version: 2)))
+let again = try Plan.reconcile(samples: kcal(energy([0: 4, 700: 3])), entries: saved(reused.entries), scopes: energyScope)
+check("a repeat then sends nothing", again.changes.isEmpty)
+
 // MARK: readings, sleep, HRV
 
 var readings = MinuteSeries(day: day, tzOffsetMinutes: 120)

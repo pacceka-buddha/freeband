@@ -11,14 +11,16 @@ The source is the stored rows the screens show, not the band's raw files, so imp
 | Kind | Samples |
 |---|---|
 | Steps | One a minute. Where the day's total is higher than its minutes, the rest is one sample over the longest stretch without any record (without minutes, the whole day), but only when it comes to a step a minute there or more (section 5) |
-| Active calories | The day's total, one sample |
+| Active calories | One a minute that has some, and nothing else: what the day's total has beyond its minutes is not written |
 | Resting heart rate | The band's value, one sample over the day |
 | Heart rate, blood oxygen | One reading a minute: from the minutes, else a reading started on the band, else the night's series. Live heart rates where the band has no record of the minute |
 | Sleep | One sample a stage. A sleep without stages is one "asleep" sample without a stage |
 | HRV | SDNN from the night's RR intervals (`docs/HEALTH-HRV.md`). Imported nights have none |
 
 - Samples for a day end a second before it does, or when its total was read. Apple advises against samples of 24 hours or more ([saving data](https://developer.apple.com/documentation/healthkit/saving-data-to-healthkit)).
-- A day whose files have different UTC offsets (a flight) keeps its totals only: a stored day has one offset, so the times of its minutes are not certain.
+- Up to build 223 the active calories were one sample with the day's total, which Apple Health spreads evenly: a flat line all day. The next export removes or replaces those samples of Freeband's own and writes the minutes. Imported days are looked at again only while "Include imported days" is on.
+- The minutes and the day's total don't always agree, and only the minutes are written: Apple Health spreads a sample over a stretch evenly, which draws a flat line nobody measured. So on a day with lost minutes (another app took the band's files) Apple Health shows fewer active calories than Freeband. `[MEASURED]` in one person's Mi Fitness history of 619 days (2026-12-29), the calories by the minute added up to the day's figure exactly on 588 days and within 2% on 618; 27 days had a few less and 4 had more. In Freeband's export from the same phone, every one of 629 days with a calorie total also had calories by the minute. More is written as measured, never scaled down.
+- A day whose files have different UTC offsets (a flight) keeps its totals only: a stored day has one offset, so the times of its minutes are not certain. Apple Health then gets its steps and resting heart rate, and no active calories.
 - Not written: scores, stress, the nightly RMSSD, distance, workouts.
 
 ## 2. Imported Mi Fitness days
@@ -116,7 +118,24 @@ The 39 steps too many are the end of a phone sample that reaches into the next q
 `[MEASURED]` on an iPhone with a Smart Band 9 on 2026-12-25 (build 212, signed with Feather, a certificate that has HealthKit): the first export wrote 743 entries of 5 days in 0.3 s, a repeat right after it wrote none, and "Check for duplicates" found 743 of 743, none twice. The time asleep and the end of the night in the Health app were the ones in Freeband.
 
 - [x] The time and the counts of a first export and of a repeat right after it.
-- [ ] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
+- [x] A run cut short by closing the app, then finished: "Check for duplicates" finds none.
+- [x] Active calories in Health hour by hour are Freeband's minutes, with no flat line.
 - [ ] After reinstalling and restoring a backup: whether iOS still takes the old entries for this app's own.
-- [ ] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
+- [x] The Steps total in Health on a day with iPhone and band steps: close to Freeband's, plus walks with only the iPhone, and never the sum of both.
 - [ ] A copy signed without the entitlement: it starts, syncs, and says so.
+
+`[MEASURED]` on 2026-12-29 (build 236), a day with the band worn and the iPhone carried, Freeband above the iPhone for steps: Health had 3,265 steps and Freeband 3,173. In the hour from 19:00 Freeband's entries added up to 185 and the iPhone's to 254, and Health counted 185.
+
+`[MEASURED]` on the same iPhone on 2026-12-29 (build 223):
+
+- A repeat export wrote nothing. 1,943 entries found of 1,943, none twice.
+- With imported days on, the app was closed after 336 of 639 days; the next launch wrote the rest and asked for 5,375 again. 268,361 found of 268,361, none twice. "Remove Freeband's entries" left 0, and the next export wrote the band's days again.
+- Resting heart rate (3 days), the day's heart rate range (3 days) and the time asleep (1 night) were Freeband's. Blood oxygen and HRV samples were there.
+- The active calories, one sample a day then, drew a flat line all day in the Fitness app's Move chart.
+
+`[MEASURED]` on 2026-12-29 and 30 (build 236), active calories by the minute. The flat line is gone, and the user closed that bug on 2026-12-30.
+
+- The first launch wrote 1,471 entries and removed the 6 day-long samples. 3,418 found of 3,418, none twice.
+- A full day: 756 kcal in Health and in Freeband. A day another app had the band for hours: the hours with minutes matched, the others held only what the iPhone counted.
+- Health keeps a source order for each kind of data. For active energy the iPhone was above Freeband, so one hour showed 13 of Freeband's 39 kcal until Freeband was moved to the top.
+- The Fitness app's Move figure for the full day was 530, under Health's 756. `[UNVERIFIED]` how Fitness adds up sources on an iPhone without a Watch.
