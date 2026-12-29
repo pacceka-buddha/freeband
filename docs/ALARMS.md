@@ -171,6 +171,8 @@ Reading first; nothing is written before the first two are right. Ticked: checke
 - [ ] Smart wake: does the band show it as on for that alarm? Whether it wakes early takes a few nights to tell.
 - [ ] Whether the band takes 12-hour times from Freeband right: add one in the evening.
 
+`[MEASURED]` again on 2026-12-29 (build 223): an alarm added for Monday, Wednesday and Friday with smart wake, then changed to every day without it, was seen on the band; with no day picked, Save is off; an alarm deleted on the page was gone from the band; an alarm made on the band (once, with smart wake) was on the page. Not looked at: whether the repeats and smart wake work when an alarm rings.
+
 ## 7. Tests
 
 `ios/tests/protocol` covers the commands, the list, the answers, the rules and whole conversations with made-up alarms: midnight and 00:xx, every weekday flag, once, every day and chosen days, smart on and off, unknown fields kept in a change, an alarm changed on the band meanwhile, a full band, a refused change, one without an answer, one the band says yes to without doing it or does differently, and a lost connection. `check_vectors.py` builds the expected bytes itself.
