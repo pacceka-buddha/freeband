@@ -232,12 +232,17 @@ Smart Band 9, weather app and a watch face with weather, against the Weather pag
 - [ ] Hours: whether there are any, and whether the first is the current one.
 - [ ] A city below zero: the minus sign is there. Pick one that is cold on that day.
 - [ ] A city with another time zone: the update time, and sunrise and sunset. Freeband sends the phone's time for them, as `GB` does.
-- [ ] °F: the band changes, also after going back to °C.
+- [x] °F: the band changes, also after going back to °C.
 - [x] With other places still on the band, the picked city comes first.
-- [ ] A second city: the first one Freeband added is gone from the band.
+- [x] A second city: the first one Freeband added is gone from the band.
 - [ ] After midnight without a sync: whether the band still shows weather.
 - [ ] Stay connected: whether opening the weather app on the band makes a 10/3 line in the log.
-- [ ] Air quality: the number of the Weather page on the band, with the category's name, now and on the coming days. Whether a long name fits.
+- [x] Air quality is on the band.
+- [ ] The category's name, the air quality of the coming days, and whether a long name fits.
+
+`[MEASURED]` on 2026-12-29 (build 223): °F reached the band and so did going back to °C; a second city replaced the first one Freeband had added; shortly after midnight the band's days began with the new day (syncs had happened since, so the box above stays open). A city below zero was sent and shown on the page; the minus sign on the band was not looked at.
+
+`[MEASURED]` on 2026-12-29 (build 236): the air quality index on the page (London) was the service's, and the user saw it on the band, with the day's lowest and highest. Right after the update from a build without air quality none was sent: a forecast under 30 minutes old is sent again as it is, and this one was fetched by the old build. Picking another city fetched a new one.
 
 ## 8. Not done
 
