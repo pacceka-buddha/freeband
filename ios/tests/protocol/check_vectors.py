@@ -650,7 +650,7 @@ want.update({
                                  (172, 320), (230, 328), (336, 480), (490, 192)]],
     # the made-up file grows by the table: mask, a length per name, the names
     "face_names": [ok(name=n, size=len(FACE) + 8 + 4 * len(t) + len("".join(t).encode())) for n, t in
-                   [("Halkalar", ["Rings", "Halkalar", "Ringe"]), ("Rings", ["Rings", "Halkalar"]), ("Ringe", ["Ringe", "Anneaux"]), ("", [])]],
+                   [("Halkalar", ["Rings", "Halkalar", "Ringe"]), ("Rings", ["Rings", "Halkalar"]), ("Anneaux", ["Ringe", "Anneaux"]), ("", [])]],
     "face_package": [ok(), ok(), ok(), "severalInPackage", "severalInPackage", "noFaceInPackage", "notAFace",
                      "otherScreen(width: 336, height: 480)", "damaged", "damaged", "tooBig"],
     "face_package_data": True,
