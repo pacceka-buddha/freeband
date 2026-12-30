@@ -426,7 +426,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 
 ## 9. Sağlık ayarları
 
-Hepsi telefon → bant, GET/SET çifti, arka plan gerektirmez. **Freeband'de 9.1–9.3 var** [FB] `FB/Band/MiProtocol.swift` (`MiMonitoring`, `PBFields`), `FB/UI/Band/MonitoringView.swift`: ekran açılınca GET, değişiklikte bandın döndürdüğü baytlar üzerinde yalnız bilinen alan değişip SET, ardından tekrar GET; ekran bandın cevabını gösterir. **Okuma bantta doğrulandı** [ÖLÇÜM] Band 10 Pro `M2552B1`, firmware 3.201.026, 2026-11-13; ekrandaki değerler doğru çıktı:
+Hepsi telefon → bant, GET/SET çifti, arka plan gerektirmez. **Freeband'de 9.1–9.4 var** [FB] `FB/Band/MiProtocol.swift` (`MiMonitoring`, `PBFields`), `FB/UI/Band/MonitoringView.swift`: ekran açılınca GET, değişiklikte bandın döndürdüğü baytlar üzerinde yalnız bilinen alan değişip SET, ardından tekrar GET; ekran bandın cevabını gösterir. **Okuma bantta doğrulandı** [ÖLÇÜM] Band 10 Pro `M2552B1`, firmware 3.201.026, 2026-11-13; ekrandaki değerler doğru çıktı:
   - `8/10` nabız: `08 00 10 00 18 00 20 64 2a 02 08 01 38 01 42 04 08 00 10 32 58 01` = `{disabled 1: 0, interval 2: 0 (akıllı), alarmHighEnabled 3: 0, alarmHighThreshold 4: 100, advancedMonitoring 5{1: 1}, unknown7 7: 1, heartRateAlarmLow 8{1: 0, 2: 50}, sleepRespiratoryRate 11: 1}`. 9 ve 10 hiç gelmiyor.
   - `8/8` SpO2: `08 01 10 02 18 00 22 04 08 01 10 55` = `{unknown1 1: 1, mode 2: 2 (tüm gün), 3: 0 (belgelerde yok), alarmLow 4{1: 1, 2: 85}}`.
   - `8/14` stres: `08 01 12 04 08 01 10 50` = `{allDayTracking 1: 1, relaxReminder 2{enabled 1: 1, unknown2 2: 80}}`.
@@ -481,10 +481,41 @@ Kaynaklar: Gadgetbridge `02d33e3` (yukarıdaki `d4bd8367`'den yeni; satır numar
 - **Mesaj:** GET `Command{8,14}`, SET `Command{8,15}` → `Command.health(10).stress(10).{allDayTracking 1, relaxReminder 2{enabled 1, unknown2 2 = 0}}` [KOD] `P/xiaomi/wear_fitness.proto:123-136`, `X/services/XiaomiHealthService.java:711-741`.
 - **Efor / risk:** S / düşük.
 
-### 9.4 Hareketsizlik (ayağa kalk) hatırlatıcısı
+### 9.4 Hareketsizlik (ayağa kalk) hatırlatıcısı (2026-12-31, yalnız kaynaktan; Freeband'de `FB/Band/MiMonitoring+Standing.swift`)
 
-- **Mesaj:** GET `Command{8,12}`, SET `Command{8,13}` → `Command.health(10).standingReminder(9).{enabled 1, start 2{hour, minute}, end 3, dnd 4, dndStart 6, dndEnd 7}` [KOD] `P/xiaomi/wear_fitness.proto:114-121`, `X/services/XiaomiHealthService.java:661-709`.
+Kaynaklar: Gadgetbridge `02d33e3` ve AstroBox `ABP/` (`03a9201`). Hiçbiri bir cihazda ölçülmedi.
+
+- **Mesaj:** GET `Command{8,12}`, SET `Command{8,13}` → `Command.health(10).standingReminder(9)` [KOD] `X/services/XiaomiHealthService.java:102-103`; [AB] `ABP/wear_fitness.proto:35-36`, `:124` (`sedentary_reminder`).
+
+| Alan | Gadgetbridge [KOD] `P/xiaomi/wear_fitness.proto:113-120` | AstroBox [AB] `ABP/wear_fitness.proto:278-285` |
+|---|---|---|
+| 1 | `enabled` | `on` (zorunlu) |
+| 2 | `start` | `start_time` (zorunlu) |
+| 3 | `end` | `end_time` (zorunlu) |
+| 4 | `dnd` | `no_disturb_in_launch_break` (zorunlu): öğle arasında rahatsız etme |
+| 5 | yok | `stretch_guide`, `OptionalSwitcher` 0 yok, 1 açık, 2 kapalı (`ABP/wear_common.proto:499-503`) |
+| 6 | `dndStart` | `launch_break_start_time` (isteğe bağlı) |
+| 7 | `dndEnd` | `launch_break_end_time` (isteğe bağlı) |
+
+- **Saat:** `{1 saat, 2 dakika}` [KOD] `P/xiaomi/wear_common.proto:5-8`; AstroBox'ta aynı iki alan ve isteğe bağlı 3 saniye, 4 milisaniye [AB] `ABP/wear_common.proto:558-563`.
+- **Gadgetbridge:** `8/12`'yi her bağlantıda soruyor (`X/services/XiaomiHealthService.java:283`); ayar ekranını ancak bant cevap verince açıyor (`:683-698`, `XD/XiaomiCoordinator.java:602-603`). SET'i kendi ayarlarından yeniden kuruyor: altı alan (5 hiç yok), hiç seçilmemişse 06:00–22:00 ve 12:00–14:00 (`:703-720`). Ekranda başlangıç, bitiş ve sessiz aralık anahtarı hatırlatıcıya, sessiz aralığın saatleri o anahtara bağlı [KOD] `res/xml/devicesettings_inactivity_dnd_no_threshold.xml` (yerel seyrek kopyada yok; codeberg'den aynı sürümde okundu).
+- **Saçma saatler:** iki kaynakta da bitişin başlangıçtan önce olmasını ya da sessiz aralığın saatlerin dışında kalmasını engelleyen bir şey yok ve bandın bunlarla ne yaptığı yazmıyor. Freeband bu yüzden [FB]:
+  - bitişi başlangıçtan sonra olmayan bir saat yazmaz;
+  - sessiz aralık açıkken, saatlerin içinde olmayan bir sessiz aralık yazmaz;
+  - bant böyle saatler bildirirse olduğu gibi gösterir ve bandın bunlarla ne yaptığını bilmediğini söyler;
+  - hatırlatıcıyı açıp kapatırken yalnız alan 1'i değiştirir: saatler kalır.
+- **Yazma** [FB]: bandın son döndürdüğü baytlar üzerinde yalnız değişen alanlar; alan 5, bilinmeyen alanlar ve saat mesajlarının 3 ve 4'ü olduğu gibi kalır.
+- **Ekran** [FB] `FB/UI/Band/StandingReminderSection.swift`: bölüm yalnız cevapta alan 1 varsa; saat satırları 2 ve 3 okunabiliyorsa; sessiz aralık 4 bildirilmişse. Bant 6 ve 7'yi bildirmemişken sessiz aralık açılırsa seçiciler 12:00–14:00 ile başlar (Gadgetbridge'in varsayılanı) ve ancak "Banda kaydet" ile yazılır.
+- **Okuma** [FB]: `8/12`, `8/8`, `8/10` ve `8/14` ile aynı oturumda, en sonda gider. O oturum cevapları saymadan 2 saniye sonra biter (`FB/Band/BandLink.swift`, `.send`), yani cevap vermeyen bir bant öteki üç ayarı ne bozar ne geciktirir.
 - **Efor / risk:** S / düşük.
+
+**Cihazda bakılacaklar** (Band 9 `M2345B1`, 3.1.35):
+
+1. `8/12`'ye cevap geliyor mu; hangi alanlarla (5 var mı; sessiz aralık kapalıyken 6 ve 7 geliyor mu).
+2. `8/13` `status 0` dönüyor mu ve sonraki okumada yalnız yazılan alan mı değişiyor.
+3. Bandın kendi ayarları (ya da Mi Fitness) yazılan saatleri gösteriyor mu.
+4. Hatırlatıcı gerçekten geliyor mu: saatler içinde, sessiz aralıkta ve saatler dışında.
+5. Kapatıp açınca saatler duruyor mu.
 
 ### 9.5 Uyku tespiti
 

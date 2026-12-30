@@ -218,7 +218,8 @@ def hr_body(disabled, interval, sleep, tail9_11=True):
             + f_varint(20, 300) + f_bytes(21, b"ab") + bytes([0xB5, 0x01, 1, 2, 3, 4]))
 def mon_set(sub, field, body): return (f_varint(1, 8) + f_varint(2, sub) + f_bytes(10, f_bytes(field, body))).hex()
 want.update({
-    "mon_get": [(f_varint(1, 8) + f_varint(2, s)).hex() for s in (8, 10, 14)],
+    # the stand-up reminder is asked last: the three before it go out as they did without it
+    "mon_get": [(f_varint(1, 8) + f_varint(2, s)).hex() for s in (8, 10, 14, 12)],
     "mon_reply": hr_body(0, 30, 1).hex(),
     "mon_reply_other": True,
     "mon_hr_parsed": "every(30)/true",
@@ -276,6 +277,63 @@ want.update({
     "switch_rate_off": hr_cmd(hr_alerts((0, 100), (0, 45), breathing=1, rhythm=1, rate=2)),
     "switch_rate_on": hr_cmd(hr_alerts((1, 120), (1, 40), breathing=2, rhythm=2, rate=1)),
     "switch_absent": ["nil", "nil", "nil", "nil"],
+})
+# The stand-up reminder, field by field again: field 3 inside the start time and fields 5, 20 and 21
+# are never changed; a changed field keeps its place, a new one goes to the end.
+def hm(hour, minute): return f_varint(1, hour) + f_varint(2, minute)
+def stand(on=1, start=(9, 0), end=(18, 30), quiet=0, quiet_start=(12, 0), quiet_end=(13, 15)):
+    return (f_varint(1, on) + f_bytes(2, hm(*start) + f_varint(3, 7)) + f_bytes(3, hm(*end)) + f_varint(4, quiet)
+            + f_varint(5, 2) + f_bytes(6, hm(*quiet_start)) + f_bytes(7, hm(*quiet_end)) + f_varint(20, 300) + f_bytes(21, b"ab"))
+def stand_cmd(body): return mon_set(13, 9, body)
+night = dict(start=(22, 0), end=(6, 0))
+times_only = f_bytes(2, hm(9, 0)) + f_bytes(3, hm(18, 30))
+def lunch(start=(12, 0), end=(14, 0)): return f_bytes(6, hm(*start)) + f_bytes(7, hm(*end))
+want.update({
+    "stand_reply": stand().hex(),
+    "stand_reply_none": [True] * 5,
+    "stand_parsed": [
+        "on 9:0-18:30 quiet off 12:0-13:15",
+        "on 22:0-6:0 quiet on 12:0-13:15",
+        "on --- quiet - ---",
+        "on 9:0-18:30 quiet off ---",
+        "on 8:0-17:0 quiet - ---",
+        "none", "none", "none",
+        "on --- quiet off 12:0-13:15",
+        "on --18:30 quiet - ---",
+    ],
+    "stand_off": stand_cmd(stand(on=0, quiet=1)),
+    "stand_on": stand_cmd(stand(on=1)),
+    "stand_start": stand_cmd(stand(start=(7, 45))),
+    "stand_end": stand_cmd(stand(end=(21, 0))),
+    "stand_quiet_on": stand_cmd(stand(quiet=1)),
+    "stand_quiet_off": stand_cmd(stand(quiet=0)),
+    "stand_quiet_start": stand_cmd(stand(quiet=1, quiet_start=(11, 30))),
+    "stand_quiet_end": stand_cmd(stand(quiet=1, quiet_end=(14, 0))),
+    "stand_all": stand_cmd(stand(on=0, start=(0, 0), end=(23, 59), quiet=1, quiet_start=(0, 0), quiet_end=(23, 59))),
+    "stand_nothing": stand_cmd(stand()),
+    "stand_no_minute": stand_cmd(f_varint(1, 1) + f_bytes(2, hm(8, 30)) + f_bytes(3, hm(17, 0))),
+    "stand_plain_off": stand_cmd(f_varint(1, 0)),
+    "stand_plain_quiet": stand_cmd(f_varint(1, 1) + f_varint(4, 1) + lunch()),
+    "stand_plain_hours": stand_cmd(f_varint(1, 1) + f_bytes(2, hm(10, 0)) + f_bytes(3, hm(16, 0))),
+    "stand_default_quiet": stand_cmd(f_varint(1, 1) + times_only + f_varint(4, 1) + lunch()),
+    "stand_own_quiet": stand_cmd(f_varint(1, 1) + times_only + f_varint(4, 1) + lunch(start=(12, 30))),
+    "stand_odd_allowed": [stand_cmd(stand(on=0, quiet=1, **night)), stand_cmd(stand(on=1, quiet=1, **night)),
+                          stand_cmd(stand(quiet=0, **night))],
+    "stand_hours_past_quiet": stand_cmd(stand(start=(14, 0))),
+    "stand_refused": ["nil"] * 19,
+    "stand_problems": ["fine", "fine", "endNotAfterStart", "endNotAfterStart", "quietEndNotAfterStart",
+                       "quietOutsideHours", "quietOutsideHours", "fine", "fine", "fine"],
+    "stand_shown": [
+        "on 9:0-18:30 quiet off 12:0-13:15",
+        "off 8:0-20:0 quiet on 12:15-12:45",
+        "on 9:0-18:30 quiet on 12:0-14:0",
+        "on --15:0 quiet - ---",
+    ],
+    "stand_saving": [
+        "- --- quiet on ---",
+        "- --- quiet on 12:0-14:0",
+        "- 8:0-- quiet - ---",
+    ],
 })
 # The band's state: charging is battery state 1 (2 and 3 are not); the 2/78 reply is not read;
 # the 2/79 push is {charging 1: 1 yes / 2 no, wearing 2, sleep 3}.

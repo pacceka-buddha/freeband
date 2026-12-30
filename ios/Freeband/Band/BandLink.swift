@@ -1199,7 +1199,7 @@ final class BandLink: NSObject, ObservableObject {
             let label = name.map { "\"\($0)\"" } ?? "fields \(command.fieldNumbers)"
             if factoryDumps.insert(label).inserted { note("← 13/2 factory file dump \(label), not used") }
 
-        case (8, 8), (8, 10), (8, 14):
+        case (8, 8), (8, 10), (8, 12), (8, 14):
             // The bytes are logged whole: the first reads on a new band show what it really sends.
             guard let setting = MiMonitoring.Setting(rawValue: subtype), let body = MiMonitoring.reply(command, setting) else {
                 note("← 8/\(subtype) without its setting: \(Self.hexPrefix(lastCommandBody))")
@@ -1208,7 +1208,7 @@ final class BandLink: NSObject, ObservableObject {
             note("← 8/\(subtype) setting \(Self.hexPrefix(body, limit: 64))")
             if let id = target?.id { onMonitoring?(id, setting, body) }
 
-        case (8, 9), (8, 11), (8, 15):
+        case (8, 9), (8, 11), (8, 13), (8, 15):
             note("← 8/\(subtype) setting written (status \(command.varints[100] ?? 0))")
 
         case (2, 17):
