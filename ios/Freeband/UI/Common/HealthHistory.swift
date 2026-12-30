@@ -116,7 +116,14 @@ final class HealthHistory {
         case .bloodOxygen: ShownDay.bloodOxygen(result(day), summary(day))
         case .stress: result(day)?.stress?.average ?? ValidRange.stress(summary(day)?.stressAvg).map(Double.init)
         case .activeMinutes: activeMinutes(day).map(Double.init)
+        case .standHours: ShownDay.standHours(summary(day)).map(Double.init)
+        case .vitality: ShownDay.vitality(summary(day)).map(Double.init)
         }
+    }
+
+    /// Whether any day has the metric.
+    func records(_ metric: TrendMetric) -> Bool {
+        summaries.keys.contains { value(metric, on: DayKey(index: $0)) != nil }
     }
 
     /// What stands out on `day` (Insights). 90 days back: 60 for a baseline, and room for the

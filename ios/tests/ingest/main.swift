@@ -226,6 +226,57 @@ if let (_, out) = output("v1 SpO2 97") {
     equal("real capture: kind", out.manual.first?.kind, "spo2")
 }
 
+// MARK: - Stand hours and vitality
+
+section("stand hours and vitality")
+// Summaries built here from the layout in docs/ACTIVITY.md 6.2: id, pad, validity bitmap (MSB
+// first), then every slot in order, whether its bit is set or not. All values are made up.
+let slotBytes = [4, 2, 1, 1, 1, 4, 1, 4, 1, 1, 1, 1, 3, 2, 2, 1, 1, 4, 1, 4, 1, 2, 2, 1, 1, 1, 1, 2, 1, 1, 2, 2]
+func summaryDraft(version: UInt8, values: [Int: Int], invalid: Set<Int> = []) -> DaySummaryDraft? {
+    let id = ActivityFileID(timestamp: 0x6ADD_3870, tzQuarterHours: 4, version: version, type: 0, subtype: 0, detailType: 1)
+    let count = version == 5 ? 32 : 21
+    var bitmap = [UInt8](repeating: 0, count: version == 5 ? 4 : 3)
+    var body: [UInt8] = []
+    for slot in 0 ..< count {
+        if values[slot] != nil, !invalid.contains(slot) { bitmap[slot / 8] |= 0x80 >> UInt8(slot % 8) }
+        for byte in 0 ..< slotBytes[slot] { body.append(UInt8(truncatingIfNeeded: (values[slot] ?? 0) >> (8 * byte))) }
+    }
+    return IngestMapper.map(ActivityParser.parse(Data(id.bytes + [0] + bitmap + body), hasCRC: false, expecting: nil)).summary
+}
+// Stood in the hours from 00, 09, 10, 14 and 23.
+let stood = 1 | 1 << 9 | 1 << 10 | 1 << 14 | 1 << 23
+let day5 = [0: 4000, 12: stood, 24: 3, 25: 5, 26: 8, 27: 312]
+if let s = summaryDraft(version: 5, values: day5) {
+    equal("hours stood, as sent", s.standingMask, stood)
+    equal("vitality, two bytes", s.vitalityCurrent, 312)
+    equal("the day's vitality by intensity", [s.vitalityLight, s.vitalityModerate, s.vitalityHigh], [3, 5, 8])
+    equal("the file around them still reads", s.steps, 4000)
+} else {
+    check("version 5 summary with values", false)
+}
+if let s = summaryDraft(version: 5, values: day5, invalid: [12, 24, 25, 26, 27]) {
+    check("bit off: no hours stood, though the bytes are there", s.standingMask == nil, "\(String(describing: s.standingMask))")
+    check("bit off: no vitality", s.vitalityCurrent == nil && s.vitalityLight == nil && s.vitalityModerate == nil && s.vitalityHigh == nil)
+    equal("bit off: the rest is read", s.steps, 4000)
+} else {
+    check("version 5 summary without values", false)
+}
+if let s = summaryDraft(version: 5, values: [12: 0, 24: 0, 25: 0, 26: 0, 27: 0]) {
+    equal("a real zero of hours stood", s.standingMask, 0)
+    equal("a real zero of vitality", [s.vitalityCurrent, s.vitalityLight, s.vitalityModerate, s.vitalityHigh], [0, 0, 0, 0])
+} else {
+    check("version 5 summary with zeros", false)
+}
+for version: UInt8 in [3, 4] {
+    if let s = summaryDraft(version: version, values: [0: 4000, 12: stood]) {
+        equal("version \(version) has the hours stood", s.standingMask, stood)
+        check("version \(version) has no vitality", s.vitalityCurrent == nil && s.vitalityLight == nil
+              && s.vitalityModerate == nil && s.vitalityHigh == nil)
+    } else {
+        check("version \(version) summary", false)
+    }
+}
+
 // MARK: - Sleep
 
 section("sleep")

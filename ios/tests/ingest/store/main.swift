@@ -311,6 +311,36 @@ func run() async {
     print("   confidence \(decoded.map { String($0.recovery.confidence.level.rawValue.prefix(1)) }.joined())")
     check("live samples today", count(Sample.self, dctx) > 1)
 
+    section("stand hours and vitality")
+    func daily(_ mask: Int?, _ vitality: Int?) -> DaySummary {
+        DaySummary(bandID: UUID(), draft: DaySummaryDraft(day: DayKey(index: 20_000), tzOffsetMinutes: 0, sourceFileID: "s",
+                                                          fileVersion: 5, standingMask: mask, vitalityCurrent: vitality))
+    }
+    let counted = daily(1 | 1 << 9 | 1 << 10 | 1 << 14 | 1 << 23, 312)
+    equal("hours stood are the marked ones", ShownDay.standHours(counted), 5)
+    equal("vitality as the band sent it", ShownDay.vitality(counted), 312)
+    let zero = daily(0, 0)
+    equal("zero stays zero", [ShownDay.standHours(zero), ShownDay.vitality(zero)], [0, 0])
+    let silent = daily(nil, nil)
+    equal("nothing sent is nothing", [ShownDay.standHours(silent), ShownDay.vitality(silent)], [nil, nil])
+    equal("no summary is nothing", [ShownDay.standHours(nil), ShownDay.vitality(nil)], [nil, nil])
+    let shown = DayKey(index: 20_000)
+    func week(_ values: [Int: Double]) -> [Double?]? { ShownDay.week({ values[$0.index - shown.index] }, ending: shown) }
+    check("no tile without a value in the week", week([:]) == nil)
+    check("a value a week before doesn't count", week([-7: 4]) == nil)
+    check("nor one of a later day", week([1: 4]) == nil)
+    equal("six days back, oldest first", week([-6: 4]), [4, nil, nil, nil, nil, nil, nil])
+    equal("the shown day is last, its zero too", week([-1: 4, 0: 0]), [nil, nil, nil, nil, nil, 4, 0])
+    let demoDays = (try? dctx.fetch(FetchDescriptor<DaySummary>(sortBy: [SortDescriptor(\.dayIndex)]))) ?? []
+    equal("demo: 30 summaries", demoDays.count, 30)
+    if demoDays.count == 30 {
+        let gap = demoDays[26]
+        equal("demo: three days ago has neither", [ShownDay.standHours(gap), ShownDay.vitality(gap)], [nil, nil])
+        check("demo: every other day has both", demoDays.filter { ShownDay.standHours($0) != nil && ShownDay.vitality($0) != nil }.count == 29)
+        let gains = demoDays[13 ... 19].map { ($0.vitalityLight ?? 0) + ($0.vitalityModerate ?? 0) + ($0.vitalityHigh ?? 0) }
+        equal("demo: vitality is seven days of gains", demoDays[19].vitalityCurrent, gains.reduce(0, +))
+    }
+
     section("demo calibrating and empty")
     let cal = container()
     DemoData.seed(cal.mainContext, .calibrating)

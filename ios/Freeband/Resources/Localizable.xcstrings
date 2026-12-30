@@ -701,6 +701,26 @@
         }
       }
     },
+    "Stand hours": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayakta saat"
+          }
+        }
+      }
+    },
+    "Vitality": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlılık"
+          }
+        }
+      }
+    },
     "Add band": {
       "localizations": {
         "tr": {
