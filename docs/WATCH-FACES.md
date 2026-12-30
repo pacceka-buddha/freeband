@@ -84,7 +84,7 @@ After any missing answer the session is closed instead of being handed to Stay c
 - A delete is confirmed by the user first, in a dialog that names the face.
 - A list with a face without an id, or with the same id twice, is not shown: a write could then hit the wrong face.
 - When the connection drops after a write went out, the page says that it doesn't know, marks the list as old and allows nothing but reading it again.
-- The page is offered for the Smart Band 9 only (`Band.supportsWatchFaces`), the model it is meant to be tested on. Freeband Tap, Live and Scores on the Band 10 Pro don't use any of this.
+- The page is there for every band: the messages are the same, and a write is always checked against the list the band gives. Only a Smart Band 9 has been tried. Freeband Tap, Live and Scores on the Band 10 Pro don't use any of this.
 
 ## 5. To check on the device
 
@@ -123,7 +123,7 @@ For installing (section 7). Ticked: checked on a Smart Band 9 (firmware 3.1.35) 
 
 ## 7. Installing a face from a file
 
-Offered for the Smart Band 9 only, like the rest of the page. The user picks a `.bin` or `.mwz` file in Files. Freeband ships no third-party face and downloads none. No firmware is ever sent: the upload type is fixed to 16.
+For every band that speaks BLE V2 (over V1 Freeband can't send files, `docs/BAND-APPS.md` section 2). Tried on a Smart Band 9 only. The user picks a `.bin` or `.mwz` file in Files. Freeband ships no third-party face and downloads none. No firmware is ever sent: the upload type is fixed to 16.
 
 ### 7.1 The conversation
 
@@ -174,17 +174,29 @@ A `.mwz` package is a zip with the `.bin` the band gets inside it. Freeband take
 
 **Nothing in the file is known to name a model.** No source reads one, and none was found in Freeband's own three faces.
 
-What the file does have is the preview picture's size. `GB` refuses a face whose preview doesn't have the shape of the band's screen: not larger than the screen, and width to height within 2 % of the screen's, unless it is a preview size it knows for that model (it knows none for the Band 9). [CODE] `GB XiaomiInstallHandler.java:110-137, 159-167`, `watches/MiBand9Coordinator.java:57-60` (192 × 490)
+What the file does have is the preview picture's size. `GB` refuses a face whose preview doesn't have the shape of the band's screen: not larger than the screen, and width to height within 2 % of the screen's, unless it is a preview size it knows for that model. [CODE] `GB XiaomiInstallHandler.java:110-137, 159-167`
 
-Freeband does the same and no more:
+The screens, by the band's name. [CODE] `getScreenSize` in `GB watches/`:
+
+| Band | Screen | Source |
+|---|---|---|
+| Band 8, Band 9 | 192 × 490 | `MiBand8Coordinator.java:61-62`, `MiBand9Coordinator.java:58-59` |
+| Band 8 Active, Band 9 Active | 172 × 320 | `MiBand8ActiveCoordinator.java:57-58`, `MiBand9ActiveCoordinator.java:69-70` |
+| Band 8 Pro, Band 9 Pro, Band 10 Pro | 336 × 480 | `MiBand8ProCoordinator.java:72-73`, `MiBand9ProCoordinator.java:71-72`, `MiBand10ProCoordinator.java:61-62` |
+| Band 10 | 212 × 520 | `MiBand10Coordinator.java:86-87` |
+| Redmi Watch 5 Active | 320 × 385 | `RedmiWatch5ActiveCoordinator.java:78-79` |
+| Watch S1 Active | 466 × 466 | `XiaomiWatchS1ActiveCoordinator.java:67-68` |
+
+The preview sizes `GB` knows (122 × 310, 230 × 328 and 180 × 216) all pass the shape check on their own bands. Freeband does the same and no more:
 
 | Preview | Freeband |
 |---|---|
-| wider than 192, taller than 490, or another shape | refuses the file; nothing is sent |
+| wider or taller than the screen, or another shape | refuses the file; nothing is sent |
 | the screen's shape | sends it after a confirmation that says the file names no model |
 | none | sends it after a confirmation that says Freeband can't tell the screen |
+| any, on a band that isn't in the table | sends it after a confirmation that says Freeband doesn't know this band's screen |
 
-This refuses faces for the Band 9 Pro and Band 10 Pro (336 × 480), Band 9 Active (172 × 320) and Band 10 (212 × 520, 4 % off). **It can't tell a Band 8 face from a Band 9 face**: both screens are 192 × 490 (`watches/MiBand8Coordinator.java:61-62`). For those, and for a file without a preview, only the band's own refusal is left, and how it refuses a foreign face is not known. [UNVERIFIED]
+On a Band 9 this refuses faces for the Pro bands, the Active ones and the Band 10 (4 % off). **It can't tell faces apart for bands with the same screen**, such as a Band 8 and a Band 9. For those, and for a file without a preview, only the band's own refusal is left, and how it refuses a foreign face is not known. [UNVERIFIED]
 
 ### 7.4 Limits and screen
 

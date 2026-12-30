@@ -1,8 +1,9 @@
 # Small apps on the band, and the file upload behind them
 
 Xiaomi's bands run small "quick apps" (Vela), shipped as `.rpk` files. Freeband lists the installed
-ones, installs a file the user picks, opens an app and removes one. This page is offered for the
-Smart Band 9 only, and nothing on it has been tried on a band yet.
+ones, installs a file the user picks, opens an app and removes one. The page is there for every
+band, and the band's own answers say what it can do. It has been tried on a Smart Band 9 only
+(section 6).
 
 Sources are marked as in the other notes:
 
@@ -58,6 +59,7 @@ Rules:
 - **Resume.** A resume position other than 0 is the number of bytes of the *file* the band already has. [MEASURED: Smart Band 9, 3.1.35, 2026-12-31: 27 parts of 4090 bytes stopped, position 110408 = 27 × 4090 − 22] A restart of the band doesn't clear it. Then the envelope holds only the rest of the file, the MD5 stays the whole file's, the CRC32 covers this envelope, and the parts count from 1 again. [CODE] `mass.rs:89-110`, `XiaomiDataUploadService.java:132-153`. They disagree on the size field: AstroBox (`0c130ee`, `packet/mass.rs:89-103`) writes the size of the rest, Gadgetbridge (`:146`) the size of the whole file. Freeband does as AstroBox, and that works. [MEASURED: Smart Band 9, 3.1.35, build 283, 2026-12-31: 26 parts after byte 110408, then a success in 4/5 and the face in the list] Not tried with an app.
 - Freeband stops when the position isn't inside the file. The built-in Band 10 Pro faces don't resume.
 - Compression is never asked for.
+- **V2 only.** Over V1 the parts would go through characteristic `0055` (`docs/BLE-V1.md`), which Freeband doesn't do. On such a band (a Band 8, a Watch S1 Active) the list, opening and removing can be asked for, and an install ends before the first command with a message that says why.
 - At most 4 unacknowledged parts; after 6 seconds without an acknowledgement, or on a NACK, the waiting parts go again, three times at most. [UNVERIFIED]; the same as Freeband's watch faces (`docs/FREEBAND-TAP.md`).
 - A `22` message with field `24.3 { 1 op, 2 type, 3 MD5 }` ends the upload when the MD5 is the file's (op: 1 pause, 2 cancel, 3 error). [CODE] `ABP/wear_mass.proto:37-48`
 - A `status` (field 100) other than 0 on any reply is a refusal. [CODE] `GBProtobufGenerator/src/main/proto/xiaomi.proto:44`

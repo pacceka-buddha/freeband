@@ -655,17 +655,22 @@ def ok(name="Made-up face", version=131073, preview="134x342", size=len(FACE)): 
 want.update({
     "face_file": [ok(), ok(preview="none", size=len(face_bin(preview=None))), ok(preview="192x490"), ok(name="", version=0, preview="122x310"),
                   ok(name="ab"), ok(preview="none"), ok(preview="none")],
-    "face_file_refused": ["notAFace"] * 5 + ["unsupportedFormat", "noID", "noID", "noID", "otherScreen(width: 336, height: 480)", "tooBig"],
+    "face_file_refused": ["notAFace"] * 5 + ["unsupportedFormat", "noID", "noID", "noID", "otherScreen(width: 336, height: 480, screenWidth: 192, screenHeight: 490)", "tooBig"],
     "face_file_largest": True,
     # 2 % around 192:490, and never larger than the screen
     "face_shapes": ["taken" if w <= 192 and h <= 490 and abs((w / h) / (192 / 490) - 1) <= 0.02 else "refused"
                     for w, h in [(192, 490), (96, 245), (122, 310), (192, 481), (192, 480), (192, 491), (193, 490), (212, 520), (106, 260),
                                  (172, 320), (230, 328), (336, 480), (490, 192)]],
+    # docs/WATCH-FACES.md 7.3
+    "face_screens": ["336x480"] * 3 + ["172x320"] * 2 + ["212x520", "192x490", "192x490", "320x385", "466x466", "466x466", "unknown"],
+    "face_shapes_band10": ["taken", "taken", "refused", "refused"],
+    "face_shapes_band10pro": ["taken", "taken", "refused", "refused"],
+    "face_shapes_unknown": ["taken"] * 3,
     # the made-up file grows by the table: mask, a length per name, the names
     "face_names": [ok(name=n, size=len(FACE) + 8 + 4 * len(t) + len("".join(t).encode())) for n, t in
                    [("Halkalar", ["Rings", "Halkalar", "Ringe"]), ("Rings", ["Rings", "Halkalar"]), ("Anneaux", ["Ringe", "Anneaux"]), ("", [])]],
     "face_package": [ok(), ok(), ok(), "severalInPackage", "severalInPackage", "noFaceInPackage", "notAFace",
-                     "otherScreen(width: 336, height: 480)", "damaged", "damaged", "tooBig"],
+                     "otherScreen(width: 336, height: 480, screenWidth: 192, screenHeight: 490)", "damaged", "damaged", "tooBig"],
     "face_package_data": True,
     "face_install_cmd": FMAY,
     "face_may": ["0/106", "0/0", "2/0", "0/0", "3/0", "nil", "nil", "nil", "nil"],

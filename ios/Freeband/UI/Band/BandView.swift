@@ -124,18 +124,14 @@ private struct BandPage: View {
                         }
                         .buttonStyle(.fbRow)
                     }
-                    if band.supportsWatchFaces {
-                        NavigationLink(value: Route.watchFaces(band.id)) {
-                            ListRow(title: String(localized: "Watch faces"), systemImage: "applewatch.watchface")
-                        }
-                        .buttonStyle(.fbRow)
+                    NavigationLink(value: Route.watchFaces(band.id)) {
+                        ListRow(title: String(localized: "Watch faces"), systemImage: "applewatch.watchface")
                     }
-                    if band.supportsApps {
-                        NavigationLink(value: Route.apps(band.id)) {
-                            ListRow(title: String(localized: "Apps"), systemImage: "square.grid.2x2")
-                        }
-                        .buttonStyle(.fbRow)
+                    .buttonStyle(.fbRow)
+                    NavigationLink(value: Route.apps(band.id)) {
+                        ListRow(title: String(localized: "Apps"), systemImage: "square.grid.2x2")
                     }
+                    .buttonStyle(.fbRow)
                     if band.supportsWeather { WeatherRow(bandID: band.id, weather: model.weather) }
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),

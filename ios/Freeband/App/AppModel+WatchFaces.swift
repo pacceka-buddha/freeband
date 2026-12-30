@@ -2,12 +2,6 @@ import SwiftUI
 
 // The Watch faces screen's state and the sessions behind it (docs/WATCH-FACES.md).
 
-extension Band {
-    /// Listing, switching, deleting and installing faces: only the model it is meant to be tested
-    /// on. The messages are the same on the other bands, but a delete can't be undone.
-    var supportsWatchFaces: Bool { Self.family(name: name, model: model) == .band9 }
-}
-
 extension MiWatchFaces.Face {
     var title: String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -26,8 +20,8 @@ extension WatchFaceFile.Problem {
         case .notAFace: String(localized: "That isn't a watch face file. Pick a .bin or .mwz file made for this band.")
         case .unsupportedFormat: String(localized: "That watch face has a format Freeband can't install.")
         case .noID: String(localized: "That watch face file has no id, so it can't be installed.")
-        case .otherScreen(let width, let height):
-            String(localized: "That face is made for another screen: its preview is \(width) × \(height), and a Smart Band 9's screen is 192 × 490. Nothing was sent.")
+        case .otherScreen(let width, let height, let screenWidth, let screenHeight):
+            String(localized: "That face is made for another screen: its preview is \(width) × \(height), and this band's screen is \(screenWidth) × \(screenHeight). Nothing was sent.")
         case .noFaceInPackage: String(localized: "That package has no watch face in it.")
         case .severalInPackage: String(localized: "That package holds several watch faces, and Freeband can't tell which one is for this band. Unzip it and pick one .bin file.")
         case .damaged: String(localized: "That file is damaged.")
@@ -129,7 +123,7 @@ extension AppModel {
             list.show(faces)
             list.end(Self.text(result, change, lost: lost))
         }
-        guard band.supportsWatchFaces, start(band, .exchange(exchange)) else {
+        guard start(band, .exchange(exchange)) else {
             list.end(String(localized: "Could not start. Check the band connection and try again."))
             return
         }
@@ -153,7 +147,7 @@ extension AppModel {
             list.show(faces, after: result)
             list.end(Self.text(result, file.title, lost: lost))
         })
-        guard band.supportsWatchFaces, start(band, .install(install)) else {
+        guard start(band, .install(install)) else {
             list.end(String(localized: "Could not start. Check the band connection and try again."))
             return
         }
