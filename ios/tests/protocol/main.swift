@@ -1002,17 +1002,17 @@ func massControl(_ md5: Data, _ op: UInt64) -> Data {
     command.message(24, payload)
     return command.data
 }
-func startWord(_ data: Data, hint: UInt64 = 0, fallback: UInt64 = 2048) -> String {
-    var upload = FileUpload(type: 64, file: goodData, fallbackSlice: fallback)
+func startWord(_ data: Data, hint: UInt64 = 0, fallback: UInt64 = 2048, resumes: Bool = false) -> String {
+    var upload = FileUpload(type: 64, file: goodData, fallbackSlice: fallback, resumes: resumes)
     let start = upload.begin(PBMessage(data)!, hint: hint)
     return start == .ready ? "ready \(upload.total) of \(upload.slice)" : "\(start)"
 }
 let goodMD5 = FileUpload(type: 64, file: goodData).md5
 /// Every packet's payload, acknowledged a window at a time.
-func allParts(type: UInt8, slice: UInt64) -> [String] {
-    var upload = FileUpload(type: type, file: goodData)
-    _ = upload.begin(PBMessage(massReply(upload.md5, slice: slice))!, hint: 0)
-    var out: [String] = [], seq: UInt8 = 254, windows: [Int] = []
+func allParts(type: UInt8, slice: UInt64, resume: UInt64? = nil) -> [String] {
+    var upload = FileUpload(type: type, file: goodData, resumes: resume != nil)
+    _ = upload.begin(PBMessage(massReply(upload.md5, resume: resume, slice: slice))!, hint: 0)
+    var out: [String] = resume == nil ? [] : ["starts at \(upload.percent)"], seq: UInt8 = 254, windows: [Int] = []
     while !upload.complete {
         var sent: [UInt8] = []
         while let payload = upload.next(seq: seq) { out.append(hex(payload)); sent.append(seq); seq &+= 1 }
@@ -1171,6 +1171,12 @@ let appBytes: [String: Any] = [
     "upload_parts": allParts(type: 64, slice: 106),
     "upload_parts_face": allParts(type: 16, slice: 4096),
     "upload_window": windowRun(),
+    "upload_resume": [UInt64(378), 1, UInt64(goodData.count - 1)].map { allParts(type: 16, slice: 106, resume: $0) },
+    "upload_resume_start": [startWord(massReply(goodMD5, resume: 0, slice: 106), resumes: true),
+                            startWord(massReply(goodMD5, resume: 378, slice: 106), resumes: true),
+                            startWord(massReply(goodMD5, resume: UInt64(goodData.count), slice: 106), resumes: true),
+                            startWord(massReply(goodMD5, resume: .max, slice: 106), resumes: true),
+                            startWord(massReply(Data(count: 16), resume: 378, slice: 106), resumes: true)],
 ]
 let appRuns: [String: Any] = [
     "app_run_read": appRun(nil, [.reply(listBefore)]),
@@ -1219,7 +1225,8 @@ let installRuns: [String: Any] = [
     "install_no_prepare": installRun([.reply(listBefore), .silence]),
     "install_no_upload_answer": installRun([.reply(listBefore), yes(), .silence]),
     "install_wrong_file": installRun([.reply(listBefore), yes(), .reply(massReply(Data(count: 16)))]),
-    "install_partly_there": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, resume: 100))]),
+    "install_partly_there": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, resume: UInt64(goodData.count)))]),
+    "install_resumed": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, resume: 378, slice: 106)), .upload, verdict(0), .reply(listAfter)], progress: true),
     "install_bad_slice": installRun([.reply(listBefore), yes(), .reply(massReply(goodMD5, slice: 5))]),
     "install_cancelled": installRun(asked + [.window, .reply(massControl(goodMD5, 2))]),
     "install_cancelled_late": installRun(uploaded + [.reply(massControl(goodMD5, 3))]),

@@ -111,7 +111,7 @@ For installing (section 7). Ticked: checked on a Smart Band 9 (firmware 3.1.35) 
 - [x] The preview picture in that file is 122 × 310, which passes the shape check (0.394 to 0.392).
 - [x] The same file again, with the face still on the band: the band refuses it in its answer to 4/4 (the exact code was not noted), and Freeband says that it has the same or a newer version.
 - [ ] A face made for another model that Freeband lets through (a Band 8 face has the same screen): what the band answers. Only with a face the user chose and accepts the risk for.
-- [ ] Stopped halfway, by closing Freeband during the upload (Bluetooth off was not tried): the band goes on working, its list has the old four faces, and an app installs normally. The same face can't be installed again, because 22/0 then names a resume position. It was 110408 of 216132 bytes: 27 parts of 4090 bytes less the 22 bytes in front of the file, so it counts bytes of the file. Installing another file does not clear it. Neither does a restart of the band: an hour later 22/0 named the same position. So Freeband has to send the rest itself; what the size and the CRC then cover is still open (`docs/BAND-APPS.md` section 2). After this last try the band showed a red "couldn't sync" (as its wearer remembers it). Every sync around it had worked, so the message is probably about the face the band had agreed to take. [UNVERIFIED]
+- [ ] Stopped halfway, by closing Freeband during the upload (Bluetooth off was not tried): the band goes on working, its list has the old four faces, and an app installs normally. The same face can't be installed again, because 22/0 then names a resume position. It was 110408 of 216132 bytes: 27 parts of 4090 bytes less the 22 bytes in front of the file, so it counts bytes of the file. Installing another file does not clear it. Neither does a restart of the band: an hour later 22/0 named the same position. So Freeband has to send the rest itself (`docs/BAND-APPS.md` section 2). After this last try the band showed a red "couldn't sync" (as its wearer remembers it). Every sync around it had worked, so the message is probably about the face the band had agreed to take. [UNVERIFIED]
 - [x] A face for a Band 9 Pro is refused before anything is sent: its preview picture is 230 × 328.
 - [x] 216 KB took 15 seconds, from the upload's answer to the verdict.
 
@@ -190,5 +190,5 @@ This refuses faces for the Band 9 Pro and Band 10 Pro (336 × 480), Band 9 Activ
 
 - Files over 16 MB are not read. The limit is Freeband's own.
 - The screen stays awake during an install, and the page asks to keep Freeband open and the band close.
-- A stopped upload is not resumed. If the band says it still holds part of the file, Freeband asks to restart the band. That is wrong on a Smart Band 9, where a restart changes nothing (section 5).
+- When the band holds part of the file from an earlier try, only the rest is sent (`docs/BAND-APPS.md` section 2).
 

@@ -530,6 +530,7 @@ want["weather_log_leaks"], got["weather_log_leaks"] = [], leaks
 # Apps and the file upload (docs/BAND-APPS.md): commands 20/0-4 with field 22, the upload request
 # 22/0 with field 24, then data parts 02 01 | parts | number | slice of the envelope.
 import io, struct, zipfile, zlib
+from fractions import Fraction
 def stored_zip(entries):
     files, directory = b"", b""
     for name, body in entries:
@@ -545,16 +546,22 @@ PACKED_SIZE = 212
 PKG, MD5, SIZE = b"com.example.timer", hashlib.md5(RPK).digest(), len(RPK)
 def app_cmd(sub, payload=None): return (f_varint(1, 20) + f_varint(2, sub) + (b"" if payload is None else f_bytes(22, payload))).hex()
 def ref(package, fp): return f_bytes(1, package) + f_bytes(2, fp)
-def envelope(kind): 
-    body = bytes([0, kind]) + MD5 + struct.pack("<I", SIZE) + RPK
+def envelope(kind, start=0):
+    body = bytes([0, kind]) + MD5 + struct.pack("<I", SIZE - start) + RPK[start:]
     return body + struct.pack("<I", zlib.crc32(body))
 def request(kind): return f_varint(1, 22) + f_varint(2, 0) + f_bytes(24, f_bytes(1, f_varint(1, kind) + f_bytes(2, MD5) + f_varint(3, SIZE)))
-def parts(kind, slice_):
-    body, size = envelope(kind), slice_ - 6
+def parts(kind, slice_, start=0):
+    body, size = envelope(kind, start), slice_ - 6
     total = -(-len(body) // size)
     return [(bytes([2, 1]) + struct.pack("<HH", total, i + 1) + body[i * size:(i + 1) * size]).hex() for i in range(total)]
-def ready(slice_): return f"ready {len(parts(64, slice_))} of {slice_ - 6}"
-N = len(parts(64, 106))
+def ready(slice_, start=0): return f"ready {len(parts(64, slice_, start))} of {slice_ - 6}"
+# What the band has after `done` parts of a resumed upload, in percent of the whole file.
+def share(start, done, total): return int(Fraction(start + (SIZE - start) * Fraction(done, total)) * 100 / SIZE)
+def resumed(start):
+    out = parts(16, 106, start)
+    n = len(out)
+    return [f"starts at {share(start, 0, n)}"] + out + ["windows " + " ".join(str(min(4, n - i)) for i in range(0, n, 4)), "percent 100"]
+N, R = len(parts(64, 106)), len(parts(64, 106, 378))
 assert N == 11, N  # the runs below are written for three windows: 4, 4, 3
 LIST, INSTALL, UPLOAD = app_cmd(0), app_cmd(1, f_bytes(2, f_bytes(1, PKG) + f_varint(2, 3) + f_varint(3, SIZE))), request(64).hex()
 REMOVE, OPEN = app_cmd(3, f_bytes(5, ref(b"com.example.dice", b"\xaa\xbb"))), app_cmd(4, f_bytes(6, f_bytes(1, ref(b"com.example.dice", b"\xaa\xbb")) + f_bytes(2, b"com.example.dice")))
@@ -589,6 +596,9 @@ want.update({
     "upload_parts": parts(64, 106) + ["windows 4 4 3", "percent 100"],
     "upload_parts_face": parts(16, 4096) + ["windows 1", "percent 100"],
     "upload_window": ["part"] * 4 + ["full", "255 0 1", "", "true 3", "false 3", "1", "1", "1", "gave up"],
+    # 378 = four parts of 100 bytes less the 22 in front of the file, as the band counts
+    "upload_resume": [resumed(378), resumed(1), resumed(SIZE - 1)],
+    "upload_resume_start": [ready(106), ready(106, 378), "partlyThere", "partlyThere", "wrongFile"],
 
     "app_run_read": [LIST, "finish", "keep", "waits -", ALL + ": done"],
     "app_run_silent": [LIST, "finish", "drop", "waits -", "nil: failed, silent"],
@@ -636,6 +646,9 @@ want.update({
     "install_no_upload_answer": run(BOTH + ["-"], "over 10", "2: stopped, silent negotiating"),
     "install_wrong_file": run(BOTH + ["-"], "over 10", "2: stopped, wrong file"),
     "install_partly_there": run(BOTH + ["-"], "over 10", "2: stopped, partly there"),
+    "install_resumed": run(ASKED + [f"parts {R}", LIST, "-"], "over 10", "3: installed")
+        + ["listing 0", "preparing 0", "negotiating 0", f"uploading {share(378, 0, R)}"]
+        + [f"uploading {share(378, n, R)}" for n in range(4, R, 4)] + ["confirming 100", "listingAgain 100", "over 100"],
     "install_bad_slice": run(BOTH + ["-"], "over 10", "2: stopped, bad slice"),
     "install_cancelled": run(ASKED + ["sent 4", "-"], "over 10", "2: stopped, cancelled 2"),
     "install_cancelled_late": run(SENT + ["-"], "over 10", "nil: stopped, cancelled 3"),

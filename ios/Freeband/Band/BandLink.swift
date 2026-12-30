@@ -1588,7 +1588,8 @@ final class BandLink: NSObject, ObservableObject {
         if let install = transfer as? BandInstall, installStage != install.stage {
             installStage = install.stage
             let parts = install.stage == .uploading ? ", \(install.total) parts of \(install.slice) bytes" : ""
-            note("\(install.label): \(install.stage)\(parts)")
+            let resumed = install.stage == .uploading && install.resumed > 0 ? ", going on after byte \(install.resumed)" : ""
+            note("\(install.label): \(install.stage)\(parts)\(resumed)")
             if let stop = install.report.stop { note("\(install.label): stopped, \(stop)") }
             // Each stage has its own time limit, counted from here.
             if !transfer.isOver { watchTransfer() }

@@ -218,7 +218,7 @@ extension AppModel {
         case .stalled:
             return String(localized: "The band stopped taking the file, so \(name) isn't installed. Bring the band closer and try again.")
         case .partlyThere:
-            return String(localized: "The band still holds part of an earlier try, which Freeband can't continue. Restart the band and try again.")
+            return String(localized: "The band still holds part of an earlier try, and Freeband can't continue it.")
         case .unreadable(.listing), .notWanted:
             return String(localized: "Freeband doesn't understand the band's list of apps. The log in Diagnostics has it.")
         case .unreadable, .wrongFile, .badSlice:
