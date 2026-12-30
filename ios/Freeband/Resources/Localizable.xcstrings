@@ -1731,12 +1731,12 @@
         }
       }
     },
-    "Version %lld": {
+    "Version %@": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sürüm %lld"
+            "value": "Sürüm %@"
           }
         }
       }

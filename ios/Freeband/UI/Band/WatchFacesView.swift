@@ -25,9 +25,9 @@ private struct WatchFacesPage: View {
     @State private var deleting: MiWatchFaces.Face?
     @State private var isAsking = false
     @State private var picking = false
-    /// The file the install question is about.
+    /// The file the install question is about. The question is part of the page: a dialog has to wait
+    /// for the file browser to be gone, and on an iPhone it never came up.
     @State private var picked: WatchFaceFile?
-    @State private var isConfirming = false
 
     init(bandID: UUID, list: WatchFaceList) {
         self.bandID = bandID
@@ -51,19 +51,13 @@ private struct WatchFacesPage: View {
                     .disabled(busy || list.isOld)
                     .opacity(list.isOld ? 0.5 : 1)
                     if !list.isOld {
-                        Button(String(localized: "Install a watch face")) {
-                            picked = nil
-                            picking = true
+                        if let picked {
+                            question(picked)
+                        } else {
+                            Button(String(localized: "Install a watch face")) { picking = true }
+                                .buttonStyle(.fbSecondary)
+                                .disabled(busy)
                         }
-                            .buttonStyle(.fbSecondary)
-                            .disabled(busy)
-                            .confirmationDialog(String(localized: "Install \(picked?.title ?? "") on the band?"),
-                                                isPresented: $isConfirming, titleVisibility: .visible, presenting: picked) { file in
-                                Button(String(localized: "Install \(file.title)")) { install(file) }
-                                Button(String(localized: "Cancel"), role: .cancel) {}
-                            } message: { file in
-                                Text(warning(file))
-                            }
                     }
                     Footnote(String(localized: "Tap a face to show it on the band. The face on show and the ones built into the band have no bin: they can't be deleted."))
                     Footnote(String(localized: "A face is installed from a .bin or .mwz file in Files."))
@@ -101,7 +95,7 @@ private struct WatchFacesPage: View {
             list.isShown = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
-        .sheet(isPresented: $picking, onDismiss: { isConfirming = picked != nil }) {
+        .sheet(isPresented: $picking) {
             FilePicker { urls in
                 if let url = urls.first { read(url) }
                 PickedFiles.discard(urls)
@@ -136,6 +130,7 @@ private struct WatchFacesPage: View {
     }
 
     private func install(_ file: WatchFaceFile) {
+        picked = nil
         if let band = matches.first { model.installWatchFace(file, list, on: band) }
     }
 
@@ -145,6 +140,26 @@ private struct WatchFacesPage: View {
         return file.preview != nil
             ? String(localized: "\(size). Its preview picture has the shape of this band's screen, but the file names no model, so Freeband can't tell which band it was made for. The band decides whether to take it.")
             : String(localized: "\(size). The file has no preview picture, so Freeband can't tell which screen it was made for. A face for another model may look wrong or not work. The band decides whether to take it.")
+    }
+
+    /// Asked before anything goes to the band.
+    private func question(_ file: WatchFaceFile) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: FBSpace.s) {
+                Text("Install \(file.title) on the band?")
+                    .textStyle(.body)
+                    .foregroundStyle(.textPrimary)
+                Text(warning(file))
+                    .textStyle(.subhead)
+                    .foregroundStyle(.textSecondary)
+                Button(String(localized: "Install \(file.title)")) { install(file) }
+                    .buttonStyle(.fbSecondary)
+                    .disabled(busy)
+                Button(String(localized: "Cancel")) { picked = nil }
+                    .buttonStyle(.fbTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func progress(_ install: WatchFaceList.Install) -> some View {
