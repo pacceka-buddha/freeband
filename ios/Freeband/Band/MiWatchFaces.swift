@@ -1,6 +1,7 @@
 import Foundation
 
-/// The watch faces on the band: Command{4, 0 list / 1 show / 2 delete}, payload in field 6.
+/// The watch faces on the band: Command{4, 0 list / 1 show / 2 delete / 4 may this come / 5 what
+/// came of it}, payload in field 6.
 /// Messages and rules: docs/WATCH-FACES.md.
 enum MiWatchFaces {
     struct Face: Equatable, Identifiable {
@@ -44,11 +45,31 @@ enum MiWatchFaces {
         case failed(BandExchange.Trouble)
     }
 
+    typealias InstallResult = BandInstall.Result
+
+    /// The upload's type for a face.
+    static let fileType: UInt8 = 16
+
     // MARK: commands
 
     static let listCommand = command(0)
     static func showCommand(_ id: String) -> Data { command(1, id) }
     static func deleteCommand(_ id: String) -> Data { command(2, id) }
+
+    /// 4/4: may this face be installed?
+    static func installCommand(_ file: WatchFaceFile) -> Data {
+        var info = PBWriter()
+        info.string(1, file.id)
+        info.varint(2, UInt64(file.data.count))
+        info.varint(3, UInt64(file.version))
+        var payload = PBWriter()
+        payload.message(6, info)
+        var command = PBWriter()
+        command.varint(1, 4)
+        command.varint(2, 4)
+        command.message(6, payload)
+        return command.data
+    }
 
     private static func command(_ subtype: UInt64, _ id: String? = nil) -> Data {
         var command = PBWriter()
@@ -97,6 +118,25 @@ enum MiWatchFaces {
         }
     }
 
+    /// The reply to 4/4: field 6.9 {id 1, status 2, compression 3, part size 4}, or the bare status
+    /// in 6.5. nil when it names another face, asks for compression or has no status.
+    static func prepareReply(_ message: PBMessage, for id: String) -> (status: UInt64, slice: UInt64)? {
+        guard let payload = message.message(6) else { return nil }
+        if let reply = payload.message(9) {
+            guard reply.blobs[1] == Data(id.utf8), reply.varints[3, default: 0] == 0,
+                  let status = reply.varints[2] else { return nil }
+            return (status, reply.varints[4] ?? 0)
+        }
+        return payload.varints[5].map { ($0, 0) }
+    }
+
+    /// 4/5: field 6.7 {id 1, code 2}. 2 and 3 are success. nil when it is about another face.
+    static func verdict(_ message: PBMessage, for id: String) -> BandInstall.Verdict? {
+        guard let result = message.message(6)?.message(7), result.blobs[1] == Data(id.utf8),
+              let code = result.varints[2] else { return nil }
+        return code == 2 || code == 3 ? .installed : .failed(code)
+    }
+
     /// The list for the log: a line per face, with the fields Freeband doesn't use as they came.
     static func summary(_ message: PBMessage) -> [String]? {
         guard let faces = list(message), let entries = items(message) else { return nil }
@@ -133,6 +173,30 @@ enum MiWatchFaces {
         }, answer: answer, summary: summary) { report in
             onEnd((report.sent ? report.after : report.before).flatMap(list), result(of: change, report))
         }
+    }
+
+    // MARK: installing
+
+    /// Lists the faces, installs the file and lists them again. `onEnd` gets the band's latest list
+    /// (nil when it couldn't be read) and what became of the install.
+    static func install(_ file: WatchFaceFile, onProgress: @escaping (BandInstall.Stage, Int) -> Void = { _, _ in },
+                        onEnd: @escaping ([Face]?, InstallResult) -> Void) -> BandInstall {
+        let rules = BandInstall.Rules(
+            label: "install face", fileType: fileType, file: file.data, list: listCommand,
+            proceed: { list($0) != nil }, prepare: installCommand(file),
+            readPrepare: { prepareReply($0, for: file.id) },
+            resultSubtype: 5, readResult: { verdict($0, for: file.id) }, summary: summary)
+        return BandInstall(rules, onProgress: onProgress) { report in
+            let latest = report.after.flatMap(list) ?? (report.allSent ? nil : report.before.flatMap(list))
+            onEnd(latest, installResult(of: file.id, report))
+        }
+    }
+
+    static func installResult(of id: String, _ report: BandInstall.Report) -> InstallResult {
+        let listed = report.after.flatMap(list).map { faces in faces.contains { $0.id == id } }
+        let before = report.before.flatMap(list)
+        let appeared = listed == true && before?.contains { $0.id == id } == false
+        return BandInstall.result(report, listed: listed, appeared: appeared)
     }
 
     static func result(of change: Change?, _ report: BandExchange.Report) -> Result {

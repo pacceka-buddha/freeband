@@ -803,6 +803,167 @@ let installRuns: [String: Any] = [
     "install_after_end": installRun([.reply(listBefore), yes(3), .reply(listAfter), .silence]),
 ]
 
+// Installing a watch face (docs/WATCH-FACES.md section 7), with a made-up file built here from the
+// header the notes describe.
+let faceID = "987654321"
+func le(_ value: Int, _ length: Int) -> [UInt8] { (0 ..< length).map { UInt8(value >> (8 * $0) & 0xFF) } }
+func faceFile(id: String = faceID, name: [UInt8] = Array("Made-up face".utf8), preview: (Int, Int)? = (134, 342),
+              version: Int = 0x0002_0001, magic: [UInt8] = [0x5A, 0xA5, 0x34, 0x12], previewAt: Int = 0x100,
+              table: [(Int, String)]? = nil) -> Data {
+    var file = [UInt8](repeating: 0, count: 0x100)
+    func put(_ bytes: [UInt8], _ offset: Int) { file.replaceSubrange(offset ..< offset + bytes.count, with: bytes) }
+    put(magic, 0)
+    put(le(version, 4), 4)
+    put(Array(id.utf8), 0x28)
+    put(name, 0x68)
+    if let preview {
+        put(le(previewAt, 4), 0x20)
+        file += [0, 0, 0, 0] + le(preview.0, 2) + le(preview.1, 2) + le(900, 4)
+    }
+    file += (0 ..< 900).map { UInt8($0 % 251) }
+    if let table {
+        // one length and one name per language, lowest bit first
+        let table = table.sorted { $0.0 < $1.0 }
+        put([0xFF, 0xFF, 0xFF, 0xFF], 0x68)
+        var block = le(table.reduce(0) { $0 | 1 << $1.0 }, 8)
+        for (_, text) in table { block += le(text.utf8.count, 4) }
+        for (_, text) in table { block += Array(text.utf8) }
+        put(le(file.count, 4), 0x74)
+        put(le(block.count, 4), 0x78)
+        file += block
+    }
+    return Data(file)
+}
+let band9Screen = WatchFaceFile.screen(ofBandNamed: "Xiaomi Smart Band 9 C3D4")
+func readFace(_ data: Data, screen: WatchFaceFile.Size? = band9Screen, language: String = "en") -> String {
+    do {
+        let file = try WatchFaceFile(data, screen: screen, language: language)
+        let preview = file.preview.map { "\($0.width)x\($0.height)" } ?? "none"
+        return "\(file.id)/\(file.name)/\(file.version)/\(preview)/\(file.data.count)"
+    } catch let problem as WatchFaceFile.Problem { return "\(problem)" } catch { return "other" }
+}
+let goodFace = faceFile()
+let face = try! WatchFaceFile(goodFace, screen: band9Screen)
+func faceShape(_ width: Int, _ height: Int, screen: WatchFaceFile.Size? = band9Screen) -> String {
+    (try? WatchFaceFile(faceFile(preview: (width, height)), screen: screen)) != nil ? "taken" : "refused"
+}
+func package(_ entries: [(String, Data)]) -> Data { storedZip(entries) }
+let description = Data("<watch><_id>987654321</_id></watch>".utf8)
+var badCRC = package([("987654321.bin", goodFace)])
+badCRC[badCRC.startIndex + 30 + "987654321.bin".utf8.count + 0x200] ^= 1
+/// A zip whose directory names a larger face than Freeband takes.
+var hugeEntry = package([("987654321.bin", goodFace)])
+let central = hugeEntry.range(of: Data([0x50, 0x4B, 0x01, 0x02]))!.lowerBound
+hugeEntry.replaceSubrange(central + 24 ..< central + 28, with: le(WatchFaceFile.sizeLimit + 1, 4))
+func padded(to count: Int) -> Data { goodFace + Data(count: count - goodFace.count) }
+
+func faceVerdict(_ code: UInt64?, _ id: String = faceID) -> InstallEvent {
+    .reply(faceReply(5) { payload in
+        var result = PBWriter()
+        result.string(1, id)
+        if let code { result.varint(2, code) }
+        payload.message(7, result)
+    })
+}
+func faceMay(_ status: UInt64 = 0, id: String = faceID, compress: UInt64? = nil, slice: UInt64? = 106) -> Data {
+    faceReply(4) { payload in
+        var reply = PBWriter()
+        reply.string(1, id)
+        reply.varint(2, status)
+        if let compress { reply.varint(3, compress) }
+        if let slice { reply.varint(4, slice) }
+        payload.message(9, reply)
+    }
+}
+func faceMayBare(_ status: UInt64) -> Data { faceReply(4) { $0.varint(5, status) } }
+func mayWord(_ data: Data) -> String {
+    MiWatchFaces.prepareReply(PBMessage(data)!, for: faceID).map { "\($0.status)/\($0.slice)" } ?? "nil"
+}
+func verdictWord(_ event: InstallEvent) -> String {
+    guard case .reply(let data) = event else { return "?" }
+    return MiWatchFaces.verdict(PBMessage(data)!, for: faceID).map { "\($0)" } ?? "nil"
+}
+let halka = faceEntry("123456789", "Halka", current: true, canDelete: false)
+let otherFace = faceEntry("345678901", "Saat", current: false, canDelete: true)
+let added = faceEntry(faceID, "Made-up face", current: false, canDelete: true)
+let facesBefore = faceList([halka, otherFace])
+let facesAfter = faceList([halka, otherFace, added])
+func faceInstallRun(_ events: [InstallEvent]) -> [String] {
+    var ends: [String] = []
+    let install = MiWatchFaces.install(face) { faces, result in
+        ends.append((faces.map { $0.map(\.id).joined(separator: " ") } ?? "nil") + ": " + word(result))
+    }
+    return driven(install, events) + ends
+}
+let faceReady = InstallEvent.reply(massReply(FileUpload(type: 16, file: goodFace).md5, slice: 106))
+let faceAsked: [InstallEvent] = [.reply(facesBefore), .reply(faceMay()), faceReady]
+let faceSent = faceAsked + [.upload]
+let faceStops: [UInt64] = [1, 2, 3, 4, 5, 6, 7, 255]
+let faceRuns: [String: Any] = [
+    "face_file": [readFace(goodFace), readFace(faceFile(preview: nil)), readFace(faceFile(preview: (192, 490), previewAt: 0x100)),
+                  readFace(faceFile(name: [], preview: (122, 310), version: 0)), readFace(faceFile(name: Array("  a\u{7}b ".utf8))),
+                  readFace(faceFile(preview: (0, 490))), readFace(faceFile(previewAt: 100_000))],
+    "face_file_refused": [readFace(Data()), readFace(Data("hello".utf8)), readFace(goodFace.prefix(0x7B)),
+                          readFace(faceFile(magic: [0x5A, 0xA5, 0, 0])), readFace(faceFile(magic: [0xA5, 0x5A, 0x34, 0x12])),
+                          readFace(Data([0x00, 0x00, 0x06, 0x07, 0x00, 0x02, 0x00, 0x01]) + Data(count: 200)),
+                          readFace(faceFile(id: "")), readFace(faceFile(id: "12a4")), readFace(faceFile(id: String(repeating: "1", count: 25))),
+                          readFace(faceFile(preview: (336, 480))), readFace(padded(to: WatchFaceFile.sizeLimit + 1))],
+    "face_file_largest": readFace(padded(to: WatchFaceFile.sizeLimit)).hasPrefix(faceID),
+    "face_shapes": [faceShape(192, 490), faceShape(96, 245), faceShape(122, 310), faceShape(192, 481), faceShape(192, 480),
+                    faceShape(192, 491), faceShape(193, 490), faceShape(212, 520), faceShape(106, 260), faceShape(172, 320),
+                    faceShape(230, 328), faceShape(336, 480), faceShape(490, 192)],
+    "face_screens": ["Xiaomi Smart Band 10 Pro C3D4", "Xiaomi Smart Band 9 Pro C3D4", "Xiaomi Smart Band 8 Pro C3D4",
+                     "Xiaomi Smart Band 9 Active C3D4", "Xiaomi Band 8 Active C3D4", "Xiaomi Smart Band 10 C3D4",
+                     "Xiaomi Smart Band 9 C3D4", "Xiaomi Smart Band 8 C3D4", "Redmi Watch 5 Active C3D4",
+                     "XiaomiWatchS1Active C3D4", "Xiaomi Watch S1 Active", "Some other band"].map { name -> String in
+        WatchFaceFile.screen(ofBandNamed: name).map { "\($0.width)x\($0.height)" } ?? "unknown"
+    },
+    "face_shapes_band10": [(212, 520), (106, 260), (192, 490), (336, 480)].map { faceShape($0.0, $0.1, screen: .init(width: 212, height: 520)) },
+    "face_shapes_band10pro": [(336, 480), (230, 328), (212, 520), (192, 490)].map { faceShape($0.0, $0.1, screen: .init(width: 336, height: 480)) },
+    "face_shapes_unknown": [(336, 480), (192, 490), (490, 192)].map { faceShape($0.0, $0.1, screen: nil) },
+    "face_names": [readFace(faceFile(table: [(0, "Rings"), (12, "Halkalar"), (6, "Ringe")]), language: "tr-TR"),
+                   readFace(faceFile(table: [(0, "Rings"), (12, "Halkalar")]), language: "de-DE"),
+                   readFace(faceFile(table: [(6, "Ringe"), (5, "Anneaux")]), language: "tr"),
+                   readFace(faceFile(table: []))],
+    "face_package": [readFace(package([("description.xml", description), ("987654321.bin", goodFace)])),
+                     readFace(package([("a/other.bin", faceFile(id: "111")), ("987654321.BIN", goodFace)])),
+                     readFace(package([("resources/987654321.bin", goodFace)])),
+                     readFace(package([("a.bin", goodFace), ("b.bin", goodFace)])),
+                     readFace(package([("a/a.bin", goodFace), ("b/b.bin", goodFace)])),
+                     readFace(package([("description.xml", description)])),
+                     readFace(package([("a.bin", Data("hello".utf8))])),
+                     readFace(package([("a.bin", faceFile(preview: (336, 480)))])),
+                     readFace(badCRC), readFace(package([("a.bin", goodFace)]).prefix(100)), readFace(hugeEntry)],
+    "face_package_data": (try? WatchFaceFile(package([("987654321.bin", goodFace)]), screen: band9Screen).data) == goodFace,
+
+    "face_install_cmd": hex(MiWatchFaces.installCommand(face)),
+    "face_may": [mayWord(faceMay()), mayWord(faceMay(slice: nil)), mayWord(faceMay(2, slice: nil)), mayWord(faceMayBare(0)),
+                 mayWord(faceMayBare(3)), mayWord(faceMay(id: "111")), mayWord(faceMay(compress: 1)), mayWord(faceReply(4) { _ in }),
+                 mayWord(faceReply(4))],
+    "face_verdicts": [verdictWord(faceVerdict(0)), verdictWord(faceVerdict(1)), verdictWord(faceVerdict(2)), verdictWord(faceVerdict(3)),
+                      verdictWord(faceVerdict(4)), verdictWord(faceVerdict(nil)), verdictWord(faceVerdict(2, "111")),
+                      verdictWord(.reply(faceAck(1, 1)))],
+
+    "face_install_ok": faceInstallRun(faceSent + [faceVerdict(2), .reply(facesAfter)]),
+    "face_install_in_use": faceInstallRun(faceSent + [faceVerdict(3), .reply(facesAfter)]),
+    "face_install_bare": faceInstallRun([.reply(facesBefore), .reply(faceMayBare(0)), faceReady, .upload, faceVerdict(2), .reply(facesAfter)]),
+    "face_install_verify_failed": faceInstallRun(faceSent + [faceVerdict(0), .reply(facesBefore)]),
+    "face_install_failed": faceInstallRun(faceSent + [faceVerdict(1), .reply(facesBefore)]),
+    // another face's verdict and a 4/1 the band sends on its own count for nothing
+    "face_install_strays": faceInstallRun(faceSent + [faceVerdict(0, "111"), .reply(faceReply(1) { $0.string(2, faceID) }), .silence, .reply(facesAfter)]),
+    "face_install_missing": faceInstallRun(faceSent + [faceVerdict(2), .reply(facesBefore)]),
+    "face_install_unread": faceInstallRun(faceSent + [faceVerdict(2), .silence]),
+    "face_install_quiet_absent": faceInstallRun(faceSent + [.silence, .reply(facesBefore)]),
+    "face_install_quiet_there_before": faceInstallRun([.reply(facesAfter), .reply(faceMay()), faceReady, .upload, .silence, .reply(facesAfter)]),
+    "face_install_declined": faceStops.map { faceInstallRun([.reply(facesBefore), .reply(faceMay($0, slice: nil))]).last! },
+    "face_install_declined_bare": faceInstallRun([.reply(facesBefore), .reply(faceMayBare(2))]),
+    "face_install_refused": faceInstallRun([.reply(facesBefore), .reply(faceReply(4, status: 7))]),
+    "face_install_other_face": faceInstallRun([.reply(facesBefore), .reply(faceMay(id: "111"))]),
+    "face_install_no_list": faceInstallRun([.reply(faceReply(0))]),
+    "face_install_lost_uploading": faceInstallRun(faceAsked + [.window, .ack(3)]),
+    "face_install_lost_confirming": faceInstallRun(faceSent),
+]
+
 let out: [String: Any] = [
     "crc_123456789": String(format: "%04x", MiFrame.crc16arc(Data("123456789".utf8))),
     "okm": hex(okm),
@@ -848,4 +1009,4 @@ let out: [String: Any] = [
     "gps_info_no_altitude": hex(MiAuth.gpsInfoCommand(at: Date(timeIntervalSince1970: 1_760_000_000), latitude: -33.8688, longitude: 151.2093, altitude: nil)),
     "resend_seqs": [(10, 10), (10, 7), (3, 250), (40, 8), (40, 7), (10, 11)].map { MiFrame.resendSeqs(next: $0.0, nack: $0.1) },
 ]
-print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(appBytes) { $1 }.merging(appRuns) { $1 }.merging(installRuns) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
+print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(appBytes) { $1 }.merging(appRuns) { $1 }.merging(installRuns) { $1 }.merging(faceRuns) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)

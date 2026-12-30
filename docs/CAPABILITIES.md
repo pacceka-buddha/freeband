@@ -141,8 +141,8 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 | 12.2 | Canlı antrenman istatistiği | B→T | 8/50 | yok | oturum | M | düşük | yok |
 | 12.3 | Telefondan antrenman, ham ivme | ↔ | 8/26, 30, 45, 49, 53 | statik (SaA) | oturum, bütün gece | L | yüksek | yok |
 | 13.1 | Dosya yükleme altyapısı | T→B | 22/0 + kanal 2 | statik | önde çalışırken | L | orta | yok |
-| 13.2 | Kadran listele / değiştir / sil | T→B | 4/0, 1, 2 | statik | kolay | S | düşük | **var** (Band 9), silme bantta denenmedi |
-| 13.2 | Kadran yükle | T→B | 4/4, 4/5 + 22/0 | statik | önde çalışırken | M | orta | yok |
+| 13.2 | Kadran listele / değiştir / sil | T→B | 4/0, 1, 2 | statik | kolay | S | düşük | **var**, Band 9'da çalıştı |
+| 13.2 | Kadran yükle | T→B | 4/4, 4/5 + 22/0 | statik | önde çalışırken | M | orta | **var** (yalnız BLE V2), Band 9'da çalıştı |
 | 13.3 | Hızlı uygulama (RPK) | T→B | 20/0–4 + 22/0 | statik | kolay / yükleme önde | S–M | orta | **var** (yükleme yalnız BLE V2), Band 9'da çalıştı |
 | 13.5 | Firmware güncelleme | T→B | 2/5 + 22/0 | statik, dosya tanınmıyor | önde çalışırken | M | **yüksek** | yok |
 | 14 | Cihaz bilgisi, depolama | T→B | 2/2, 2/62 | statik / AB | kolay | S | düşük | yok |
@@ -678,7 +678,7 @@ Tür kodları [KOD] `X/services/XiaomiDataUploadService.java:47-50`, [AB] `ABC/d
 ### 13.2 Kadranlar
 
 - **Ne yapar:** Yüklü kadranları listeler, aktif kadranı değiştirir, siler, yeni kadran yükler. AstroBox ayrıca fotoğraflı kadran düzenleme yapıyor.
-- **Freeband'de var:** listeleme, değiştirme ve silme, şimdilik yalnız Smart Band 9'da. Listeleme ve değiştirme bantta çalıştı [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-25]; silme henüz denenmedi. [FB] `FB/Band/MiWatchFaces.swift`, `FB/UI/Band/WatchFacesView.swift`. Kaynaklar, kurallar ve bantta bakılacaklar: `docs/WATCH-FACES.md`. Dosyadan yükleme yok.
+- **Freeband'de var:** listeleme, değiştirme, silme ve dosyadan yükleme (`.bin`/`.mwz`). Hepsi bantta çalıştı [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-25 ve 2026-12-31]. Sayfa her bantta var; öteki modellerde denenmedi, yükleme BLE V1'de yok. [FB] `FB/Band/MiWatchFaces.swift`, `FB/Band/WatchFaceFile.swift`, `FB/UI/Band/WatchFacesView.swift`. Kaynaklar, kurallar ve bantta bakılacaklar: `docs/WATCH-FACES.md`.
 - **Yön:** telefon → bant.
 - **Mesajlar:** [KOD] `P/xiaomi/wear_watch_face.proto:6-43`, `X/services/XiaomiWatchfaceService.java:44-49`, `:72-262`; [AB] `ABP/wear_watch_face.proto:9-38`
   - Liste `Command{4,0}` → `watchface(6).watchfaceList(1).{watchface 1[].{id 1 (sayısal string), name 2, active 3, canDelete 4, unknown5 5, unknown6 6, unknown11 11}}`. AstroBox `WatchFaceItem` daha fazla alan biliyor (`version_code`, `can_edit`, `support_image_format`, ...) [AB] `ABP/wear_watch_face.proto:78-103`.

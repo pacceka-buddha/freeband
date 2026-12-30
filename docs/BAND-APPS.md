@@ -56,7 +56,7 @@ Rules:
 
 - **Slice = the band's slice length minus 6.** AstroBox counts channel, opcode, parts and part number inside the length (`ABC/device/xiaomi/components/mass.rs:605-607`); Gadgetbridge takes off 4 (`XiaomiDataUploadService.java:154`). The smaller slice works for both.
 - The slice length is the one in the 22/0 answer; without it, the one in the prepare reply; without both, 2048 (Gadgetbridge's default, `:83-87`). The three built-in Band 10 Pro faces keep their own fallback, 4096. Freeband accepts 32 to 64512, and no more than 65535 parts. [UNVERIFIED]
-- **Resume.** A resume position other than 0 is the number of bytes of the *file* the band already has. [MEASURED: Smart Band 9, 3.1.35, 2026-12-31: a watch face stopped after 27 parts of 4090 bytes, position 110408 = 27 × 4090 − 22] A restart of the band doesn't clear it. Then the envelope holds only the rest of the file, the MD5 stays the whole file's, the CRC32 covers this envelope, and the parts count from 1 again. [CODE] `mass.rs:89-110`, `XiaomiDataUploadService.java:132-153`. They disagree on the size field: AstroBox (`0c130ee`, `packet/mass.rs:89-103`) writes the size of the rest, Gadgetbridge (`:146`) the size of the whole file. Freeband does as AstroBox, and that works. [MEASURED: Smart Band 9, 3.1.35, 2026-12-31: 26 parts after byte 110408, then a success in 4/5 and the face in the list] Not tried with an app.
+- **Resume.** A resume position other than 0 is the number of bytes of the *file* the band already has. [MEASURED: Smart Band 9, 3.1.35, 2026-12-31: 27 parts of 4090 bytes stopped, position 110408 = 27 × 4090 − 22] A restart of the band doesn't clear it. Then the envelope holds only the rest of the file, the MD5 stays the whole file's, the CRC32 covers this envelope, and the parts count from 1 again. [CODE] `mass.rs:89-110`, `XiaomiDataUploadService.java:132-153`. They disagree on the size field: AstroBox (`0c130ee`, `packet/mass.rs:89-103`) writes the size of the rest, Gadgetbridge (`:146`) the size of the whole file. Freeband does as AstroBox, and that works. [MEASURED: Smart Band 9, 3.1.35, 2026-12-31: 26 parts after byte 110408, then a success in 4/5 and the face in the list] Not tried with an app.
 - Freeband stops when the position isn't inside the file. The built-in Band 10 Pro faces don't resume.
 - Compression is never asked for.
 - **V2 only.** Over V1 the parts would go through characteristic `0055` (`docs/BLE-V1.md`), which Freeband doesn't do. On such a band (a Band 8, a Watch S1 Active) the list, opening and removing can be asked for, and an install ends before the first command with a message that says why.
@@ -66,7 +66,7 @@ Rules:
 
 ## 3. The install conversation
 
-`BandInstall` (`ios/Freeband/Band/BandInstall.swift`) runs it, for apps:
+`BandInstall` (`ios/Freeband/Band/BandInstall.swift`) runs it, for apps now and watch faces later:
 
 1. **List.** Ask what is installed. No answer: stop, nothing is sent.
 2. **Prepare.** Send the feature's prepare command.
@@ -136,6 +136,6 @@ lines of the log (Settings › Diagnostics) answer these:
 - 8, in part: the band sends 20/6 with an app's package and fingerprint by itself. Opening an app from the phone was not tried.
 
 - 7: the app is gone from the next list, tried twice. Whether 20/3 itself is answered was not looked at.
-- 10: not tried with an app.
+- 10, with a watch face and by closing Freeband: `docs/WATCH-FACES.md` section 5.
 
 Still open: 2, 6 and 9.
