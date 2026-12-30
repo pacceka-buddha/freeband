@@ -48,6 +48,43 @@ struct MorningSummaryPolicy {
     }
 }
 
+/// When the low battery alert goes out (docs/STAY-CONNECTED.md section 4.2): once per discharge,
+/// for each band. The numbers are choices, not measured. What has been sent is kept in `store`,
+/// so it holds after a restart.
+struct LowBatteryAlerts {
+    static let limits = [10, 15, 20, 30]
+    static let defaultLimit = 20
+    /// Armed again this far above the limit.
+    static let recharge = 10
+
+    /// Holds the limit the alert of this discharge went out at; nothing while armed.
+    static func key(_ band: UUID) -> String { "lowBatteryAlerted.\(band.uuidString)" }
+
+    let store: UserDefaults
+    /// Bands whose notification iOS hasn't answered for yet.
+    private var sending: Set<UUID> = []
+
+    init(store: UserDefaults) { self.store = store }
+
+    /// A level just read from `band`; `limit` is nil while the alert is off. True: send the
+    /// notification, then call `finished`.
+    mutating func reading(_ band: UUID, level: Int, charging: Bool, limit: Int?) -> Bool {
+        let key = Self.key(band)
+        // Far enough above the limit that this same reading can't be due an alert.
+        if let at = store.object(forKey: key) as? Int, level >= max(at, limit ?? at) + Self.recharge {
+            store.removeObject(forKey: key)
+        }
+        guard let limit, store.object(forKey: key) == nil, !charging, level <= limit else { return false }
+        return sending.insert(band).inserted
+    }
+
+    /// Only an alert iOS accepted counts; otherwise the next reading tries again.
+    mutating func finished(_ band: UUID, limit: Int, accepted: Bool) {
+        sending.remove(band)
+        if accepted { store.set(limit, forKey: Self.key(band)) }
+    }
+}
+
 /// Keeps a background expiration handler from stopping a later, unrelated session.
 struct SessionPolicy {
     static func owns(_ token: Int, current: Int, busy: Bool) -> Bool {

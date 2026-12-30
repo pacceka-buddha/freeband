@@ -47,6 +47,7 @@ extension AppModel {
     /// anything else it sends, such as its request for weather. Each is a chance to sync before
     /// the user opens the app.
     func watchHeldSession() {
+        watchBattery()
         link.$holdState.removeDuplicates().filter { $0 == .connected }
             .sink { [weak self] _ in Task { await self?.backgroundSync("held session opened") } }
             .store(in: &watchers)
