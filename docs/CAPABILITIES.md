@@ -474,6 +474,8 @@ Kaynaklar: Gadgetbridge `02d33e3` (yukarıdaki `d4bd8367`'den yeni; satır numar
 
 [ÖLÇÜM, `M2345B1`, 3.1.35, build 269, 2026-12-31]: yüksek nabız sınırı 120'den 130'a, sonra yine 120'ye alındı. Her yazmadan sonra bant baştan okundu: yalnız bu sınır değişmişti, ekrandaki öteki ayarlar aynıydı. Bandın yeniden başlatılmasından sonra da aynı kaldılar. 1: `8/10` cevabında 3, 4, 5, 7, 8, 10 ve 11 var, 6 ve 9 yok; 10 = 2 (kapalı), 11 = 1 (açık). `8/8` cevabında 4 var, içi `{1 = 0, 2 = 0}` (kapalı). 3 ve 4 hâlâ açık.
 
+[ÖLÇÜM, aynı bant, build 283, aynı gün]: 2 öteki iki sınırda da doğru. Düşük nabız 40'tan 45'e, düşük kan oksijeni kapalıdan 80'e alındı, sonra ikisi de geri alındı. Bant `8/11` ve `8/9`'a her seferinde `status 0` döndü, sonraki okumada yalnız yazılan alan değişmişti (nabız 8 = `{1 = 1, 2 = 45}`, SpO2 4 = `{1 = 1, 2 = 80}`). SpO2 uyarısı kapatılınca bant sınırı yeniden 0 bildirdi. Sonunda üç cevap da (`8/8`, `8/10`, `8/14`) baştakiyle bayt bayt aynıydı.
+
 ### 9.3 Stres
 
 - **Mesaj:** GET `Command{8,14}`, SET `Command{8,15}` → `Command.health(10).stress(10).{allDayTracking 1, relaxReminder 2{enabled 1, unknown2 2 = 0}}` [KOD] `P/xiaomi/wear_fitness.proto:123-136`, `X/services/XiaomiHealthService.java:711-741`.
