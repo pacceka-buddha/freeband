@@ -35,6 +35,8 @@ final class BandLink: NSObject, ObservableObject {
     /// `hold` is the held session; it starts only through `hold(_:)`.
     enum Purpose: Equatable {
         case check, appCheck, sync, live, send([Data]), notification(Data), hold, tap(TrialFace, ScoreSnapshot? = nil), liveSample(LiveSample)
+        /// Puts a file on the band (docs/BAND-APPS.md section 3).
+        case install(BandInstall)
         /// Asks the band how it would pair (docs/BIND.md step 1) and stops there.
         case bindProbe
         /// Asks the band something, and changes it when there is a change to make.
@@ -53,9 +55,12 @@ final class BandLink: NSObject, ObservableObject {
             }
         }
 
+        /// A file goes to the band: data packets, acknowledgements and NACKs belong to `transfer`.
         var isInstall: Bool {
-            if case .tap = self { return true }
-            return false
+            switch self {
+            case .tap, .install: return true
+            default: return false
+            }
         }
 
         var isSampling: Bool {
@@ -73,6 +78,7 @@ final class BandLink: NSObject, ObservableObject {
             case .notification: return "message"
             case .hold: return "hold"
             case .tap(let face, _): return face.title
+            case .install(let install): return install.label
             case .liveSample: return "Live sample"
             case .bindProbe: return "bind probe"
             case .exchange(let exchange): return exchange.label
@@ -289,7 +295,12 @@ final class BandLink: NSObject, ObservableObject {
     private var receipt = MessageReceipt()
     private var lastSample: LiveSample?
     private var lastSentAt: TimeInterval = 0
-    private var tapTransfer: TapTransfer?
+    /// The file on its way: a TapTransfer or a BandInstall.
+    private var transfer: BandTransfer?
+    /// The stage of a BandInstall that the log and the watchdog last saw.
+    private var installStage: BandInstall.Stage?
+    /// Goes up with every new wait for the transfer, so an older one does nothing.
+    private var transferTurn = 0
 
     private var central: CBCentralManager!
     private var target: BandTarget?
@@ -533,7 +544,7 @@ final class BandLink: NSObject, ObservableObject {
     func stop() {
         guard active, !purpose.isQuiet else { return }
         if purpose == .appCheck { appCheck.stop("cancelled") }
-        if purpose.isInstall { endTap("Stop") }
+        if purpose.isInstall { endTransfer("Stop") }
         note("stopped by user")
         finish()
     }
@@ -783,12 +794,21 @@ final class BandLink: NSObject, ObservableObject {
             let lastVersion = max(0, UserDefaults.standard.integer(forKey: Self.scoreVersionKey))
             guard transport == .v2, keys != nil,
                   let url = Bundle.main.url(forResource: face.rawValue, withExtension: "face"),
-                  let data = try? Data(contentsOf: url), let transfer = TapTransfer(data, selected: face, scores: scores, lastScoreVersion: UInt64(lastVersion))
-            else { endTap("BLE V2 / .face"); return }
-            tapTransfer = transfer
+                  let data = try? Data(contentsOf: url), let tap = TapTransfer(data, selected: face, scores: scores, lastScoreVersion: UInt64(lastVersion))
+            else { endTransfer("BLE V2 / .face"); return }
+            transfer = tap
             sendCommand(MiAuth.systemGet(2), encrypted: true)
-            serviceTap()
-            watchTap()
+            serviceTransfer()
+            watchTransfer()
+            return
+        }
+        if case .install(let install) = purpose {
+            stage = .reading
+            guard transport == .v2, keys != nil else { endTransfer("BLE V2"); return }
+            transfer = install
+            installStage = nil
+            sendTransferCommand(install.start())
+            serviceTransfer()
             return
         }
         sendCommand(MiAuth.clockCommand(is24Hour: MiAuth.phoneUses24Hour), encrypted: true)
@@ -883,8 +903,9 @@ final class BandLink: NSObject, ObservableObject {
         case .send(let command):
             note("→ \(exchange.label) \(BandLogText.text(command))")
             sendCommand(command, encrypted: true)
-            later(Self.answerLimit) { [weak self] in
-                self?.note("← \(exchange.label): no answer in \(Int(Self.answerLimit)) s")
+            let limit = exchange.replyLimit ?? Self.answerLimit
+            later(limit) { [weak self] in
+                self?.note("← \(exchange.label): no answer in \(Int(limit)) s")
                 return exchange.timedOut()
             }
         case .pause(let seconds):
@@ -1049,16 +1070,16 @@ final class BandLink: NSObject, ObservableObject {
             }
         }
         if type == 10 { return }
-        if purpose.isInstall, authed, type == 4 || type == 22 || (type == 2 && subtype == 2) {
-            guard let transfer = tapTransfer, !finishing else { return }
-            note("Tap ← \(type)/\(subtype)")
+        if purpose.isInstall, authed, let transfer, transfer.handles(command) {
+            guard !finishing else { return }
+            noteTransfer(command, type: type, subtype: subtype)
             if let next = transfer.accept(command) {
-                if transfer.step == .preparing, let version = transfer.scoreVersion {
+                if let tap = transfer as? TapTransfer, tap.step == .preparing, let version = tap.scoreVersion {
                     UserDefaults.standard.set(Int(version), forKey: Self.scoreVersionKey)
                 }
-                sendCommand(next, encrypted: true)
+                sendTransferCommand(next)
             }
-            serviceTap()
+            serviceTransfer()
             return
         }
         switch (type, subtype) {
@@ -1377,6 +1398,7 @@ final class BandLink: NSObject, ObservableObject {
             self.note("result: \(outcome.label)")
             self.lastOutcome = outcome
             if case .exchange(let exchange) = self.purpose { exchange.close() }
+            if case .install(let install) = self.purpose { install.close() }
             if let id = self.target?.id { self.onFinish?(id, outcome) }
             guard self.run == thisRun else { return }
             if keep, self.holdTarget != nil {
@@ -1404,9 +1426,14 @@ final class BandLink: NSObject, ObservableObject {
             return .partial(String(localized: "Sent without confirmation. Check the band before retrying."))
         }
         if case .exchange(let exchange) = purpose, !exchange.answeredAll { return .partial(LinkError.timeout.message) }
+        if case .install(let install) = purpose {
+            // What went wrong is the screen's to say (BandInstall.Report).
+            let ended = install.isOver && install.report.stop == nil
+            return ended ? .complete : .partial(String(localized: "The install didn't finish."))
+        }
         if purpose == .appCheck, let error = appCheck.error { return .partial(error) }
         if purpose.isSampling, case .stopped(let reason) = sampleState { return .partial(reason) }
-        if purpose.isInstall {
+        if case .tap = purpose {
             switch tapStatus {
             case .installed, .present: return .complete
             case .stopped(let error): return .partial(error)
@@ -1429,7 +1456,7 @@ final class BandLink: NSObject, ObservableObject {
         guard active else { return }
         if purpose == .appCheck { appCheck.stop(error.code) }
         if purpose.isSampling { sampleState = .stopped(error.message) }
-        if purpose.isInstall, tapStatus?.terminal != true { tapStatus = .stopped(error.message) }
+        if case .tap = purpose, tapStatus?.terminal != true { tapStatus = .stopped(error.message) }
         note("error: \(error.code)")
         if purpose == .hold {
             holdFailed(error)
@@ -1450,6 +1477,7 @@ final class BandLink: NSObject, ObservableObject {
         stage = .failed(error.message)
         lastOutcome = .failed(error)
         if case .exchange(let exchange) = purpose { exchange.close() }
+        if case .install(let install) = purpose { install.close() }
         if let id = target?.id { onFinish?(id, .failed(error)) }
         resumeHold()
     }
@@ -1457,7 +1485,7 @@ final class BandLink: NSObject, ObservableObject {
     /// Hands the channel back to Mi Fitness.
     private func release() {
         dropWeather()
-        tapTransfer = nil
+        transfer = nil
         if case .tap(.scores, _) = purpose { purpose = .tap(.scores) }
         if case .notification = purpose { purpose = .notification(Data()) }
         sampleCity = nil
@@ -1517,25 +1545,55 @@ final class BandLink: NSObject, ObservableObject {
         finish()
     }
 
-    // MARK: Freeband Tap. Keep the same connection and sequence space as auth.
-    private func endTap(_ reason: String) {
+    // MARK: files to the band. Keep the same connection and sequence space as auth.
+
+    private func endTransfer(_ reason: String) {
         guard active, !finishing, purpose.isInstall else { return }
-        if tapStatus?.terminal != true { tapStatus = .stopped(reason) }
-        note("Tap stopped: " + reason)
+        if case .tap = purpose {
+            if tapStatus?.terminal != true { tapStatus = .stopped(reason) }
+            note("Tap stopped: " + reason)
+        } else {
+            note("install stopped: " + reason)
+        }
         finish()
     }
 
-    private func serviceTap() {
-        guard active, !finishing, let transfer = tapTransfer else { return }
-        if tapStatus != transfer.step {
-            tapStatus = transfer.step
-            switch transfer.step {
+    private func sendTransferCommand(_ command: Data) {
+        if case .install(let install) = purpose { note("→ \(install.label) \(BandLogText.text(command))") }
+        sendCommand(command, encrypted: true)
+    }
+
+    private func noteTransfer(_ command: PBMessage, type: UInt64, subtype: UInt64) {
+        guard case .install(let install) = purpose else {
+            note("Tap ← \(type)/\(subtype)")
+            return
+        }
+        if let lines = install.summary(command) {
+            for line in lines { note("← \(install.label): \(line)") }
+        } else {
+            note("← \(install.label) \(BandLogText.text(lastCommandBody))")
+        }
+    }
+
+    private func serviceTransfer() {
+        guard active, !finishing, let transfer else { return }
+        if let tap = transfer as? TapTransfer, tapStatus != tap.step {
+            tapStatus = tap.step
+            switch tap.step {
             case .uploading(let percent):
-                if percent == 0 { note("Tap: \(transfer.total) parts of \(transfer.slice) bytes") }
-            default: note("Tap: \(transfer.step)")
+                if percent == 0 { note("Tap: \(tap.total) parts of \(tap.slice) bytes") }
+            default: note("Tap: \(tap.step)")
             }
         }
-        if transfer.step.terminal { finish(); return }
+        if let install = transfer as? BandInstall, installStage != install.stage {
+            installStage = install.stage
+            let parts = install.stage == .uploading ? ", \(install.total) parts of \(install.slice) bytes" : ""
+            note("\(install.label): \(install.stage)\(parts)")
+            if let stop = install.report.stop { note("\(install.label): stopped, \(stop)") }
+            // Each stage has its own time limit, counted from here.
+            if !transfer.isOver { watchTransfer() }
+        }
+        if transfer.isOver { finish(); return }
         while let payload = transfer.next(seq: seq) {
             let frame = MiFrame.encode(kind: MiFrame.kindData, seq: seq, payload: payload)
             sentFrames[seq] = frame
@@ -1544,34 +1602,36 @@ final class BandLink: NSObject, ObservableObject {
         }
     }
 
-    private func resendTap(_ serials: [UInt8]) {
+    private func resend(_ serials: [UInt8]) {
         for id in serials {
-            guard let frame = sentFrames[id] else { endTap("Missing frame"); return }
+            guard let frame = sentFrames[id] else { endTransfer("Missing frame"); return }
             send(frame)
         }
-        serviceTap()
+        serviceTransfer()
     }
 
-    private func watchTap() {
-        guard active, !finishing, let transfer = tapTransfer else { return }
+    private func watchTransfer() {
+        guard active, !finishing, let transfer else { return }
+        transferTurn += 1
+        let turn = transferTurn
         let revision = transfer.revision
-        let wait: TimeInterval
-        switch transfer.step {
-        case .uploading: wait = 6
-        case .confirming: wait = 35
-        default: wait = 15
-        }
-        after(wait, run) { [weak self] in
-            guard let self, self.active, !self.finishing, let current = self.tapTransfer else { return }
+        after(transfer.patience, run) { [weak self] in
+            guard let self, self.active, !self.finishing, self.transferTurn == turn,
+                  let current = self.transfer else { return }
             if current.revision == revision {
-                guard case .uploading = current.step else {
-                    self.endTap("Timeout · \(current.step)")
-                    return
+                if current.isUploading {
+                    if let tap = current as? TapTransfer {
+                        self.note("Tap: retry after part \(tap.confirmed)")
+                    } else {
+                        self.note("\(self.purpose.label): retry")
+                    }
+                    self.resend(current.retry(from: nil))
+                } else {
+                    if let command = current.timedOut() { self.sendTransferCommand(command) }
+                    self.serviceTransfer()
                 }
-                self.note("Tap: retry after part \(current.confirmed)")
-                self.resendTap(current.retry())
             }
-            self.watchTap()
+            if self.transferTurn == turn { self.watchTransfer() }
         }
     }
 
@@ -1626,13 +1686,13 @@ final class BandLink: NSObject, ObservableObject {
                 if purpose.isSampling, !finishing, packet.seq == sampleSeq, case .sent(let sample) = sampleState {
                     sampleState = .delivered(sample)
                 }
-                if let transfer = tapTransfer, !finishing {
+                if let transfer, !finishing {
                     transfer.acknowledge(packet.seq)
-                    serviceTap()
+                    serviceTransfer()
                 }
             case MiFrame.kindNack:
-                if let transfer = tapTransfer, transfer.total > 0 {
-                    if !finishing { resendTap(transfer.retry(from: packet.seq)) }
+                if let transfer, transfer.hasParts {
+                    if !finishing { resend(transfer.retry(from: packet.seq)) }
                     continue
                 }
                 // The NACK carries the seq the device expects next: resend what was sent from there

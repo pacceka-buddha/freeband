@@ -130,6 +130,12 @@ private struct BandPage: View {
                         }
                         .buttonStyle(.fbRow)
                     }
+                    if band.supportsApps {
+                        NavigationLink(value: Route.apps(band.id)) {
+                            ListRow(title: String(localized: "Apps"), systemImage: "square.grid.2x2")
+                        }
+                        .buttonStyle(.fbRow)
+                    }
                     if band.supportsWeather { WeatherRow(bandID: band.id, weather: model.weather) }
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),

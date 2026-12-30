@@ -1,6 +1,5 @@
 import Foundation
 import CryptoKit
-import zlib
 
 enum TrialFace: String {
     case tap = "FreebandTap", live = "FreebandLive", scores = "FreebandScores"
@@ -68,7 +67,7 @@ struct ScoreSnapshot: Equatable {
 
 /// One of three pinned faces. See docs/FREEBAND-TAP.md and docs/FREEBAND-SCORES.md.
 /// No file picker, firmware upload, automatic face deletion or credential export.
-final class TapTransfer {
+final class TapTransfer: BandTransfer {
     enum Step: Equatable {
         case connecting, checking, listing, preparing, negotiating, uploading(Int), confirming
         case installed, present, stopped(String)
@@ -83,18 +82,16 @@ final class TapTransfer {
     private(set) var step = Step.checking
     private(set) var revision = 0
     private var file: Data
-    private var md5: Data
     private let lastScoreVersion: UInt64
     private(set) var scoreVersion: UInt64?
     private var hint: UInt64 = 0
-    private var bytes = Data()
-    private(set) var slice = 0
-    private(set) var total = 0
-    private(set) var sent = 0
-    private(set) var confirmed = 0
-    private var awaiting = [UInt8]()
-    private var retries = 0
-    static let window = 4
+    /// There from the start, so that the band's cancel for this file counts at any step. Made again
+    /// when the file changes (the score face's version).
+    private var upload: FileUpload
+    var slice: Int { upload.slice }
+    var total: Int { upload.total }
+    var sent: Int { upload.sent }
+    var confirmed: Int { upload.confirmed }
 
     let selected: TrialFace
 
@@ -112,7 +109,12 @@ final class TapTransfer {
             guard scores == nil else { return nil }
             self.file = file
         }
-        md5 = Data(Insecure.MD5.hash(data: self.file)) // Xiaomi's file identifier
+        upload = Self.upload(self.file)
+    }
+
+    /// The built-in faces keep the part size they were tried with when the band names none.
+    private static func upload(_ file: Data) -> FileUpload {
+        FileUpload(type: 16, file: file, fallbackSlice: 4096)
     }
 
     private func move(_ state: Step) {
@@ -134,13 +136,12 @@ final class TapTransfer {
         guard !step.terminal, let type = message.varints[1] else { return nil }
         let sub = message.varints[2] ?? 0
         let face = message.message(6)
-        let mass = message.message(24)
         if (type == 4 || type == 22), let status = message.varints[100], status != 0 {
             stop("CMD \(type)/\(sub) · \(status)")
             return nil
         }
-        if type == 22, sub == 1, let control = mass?.message(3), control.blobs[3] == md5 {
-            stop("22/1 · \(control.varints[1] ?? 0)")
+        if sub == 1, let op = upload.interruption(message) {
+            stop("22/1 · \(op)")
             return nil
         }
         if type == 4, sub == 5, let result = face?.message(7), result.blobs[1] == Data(selected.id.utf8) {
@@ -184,7 +185,7 @@ final class TapTransfer {
                 let version = high + 1
                 withUnsafeBytes(of: UInt32(version).littleEndian) { file.replaceSubrange(4..<8, with: $0) }
                 scoreVersion = version
-                md5 = Data(Insecure.MD5.hash(data: file))
+                upload = Self.upload(file)
             }
             var info = PBWriter()
             info.string(1,selected.id)
@@ -205,70 +206,60 @@ final class TapTransfer {
             }
             guard let code = reply?.varints[2] ?? face?.varints[5] else { stop("4/4"); return nil }
             guard code == 0 else { stop("4/4 · \(code)"); return nil }
-            var prepare = PBWriter()
-            prepare.varint(1,16)
-            prepare.bytes(2,md5)
-            prepare.varint(3,UInt64(file.count))
-            var payload = PBWriter()
-            payload.message(1,prepare)
             move(.negotiating)
-            return command(22,0,24,payload)
+            return upload.request
         case (.negotiating,22,0):
-            guard let ack = mass?.message(2), let status = ack.varints[2] else { stop("22/0"); return nil }
-            guard status == 0 else { stop("22/0 · \(status)"); return nil }
-            guard ack.blobs[1] == md5, ack.varints[3,default:0] == 0, ack.varints[4,default:0] == 0 else {
-                stop("22/0 · ID / resume")
-                return nil
+            switch upload.begin(message, hint: hint) {
+            case .ready:
+                move(.uploading(0))
+            case .unreadable: stop("22/0")
+            case .refused(let status): stop("22/0 · \(status)")
+            case .wrongFile, .partlyThere: stop("22/0 · ID / resume")
+            case .badSlice: stop("22/0 · MTU")
             }
-            let limit = [ack.varints[5] ?? 0,hint,4096].first(where: { $0 != 0 })!
-            guard limit >= 32 && limit <= 64512 else { stop("22/0 · MTU"); return nil }
-            slice = Int(limit) - 6
-            bytes = Self.envelope(file)
-            total = (bytes.count + slice - 1) / slice
-            move(.uploading(0))
         default: break
         }
         return nil
     }
 
-    static func envelope(_ file: Data) -> Data {
-        var data = Data([0,16])
-        data.append(contentsOf: Insecure.MD5.hash(data: file))
-        withUnsafeBytes(of: UInt32(file.count).littleEndian) { data.append(contentsOf: $0) }
-        data.append(file)
-        let crc = data.withUnsafeBytes { crc32(0, $0.bindMemory(to: UInt8.self).baseAddress, uInt($0.count)) }
-        withUnsafeBytes(of: UInt32(truncatingIfNeeded: crc).littleEndian) { data.append(contentsOf: $0) }
-        return data
-    }
-
     func next(seq: UInt8) -> Data? {
-        guard case .uploading = step, sent < total, awaiting.count < Self.window else { return nil }
-        let start = sent * slice
-        sent += 1
-        var payload = Data([2,1])
-        for n in [total,sent] {
-            withUnsafeBytes(of: UInt16(n).littleEndian) { payload.append(contentsOf: $0) }
-        }
-        payload.append(bytes[start..<min(start + slice,bytes.count)])
-        awaiting.append(seq)
-        return payload
+        guard case .uploading = step else { return nil }
+        return upload.next(seq: seq)
     }
 
     func acknowledge(_ seq: UInt8) {
-        guard case .uploading = step, let i = awaiting.firstIndex(of: seq) else { return }
-        confirmed += i + 1
-        awaiting.removeFirst(i + 1)
-        retries = 0
-        move(confirmed == total ? .confirming : .uploading(confirmed * 100 / total))
+        guard case .uploading = step, upload.acknowledge(seq) else { return }
+        move(upload.complete ? .confirming : .uploading(upload.percent))
     }
 
     func retry(from seq: UInt8? = nil) -> [UInt8] {
-        guard case .uploading = step, !awaiting.isEmpty else { return [] }
-        let first = seq ?? awaiting[0]
-        guard let i = awaiting.firstIndex(of: first) else { return [] }
-        guard retries < 3 else { stop("ACK"); return [] }
-        retries += 1
-        revision += 1
-        return Array(awaiting[i...])
+        guard case .uploading = step else { return [] }
+        let again = upload.retry(from: seq)
+        guard let again else { stop("ACK"); return [] }
+        if !again.isEmpty { revision += 1 }
+        return again
+    }
+
+    // MARK: BandTransfer
+
+    var isOver: Bool { step.terminal }
+    var isUploading: Bool { if case .uploading = step { true } else { false } }
+    var hasParts: Bool { total > 0 }
+    var patience: TimeInterval {
+        switch step {
+        case .uploading: 6
+        case .confirming: 35
+        default: 15
+        }
+    }
+
+    func handles(_ message: PBMessage) -> Bool {
+        let type = message.varints[1]
+        return type == 4 || type == 22 || (type == 2 && message.varints[2] == 2)
+    }
+
+    func timedOut() -> Data? {
+        stop("Timeout · \(step)")
+        return nil
     }
 }

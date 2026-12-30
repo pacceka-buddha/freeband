@@ -1,10 +1,10 @@
-# Watch faces: list, switch, delete
+# Watch faces: list, switch, delete, install
 
-What Freeband sends to read the watch faces installed on a band, show another one and delete one, and what it does with the answers. Installing a face from a file is not part of this (`docs/CAPABILITIES.md` 13.1 and 13.2 have the notes for it).
+What Freeband sends to read the watch faces installed on a band, show another one, delete one and install one from a file (section 7), and what it does with the answers.
 
 Marks: `[CODE]` read in a source, `[REPORTED]` measured by another project on its own device, `[MEASURED]` seen on a device with Freeband, `[UNVERIFIED]` inferred or not tried yet.
 
-**State on 2026-12-25: nothing in this file has been tried on a band with Freeband's own page.** Section 5 is the list for the first run.
+**State:** listing and switching work on a Smart Band 9 (2026-12-25, 2026-12-29). Deleting and installing (section 7, written 2026-12-30) have not been tried on a band. Section 5 is the list for the first run.
 
 ## 1. Sources
 
@@ -14,6 +14,8 @@ Marks: `[CODE]` read in a source, `[REPORTED]` measured by another project on it
 | `PB` | AstroBox-NG-Module-Pb at `03a9201`, `protos/xiaomi/` |
 | `CORE` | AstroBox-NG-Module-Core at `23573b9`, `src/device/xiaomi/` |
 | `B9` | band9-rust-ios at `bffccde`. It has no license, so only facts were taken from it |
+
+In section 7, `GB` paths without a folder are under `app/src/main/java/nodomain/freeyourgadget/gadgetbridge/devices/xiaomi/`, and `CORE` paths under `src/device/xiaomi/`.
 
 `B9` runs on a Smart Band 9 Ceramic (`miwear.watch.n66tc`) over the same BLE V2 channel as Freeband (`README.md:26`).
 
@@ -100,8 +102,92 @@ The log (Settings › Diagnostics › Share log) has every answer: the list as o
 - [ ] The answer to 4/2, and that the face is gone from the band's own list too.
 - [ ] A switch with the band out of reach halfway ends as "don't know", not as done.
 
+For installing (section 7), none tried yet:
+
+- [ ] The answer to 4/4 on a Band 9: field 6.9 with an id and a part size, or the bare code in 6.5. Does the upload's answer name a part size too?
+- [ ] A face made for the Band 9 installs: the verdict (4/5) comes, with which code, and the new list has the face.
+- [ ] Whether the band shows the new face by itself, or only after a tap.
+- [ ] Whether the new face has `can be deleted`, and deleting it works.
+- [ ] Width and height of the preview picture in that file (the log line `watch face file:` has them), and whether its shape is the screen's. A genuine Band 9 face refused by the shape check means the check is wrong.
+- [ ] The same file again: which code does 4/4 give (2 already there, or 5 downgrade)?
+- [ ] A face made for another model that Freeband lets through (a Band 8 face has the same screen): what the band answers. Only with a face the user chose and accepts the risk for.
+- [ ] Bluetooth off halfway: the page says the face isn't installed, the list is marked as old, the band still works, and the same file can be installed again (code 0 to 4/4, and 0 as the resume position).
+- [ ] How long a face of a given size takes.
+
 `[MEASURED]` again on 2026-12-29 (build 223): the page listed 4 faces; a face chosen on the band showed on the page; the first face was set again from the phone. With Bluetooth off the page says so, greys the list and claims no change, and it works again once Bluetooth is back. Turning Bluetooth off right after a tap did not catch a switch halfway: it had finished.
 
 ## 6. Tests
 
 `ios/tests/protocol` covers the commands, the list, the answers, the rules and whole conversations with made-up faces: a switch and a delete that work, one the band refuses, one it doesn't answer, one it says yes to without doing it, a lost connection, and the cases where nothing may be sent. `check_vectors.py` builds the expected bytes itself.
+
+## 7. Installing a face from a file
+
+Offered for the Smart Band 9 only, like the rest of the page. The user picks a `.bin` or `.mwz` file in Files. Freeband ships no third-party face and downloads none. No firmware is ever sent: the upload type is fixed to 16.
+
+### 7.1 The conversation
+
+The same as for an app (`docs/BAND-APPS.md` section 3, `BandInstall.swift`), with these messages. The upload itself is `docs/BAND-APPS.md` section 2, with type 16.
+
+| Step | Message | Source |
+|---|---|---|
+| 1. list | 4/0 (section 2) | |
+| 2. ask | 4/4, field 6.6 {1 id (string), 2 size in bytes, 3 version} | `PB wear_watch_face.proto:114-127`, `CORE components/install.rs:616-640`; `GB XiaomiWatchfaceService.java:201-215` sends id and size only |
+| 3. answer | 4/4, field 6.9 {1 id, 2 code, 3 compression, 4 part size}, or the bare code in 6.5 | `PB wear_watch_face.proto:28, 32, 129-134`, `CORE components/install.rs:62-73` |
+| 4. upload | 22/0, then the file in parts, type 16 | `CAPABILITIES.md` 13.1 |
+| 5. verdict | 4/5, field 6.7 {1 id, 2 code} | `PB wear_watch_face.proto:136-149` |
+| 6. list | 4/0 again | |
+
+- The version is the file's own, bytes 4 to 7 (7.2). `CORE resutils.rs:215-240` says the band compares it with the version of an installed face of the same id and lets only a higher one replace it (read there from a band's firmware, not from a Band 9). [UNVERIFIED]
+- Code in the answer to 4/4: 0 go on, 1 busy, 2 already there, 3 no room, 4 battery low, 5 older than what is installed, 6 not supported, 7 too many, 8 network, 255 failed. [CODE] `PB wear_common.proto:17-28`. 2 is also "already installed" in `GB wear_watch_face.proto:14`.
+- Code in the verdict: 0 verification failed, 1 installation failed, 2 success, 3 in use. 2 and 3 are success. [CODE] `PB wear_watch_face.proto:138-143`, `CORE components/install.rs:536-545`
+- `GB` waits for no verdict: it switches to the face when the upload ends (`XiaomiWatchfaceService.java:242-263`). Freeband doesn't: the end of the upload means nothing by itself, and it switches nothing.
+- Freeband goes on only when the reply names this id and asks for no compression.
+
+What the page says afterwards:
+
+- "Installed" needs the verdict 2 or 3 and the face in the new list. A verdict without a readable list is said as such. Without a verdict (none in 120 seconds) the face must be in the new list and not in the old one.
+- After anything but "installed", the list on the page is marked as old until it is read again.
+
+### 7.2 The file
+
+A `.bin` face. All numbers little-endian.
+
+| Offset | Size | What | Source |
+|---|---|---|---|
+| 0 | 4 | `5A A5 34 12` | `CORE resutils.rs:212-213`; `GB XiaomiFWHelper.java:389` checks the first two |
+| 4 | 4 | version | `CORE resutils.rs:214-240` |
+| `0x20` | 4 | where the preview picture starts; 0 is none | `GB XiaomiFWHelper.java:350-367` |
+| `0x28` | to a NUL | id: decimal digits | `GB XiaomiFWHelper.java:394-404` |
+| `0x68` | to a NUL | name, or `FF FF FF FF` for a name per language | `GB XiaomiFWHelper.java:406-427` |
+| `0x74`, `0x78` | 4, 4 | with `FF FF FF FF`: offset and size of the table of names | `GB XiaomiFWHelper.java:410-411` |
+
+- The table of names: a u64 with one bit per language, then a u32 length for every set bit, lowest first, then the names in the same order. Bit 0 is `en_US`, bit 12 `tr_TR`. [CODE] `GB XiaomiFWHelper.java:57-89, 248-297`. Freeband takes the phone's language if it is one of these two and present, else English, else the first. The name is only for the screen.
+- The preview picture's header: u8 pixel format, u8 compression, u16 unused, u16 width, u16 height, u32 length, then the pixels. [CODE] `GB XiaomiFWHelper.java:309-316, 430-435`
+- `CORE` looks for the id as the longest run of letters and digits in the 24 bytes from 34 (`resutils.rs:83-95`, `config.rs:84-85`), which covers `0x28`. Freeband reads `0x28` as `GB` does.
+- The three faces in `ios/Freeband/Resources` (made for the Band 10 Pro) match: `5A A5 34 12`, version 0, the id at `0x28`, the name at `0x68`, and a preview of 336 × 480, that band's screen. [CODE]
+- Another format starts with `00 00 06 07 00 02 00 01` and has no id where the above has it (`GB XiaomiFWHelper.java:55, 442-461`). Freeband refuses it.
+
+A `.mwz` package is a zip with the `.bin` the band gets inside it. Freeband takes the only `.bin` in the root, or the only one anywhere when the root has none, and refuses a package with several, or with an encrypted one. Nothing else in the package is read. [CODE] `CORE resutils.rs:185-210` (which takes the first of several)
+
+### 7.3 Made for another model?
+
+**Nothing in the file is known to name a model.** No source reads one, and none was found in Freeband's own three faces.
+
+What the file does have is the preview picture's size. `GB` refuses a face whose preview doesn't have the shape of the band's screen: not larger than the screen, and width to height within 2 % of the screen's, unless it is a preview size it knows for that model (it knows none for the Band 9). [CODE] `GB XiaomiInstallHandler.java:110-137, 159-167`, `watches/MiBand9Coordinator.java:57-60` (192 × 490)
+
+Freeband does the same and no more:
+
+| Preview | Freeband |
+|---|---|
+| wider than 192, taller than 490, or another shape | refuses the file; nothing is sent |
+| the screen's shape | sends it after a confirmation that says the file names no model |
+| none | sends it after a confirmation that says Freeband can't tell the screen |
+
+This refuses faces for the Band 9 Pro and Band 10 Pro (336 × 480), Band 9 Active (172 × 320) and Band 10 (212 × 520, 4 % off). **It can't tell a Band 8 face from a Band 9 face**: both screens are 192 × 490 (`watches/MiBand8Coordinator.java:61-62`). For those, and for a file without a preview, only the band's own refusal is left, and how it refuses a foreign face is not known. [UNVERIFIED]
+
+### 7.4 Limits and screen
+
+- Files over 16 MB are not read. The limit is Freeband's own.
+- The screen stays awake during an install, and the page asks to keep Freeband open and the band close.
+- A stopped upload is not resumed. If the band says it still holds part of the file, Freeband asks to restart the band.
+

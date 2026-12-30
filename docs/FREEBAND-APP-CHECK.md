@@ -30,7 +30,7 @@ The independent Freeband Mini counter uses the [Xiaomi Vela toolkit](https://iot
 
 This determines what this paired iPhone and firmware answered over BLE V2. It cannot prove whether a runtime exists in the firmware or whether a different transport or version behaves identically. The surviving Tap face and the lifetime of a registered native menu app are separate. The bundled Tap face still matches the earlier tested binary including all 23 resources. Re-adding the menu app from that surviving face after reboot has not been checked on the wrist.
 
-Run from ios/tests/appcheck with `swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/TapTransfer.swift ../../Freeband/Band/AppSupportCheck.swift main.swift -o /tmp/freeband-app-check && /tmp/freeband-app-check | python3 check.py`.
+Run from ios/tests/appcheck with `swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/FileUpload.swift ../../Freeband/Band/TapTransfer.swift ../../Freeband/Band/AppSupportCheck.swift main.swift -o /tmp/freeband-app-check && /tmp/freeband-app-check | python3 check.py`.
 
 ## Tap before and after a restart
 
