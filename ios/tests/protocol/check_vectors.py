@@ -434,6 +434,70 @@ want.update({
     "alarm_run_reread_silent": [A_ASK, A_DELETE, "pause 1", A_ASK, "finish", "drop", "nil: unknown, accepted"],
     "alarm_run_reread_bad": changed(A_DELETE, "nil: unknown, accepted"),
 })
+# Do Not Disturb (docs/DO-NOT-DISTURB.md): read 2/22, change 2/23, in system(4).timing_setting(11).
+# `more`: seconds in the times and a field 9 and a field 10 in the setting.
+def qtime(h, m, more=False): return f_varint(1, h) + f_varint(2, m) + (f_varint(3, 30) if more else b"")
+def qbody(mode, start=None, end=None, days=None, stamp=None, more=False):
+    s = f_varint(1, mode)
+    if start is not None: s += f_bytes(2, qtime(*start, more=more))
+    if end is not None: s += f_bytes(3, qtime(*end, more=more))
+    if days is not None: s += f_varint(4, days)
+    if stamp is not None: s += f_varint(5, stamp)
+    return s + (f_varint(9, 300) + f_bytes(10, b"Gece") if more else b"")
+def qset(body): return (f_varint(1, 2) + f_varint(2, 23) + f_bytes(4, f_bytes(11, body))).hex()
+def qfull(mode, start=(22, 0), end=(7, 0)): return qset(qbody(mode, start, end, 31, 1_790_000_000, True))
+Q_ASK = "08021016"
+Q_OFF, Q_ON, Q_SMART, Q_NIGHT, Q_LATER = qfull(2), qfull(0), qfull(3), qfull(1), qfull(1, (23, 30), (0, 15))
+def said(mode, times=" from 22:0 to 7:0", days=" days 31"): return mode + times + days
+NIGHT_SAID, OFF_SAID, LATER_SAID = said("scheduled"), said("off"), said("scheduled", " from 23:30 to 0:15")
+def qchanged(cmd, end): return [Q_ASK, cmd, "pause 1", Q_ASK, "finish", "keep", end]
+want.update({
+    "dnd_read_cmd": Q_ASK,
+    # the first is the bytes written out in the notes, the second the shortest change there is
+    "dnd_cmd_plain": ["0802101722105a0e08011204081610001a0408071000", "0802101722105a0e08021204081610001a0408071000"],
+    "dnd_cmd_modes": [Q_OFF, Q_ON, Q_SMART],
+    "dnd_cmd_times": [Q_LATER, qfull(1, (0, 0), (12, 5))],
+    "dnd_cmd_added": qset(f_varint(1, 1) + f_varint(4, 96) + f_bytes(2, qtime(23, 30)) + f_bytes(3, qtime(0, 15))),
+    "dnd_cmd_end_only": qfull(1, (22, 0), (6, 30)),
+    "dnd_cmd_unreadable": ["nil"] * 3,
+    "dnd_parsed": ["on", "off", "smart", NIGHT_SAID, OFF_SAID, LATER_SAID, "off days 96", "off from 22:0",
+                   "scheduled from 0:0 to 23:59", "on"],
+    "dnd_bad": ["nil"] * 26,
+    "dnd_answers": ["accepted", "refused 3", "unclear", "none", "accepted", "unclear"],
+    "dnd_run_read": [Q_ASK, "finish", "keep", NIGHT_SAID + ": done"],
+    "dnd_run_read_bad": [Q_ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "dnd_run_read_silent": [Q_ASK, "finish", "drop", "nil: failed, silent"],
+    "dnd_run_read_refused": [Q_ASK, "finish", "keep", "nil: failed, refused 1"],
+    "dnd_run_off": qchanged(Q_OFF, OFF_SAID + ": done"),
+    "dnd_run_on": qchanged(Q_ON, said("on") + ": done"),
+    "dnd_run_smart": qchanged(Q_SMART, said("smart") + ": done"),
+    "dnd_run_schedule": qchanged(Q_NIGHT, NIGHT_SAID + ": done"),
+    "dnd_run_midnight": qchanged(Q_LATER, LATER_SAID + ": done"),
+    "dnd_run_new_times": qchanged(Q_LATER, LATER_SAID + ": done"),
+    "dnd_run_news": [Q_ASK, "-", Q_OFF, "-", "pause 1", "-", Q_ASK, "-", "finish", "keep", OFF_SAID + ": done"],
+    "dnd_run_news_only": [Q_ASK, Q_OFF, "-", Q_ASK, "finish", "keep", OFF_SAID + ": done"],
+    "dnd_run_refused": qchanged(Q_OFF, NIGHT_SAID + ": unchanged, refused 3"),
+    "dnd_run_bare": qchanged(Q_OFF, NIGHT_SAID + ": unchanged, unclear"),
+    "dnd_run_silent": [Q_ASK, Q_OFF, Q_ASK, "finish", "keep", NIGHT_SAID + ": unchanged, silent"],
+    "dnd_run_silent_done": [Q_ASK, Q_OFF, Q_ASK, "finish", "keep", OFF_SAID + ": done"],
+    "dnd_run_other_mode": qchanged(Q_OFF, said("on") + ": different"),
+    "dnd_run_other_time": qchanged(Q_LATER, said("scheduled", " from 23:30 to 1:15") + ": different"),
+    "dnd_run_old_time": qchanged(Q_LATER, NIGHT_SAID + ": different"),
+    "dnd_run_times_gone": qchanged(Q_OFF, "off: done"),
+    "dnd_run_already": [Q_ASK, "finish", "keep", OFF_SAID + ": done"],
+    "dnd_run_changed_mode": [Q_ASK, "finish", "keep", OFF_SAID + ": not sent, changed"],
+    "dnd_run_changed_time": [Q_ASK, "finish", "keep", LATER_SAID + ": not sent, changed"],
+    "dnd_run_never_seen": [Q_ASK, "finish", "keep", NIGHT_SAID + ": not sent, changed"],
+    "dnd_run_unreadable": [Q_ASK, "finish", "keep", "nil: not sent, unreadable"],
+    "dnd_run_other_days": qchanged(qset(qbody(2, (22, 0), (7, 0), 1)), "off: done"),
+    "dnd_run_other_type": [Q_ASK, "-", Q_OFF, "-", "pause 1", Q_ASK, "-", "finish", "keep", OFF_SAID + ": done"],
+    "dnd_run_lost_before": [Q_ASK, "drop", "nil: failed, interrupted"],
+    "dnd_run_lost_sent": [Q_ASK, Q_OFF, "drop", "nil: unknown, none"],
+    "dnd_run_lost_answered": [Q_ASK, Q_OFF, "pause 1", "drop", "nil: unknown, accepted"],
+    "dnd_run_reread_silent": [Q_ASK, Q_OFF, "pause 1", Q_ASK, "finish", "drop", "nil: unknown, accepted"],
+    "dnd_run_reread_bad": qchanged(Q_OFF, "nil: unknown, accepted"),
+    "dnd_run_reread_refused": qchanged(Q_OFF, "nil: unknown, accepted"),
+})
 # Weather (docs/WEATHER.md 2 and 3): type 10, payload in field 12. Highest first, sint32, °C, "+00:00" for UTC.
 # The input is written again here: noon is 2026-12-25 11:07:59 UTC, nine days from the 24th on.
 from datetime import datetime, timedelta, timezone

@@ -66,6 +66,14 @@ struct BandOptionsView: View {
                             accessory: .toggle(Binding(get: { shareLocation }, set: { model.setShareLocation($0) })),
                             showsDivider: false)
                 }
+                group(String(localized: "On the band")) {
+                    NavigationLink(value: Route.doNotDisturb(bandID)) {
+                        ListRow(title: String(localized: "Do Not Disturb"),
+                                subtitle: String(localized: "The band's own setting: off, on or on a schedule."),
+                                systemImage: "moon.zzz", showsDivider: false)
+                    }
+                    .buttonStyle(.fbRow)
+                }
             }
             .padding(.horizontal, FBSpace.gutter)
             .padding(.bottom, FBSpace.xl)
