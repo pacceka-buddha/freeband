@@ -124,6 +124,10 @@ private struct BandPage: View {
                         }
                         .buttonStyle(.fbRow)
                     }
+                    NavigationLink(value: Route.apps(band.id)) {
+                        ListRow(title: String(localized: "Apps"), systemImage: "square.grid.2x2")
+                    }
+                    .buttonStyle(.fbRow)
                     NavigationLink(value: Route.bandOptions(band.id)) {
                         ListRow(title: String(localized: "Connection and data"),
                                 subtitle: String(localized: "Notification permissions"),

@@ -143,7 +143,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 | 13.1 | Dosya yükleme altyapısı | T→B | 22/0 + kanal 2 | statik | önde çalışırken | L | orta | yok |
 | 13.2 | Kadran listele / değiştir / sil | T→B | 4/0, 1, 2 | statik | kolay | S | düşük | **var** (Band 9), silme bantta denenmedi |
 | 13.2 | Kadran yükle | T→B | 4/4, 4/5 + 22/0 | statik | önde çalışırken | M | orta | yok |
-| 13.3 | Hızlı uygulama (RPK) | T→B | 20/0–4 + 22/0 | statik | kolay / yükleme önde | S–M | orta | yok |
+| 13.3 | Hızlı uygulama (RPK) | T→B | 20/0–4 + 22/0 | statik | kolay / yükleme önde | S–M | orta | **var** (yükleme yalnız BLE V2), Band 9'da çalıştı |
 | 13.5 | Firmware güncelleme | T→B | 2/5 + 22/0 | statik, dosya tanınmıyor | önde çalışırken | M | **yüksek** | yok |
 | 14 | Cihaz bilgisi, depolama | T→B | 2/2, 2/62 | statik / AB | kolay | S | düşük | yok |
 | 15 | Kişiler, acil durum kişisi | ↔ | 21/2, 3, 7; 21/0, 1 | yok / AB | izin (Kişiler) | S–M | orta | yok |
@@ -696,6 +696,7 @@ Tür kodları [KOD] `X/services/XiaomiDataUploadService.java:47-50`, [AB] `ABC/d
 ### 13.3 Hızlı uygulamalar (RPK)
 
 - **Ne yapar:** Bantta çalışan Vela "quick app"leri listeler, yükler, siler, başlatır; telefondaki uygulamayla mesajlaşmalarını sağlar (bölüm 16.2).
+- **Freeband'de var:** listeleme, açma, kaldırma ve `.rpk` dosyasından yükleme. Listeleme, yükleme ve kaldırma bantta çalıştı [ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-31]. Sayfa her bantta var; Band 10 Pro liste isteğine cevap vermedi, yükleme BLE V1'de yok. [FB] `FB/Band/MiApps.swift`, `FB/UI/Band/BandAppsView.swift`. Kaynaklar ve kurallar: `docs/BAND-APPS.md`.
 - **Yön:** telefon → bant; mesajlaşma iki yönlü.
 - **Mesajlar:** [KOD] `P/xiaomi/wear_thirdparty_app.proto:6-35`, `X/services/XiaomiRpkService.java:47-166`; [AB] `ABP/wear_thirdparty_app.proto:9-53`, `ABC/device/xiaomi/components/thirdparty_app.rs:35-207`
   - Liste `Command{20,0}` → `rpk(22).rpkList(1).{rpkInfo 1[].{id 1 (paket adı), sha 2 (bytes), unknown3 3, unknown4 4, name 5}}`. AstroBox adları: `app_item_list(1).list[]{package_name 1, fingerprint 2, version_code 3, can_remove 4, app_name 5}`.

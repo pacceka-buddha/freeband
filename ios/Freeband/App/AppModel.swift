@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     @Published var calibration: CalibrationReport?
     /// Parsing or scoring is running (reparse all, launch).
     @Published private(set) var ingestBusy = false
+    /// The apps on each band, as last listed (AppModel+Apps.swift).
+    var appLists: [UUID: BandAppList] = [:]
 
     /// Fires with the new day's midnight when the day changes while the app runs.
     let dayChanged = PassthroughSubject<Date, Never>()

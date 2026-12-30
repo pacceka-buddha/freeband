@@ -8328,6 +8328,506 @@
           }
         }
       }
+    },
+    "%@ can't be removed from the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan kaldırılamaz."
+          }
+        }
+      }
+    },
+    "%@ didn't pass the band's check, so it isn't installed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bandın denetiminden geçemedi, bu yüzden yüklenmedi."
+          }
+        }
+      }
+    },
+    "%@ is installed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yüklendi."
+          }
+        }
+      }
+    },
+    "%@ is open on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bantta açık."
+          }
+        }
+      }
+    },
+    "%@ is removed from the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan kaldırıldı."
+          }
+        }
+      }
+    },
+    "%@ was sent, but the band didn't say whether it installed it. Read the list again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gönderildi, ama bant yükleyip yüklemediğini söylemedi. Listeyi yeniden okuyun."
+          }
+        }
+      }
+    },
+    "%@ wasn't installed. %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ yüklenmedi. %2$@"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamalar"
+          }
+        }
+      }
+    },
+    "Couldn't read that file.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya okunamadı."
+          }
+        }
+      }
+    },
+    "Freeband doesn't understand the band's answer, so %@ wasn't installed. The log in Diagnostics has it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın yanıtını anlayamıyor, bu yüzden %@ yüklenmedi. Yanıt Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "Freeband doesn't understand the band's list of apps. The log in Diagnostics has it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın uygulama listesini anlayamıyor. Liste Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "Install an app": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama yükle"
+          }
+        }
+      }
+    },
+    "Installing %@…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yükleniyor…"
+          }
+        }
+      }
+    },
+    "Keep Freeband open and the band close.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband'i açık, bandı yakında tutun."
+          }
+        }
+      }
+    },
+    "Opens it on the band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta açar"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ uygulamasını kaldır"
+          }
+        }
+      }
+    },
+    "Remove %@ from the band?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ banttan kaldırılsın mı?"
+          }
+        }
+      }
+    },
+    "Tap an app to open it on the band. An app is installed from an .rpk file in Files.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir uygulamayı bantta açmak için dokunun. Uygulama, Dosyalar'daki bir .rpk dosyasından yüklenir."
+          }
+        }
+      }
+    },
+    "That file has no manifest.json, so it isn't a band app.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosyada manifest.json yok, yani bir bant uygulaması değil."
+          }
+        }
+      }
+    },
+    "That file is damaged.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosya bozuk."
+          }
+        }
+      }
+    },
+    "That file is larger than 8 MB. Freeband installs only small apps.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu dosya 8 MB'tan büyük. Freeband yalnız küçük uygulamalar yükler."
+          }
+        }
+      }
+    },
+    "That isn't an app file. Pick an .rpk file.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bir uygulama dosyası değil. Bir .rpk dosyası seçin."
+          }
+        }
+      }
+    },
+    "The app and what it saved on the band are deleted. To have it again, install its file.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama ve bantta kaydettiği her şey silinir. Yeniden kullanmak için dosyasını yükleyin."
+          }
+        }
+      }
+    },
+    "The app's manifest.json can't be read, or has no package or name.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamanın manifest.json dosyası okunamıyor ya da paket veya ad içermiyor."
+          }
+        }
+      }
+    },
+    "The band already has %@, so it wasn't installed again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bantta zaten var, bu yüzden yeniden yüklenmedi."
+          }
+        }
+      }
+    },
+    "The band couldn't install %@ (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %1$@ uygulamasını yükleyemedi (kod %2$lld)."
+          }
+        }
+      }
+    },
+    "The band didn't answer the request for its apps. Its firmware may not offer them.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant uygulama isteğine yanıt vermedi. Yazılımı uygulamaları sunmuyor olabilir."
+          }
+        }
+      }
+    },
+    "The band didn't answer, so %@ wasn't installed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant yanıt vermedi, bu yüzden %@ yüklenmedi."
+          }
+        }
+      }
+    },
+    "The band doesn't support installing %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ uygulamasının yüklenmesini desteklemiyor."
+          }
+        }
+      }
+    },
+    "The band has a newer version of %@, so this one wasn't installed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta %@ uygulamasının daha yeni bir sürümü var, bu yüzden bu sürüm yüklenmedi."
+          }
+        }
+      }
+    },
+    "The band has too many apps to install %@. Remove one and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta %@ uygulamasını yüklemek için fazla uygulama var. Birini kaldırıp yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The band is busy, so %@ wasn't installed. Try again in a moment.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant meşgul, bu yüzden %@ yüklenmedi. Birazdan yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The band is full, so %@ wasn't installed. Remove an app and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta yer kalmadı, bu yüzden %@ yüklenmedi. Bir uygulamayı kaldırıp yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The band lists no apps.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant hiç uygulama listelemiyor."
+          }
+        }
+      }
+    },
+    "The band refused to install %@ (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %1$@ uygulamasını yüklemeyi reddetti (kod %2$lld)."
+          }
+        }
+      }
+    },
+    "The band refused to list its apps (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant uygulamalarını listelemeyi reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "The band refused to open %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ uygulamasını açmayı reddetti."
+          }
+        }
+      }
+    },
+    "The band refused to remove %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ uygulamasını kaldırmayı reddetti."
+          }
+        }
+      }
+    },
+    "The band says %@ is installed, but doesn't list it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ uygulamasının yüklendiğini söylüyor, ama listesinde yok."
+          }
+        }
+      }
+    },
+    "The band says %@ is installed, but its list couldn't be read. Read it again to check.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant %@ uygulamasının yüklendiğini söylüyor, ama listesi okunamadı. Kontrol etmek için listeyi yeniden okuyun."
+          }
+        }
+      }
+    },
+    "The band still has %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hâlâ bantta."
+          }
+        }
+      }
+    },
+    "The band still holds part of an earlier try, and Freeband can't continue it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta önceki bir denemeden kalan bir parça var ve Freeband onu sürdüremiyor."
+          }
+        }
+      }
+    },
+    "The band stopped taking the file, so %@ isn't installed. Bring the band closer and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant dosyayı almayı bıraktı, bu yüzden %@ yüklenmedi. Bandı yaklaştırıp yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The band stopped the upload, so %@ isn't installed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant yüklemeyi durdurdu, bu yüzden %@ yüklenmedi."
+          }
+        }
+      }
+    },
+    "The band was asked to open %@. Look at the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttan %@ uygulamasını açması istendi. Banda bakın."
+          }
+        }
+      }
+    },
+    "The band's battery is too low to install %@. Charge it and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın pili %@ uygulamasını yüklemek için çok düşük. Bandı şarj edip yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The file is on the band. Waiting for the band to install it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dosya bantta. Bandın yüklemesi bekleniyor."
+          }
+        }
+      }
+    },
+    "The install didn't finish.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleme tamamlanmadı."
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sürüm %@"
+          }
+        }
+      }
+    },
+    "This band uses an older Bluetooth protocol, and Freeband can't send files over it yet.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bant daha eski bir Bluetooth protokolü kullanıyor ve Freeband bu yolla henüz dosya gönderemiyor."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

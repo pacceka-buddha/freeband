@@ -61,6 +61,15 @@ let refused=prepared();_=refused.accept(prepare(3));rejected(refused)
 for invalid in [mass(4096,17),mass(0,0,Data()),mass(1),mass(UInt64.max)] {
     let t=prepared();_=t.accept(prepare());_=t.accept(invalid);rejected(t)
 }
+// The band's cancel for this file counts at any step, also before the upload has begun.
+func cancel(_ hash: Data = digest) -> PBMessage {
+    let control = make { $0.varint(1,2); $0.varint(2,16); $0.bytes(3,hash) }
+    return msg(22,1,24,make { $0.message(3,control) })
+}
+let early=prepared();_=early.accept(cancel(Data(count:16)));precondition(early.step == .preparing)
+_=early.accept(cancel());precondition(early.step == .stopped("22/1 · 2"))
+let during=prepared();_=during.accept(prepare());_=during.accept(mass(4096))
+_=during.accept(cancel());precondition(during.step == .stopped("22/1 · 2"))
 let retry=prepared();_=retry.accept(prepare(hint:512));_=retry.accept(mass(0))
 precondition(retry.slice==506)
 for s:UInt8 in [254,255,0,1] {precondition(retry.next(seq:s) != nil)}

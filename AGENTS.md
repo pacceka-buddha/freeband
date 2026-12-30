@@ -12,7 +12,7 @@ Instructions for coding agents (and people) changing this repository. The README
   - A log the user shares has them in it (the band's name, the login bytes). Read it, don't paste it.
   - Model codes and firmware versions (`M2116W1`, `1.4.174`) are the same on every unit and belong in the notes.
 - **Code never depends on one band's address or ID.** The app finds a band by what is stored for it (`Band.mac`, `macSuffix`, its keys in the Keychain); nothing in the source names a particular device.
-- **Protocol code has no I/O.** `MiProtocol.swift`, `MiProtocolV1.swift`, `MiBind.swift`, `MiWatchFaces.swift`, `BandExchange.swift` and `ActivityFiles.swift` use Foundation and Apple's crypto only (no CoreBluetooth, no SwiftUI), take bytes in and return bytes and events, so they build and test on the Mac. `BandLink.swift` does the Bluetooth.
+- **Protocol code has no I/O.** `MiProtocol.swift`, `MiProtocolV1.swift`, `MiBind.swift`, `MiWatchFaces.swift`, `MiApps.swift`, `FileUpload.swift`, `BandInstall.swift`, `RpkFile.swift`, `BandExchange.swift` and `ActivityFiles.swift` use Foundation and Apple's crypto only (no CoreBluetooth, no SwiftUI), take bytes in and return bytes and events, so they build and test on the Mac. `BandLink.swift` does the Bluetooth.
 
 ## Supporting a new band, or a new part of the protocol
 
@@ -29,8 +29,8 @@ Instructions for coding agents (and people) changing this repository. The README
 ## Tests
 
 ```sh
-# protocol vectors (V2, V1, the local bind, and the watch faces with the conversation around them); needs python3 with `cryptography`. TZ=UTC: notify_cmd's expected time is UTC.
-cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift ../../Freeband/Band/BandExchange.swift ../../Freeband/Band/MiWatchFaces.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | python3 check_vectors.py
+# protocol vectors (V2, V1, the local bind, and the watch faces with the conversation around them, and the file upload, apps and the install conversation); needs python3 with `cryptography`. TZ=UTC: notify_cmd's expected time is UTC.
+cd ios/tests/protocol && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/MiProtocolV1.swift ../../Freeband/Band/MiBind.swift ../../Freeband/Band/BandExchange.swift ../../Freeband/Band/MiWatchFaces.swift ../../Freeband/Band/FileUpload.swift ../../Freeband/Band/BandInstall.swift ../../Freeband/Band/RpkFile.swift ../../Freeband/Band/MiApps.swift ../../Freeband/Data/ZipArchive.swift main.swift -o /tmp/mitest && TZ=UTC /tmp/mitest | python3 check_vectors.py
 
 # activity files: Swift against the fixtures and the Python reference, then the reference alone
 cd ios/tests/activity/swift && swiftc ../../../Freeband/Band/ActivityFiles.swift main.swift -o /tmp/act && /tmp/act
@@ -39,6 +39,9 @@ cd ios/tests/activity && python3 activity_ref.py --selftest
 # ingest (parser to records and sleep metrics), then the store
 cd ios/tests/ingest && swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift main.swift -o /tmp/ingest && /tmp/ingest
 cd ios/tests/ingest/store && F=../../../Freeband && swiftc -D DEBUG stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift main.swift -o /tmp/store && /tmp/store
+
+# the three built-in Band 10 Pro faces on their way to the band (docs/FREEBAND-TAP.md): preflight, cancel, resends and the parts put together again in Python
+cd ios/tests/tap && swiftc ../../Freeband/Band/MiProtocol.swift ../../Freeband/Band/FileUpload.swift ../../Freeband/Band/TapTransfer.swift main.swift -o /tmp/freeband-tap && /tmp/freeband-tap | python3 check.py
 
 # analytics
 cd ios/tests/analytics && swiftc ../../Freeband/Analytics/*.swift main.swift -o /tmp/an && /tmp/an
