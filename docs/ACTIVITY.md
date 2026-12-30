@@ -378,6 +378,12 @@ Etiketler: [MF] = Mi Fitness kodu (`docs/MIFITNESS-2026-11-13.md` Q2). **[SSS]**
 3. 00:00'dan sonra sayı düşüyor mu (7 gün önceki puan)?
 4. Banttaki sayı senkrondan sonra da artmaya devam ederse bir sonraki senkronda Freeband yetişiyor mu?
 
+[ÖLÇÜM, `M2345B1`, 3.1.35, build 269, 2026-12-31]:
+
+- 2: evet, bandın canlılık ekranı ile Freeband aynı sayıyı gösterdi (tek gün, tek karşılaştırma).
+- 3: sayı gece yarısından sonra düştü; düşen puanın 7 gün önceki puan olduğu ayrıca hesaplanmadı.
+- 1: hâlâ açık. Gece bakıldı, o gün için ayakta saat yoktu: bant 0, Freeband "–" gösterdi. Gündüz yeniden bakılacak.
+
 ### 6.3 Uyku detayı (ACTIVITY / SLEEP 0x08 / her detay tipi)
 
 [KOD] `X/activity/impl/SleepDetailsParser.java:52-301`. Yorum: "Seems to come both as DetailType.DETAILS (version 2) and DetailType.SUMMARY (version 4, 5)" (`:53`).
