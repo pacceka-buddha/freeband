@@ -447,6 +447,8 @@ func conversation(_ exchange: BandExchange, _ events: [BandEvent]) -> [String] {
     exchange.close()
     return out
 }
+// goals.swift: body details, daily goals and the goal alert (docs/BODY-GOALS.md).
+monitoring.merge(goalVectors()) { $1 }
 /// The conversation, then the end: the faces it reports and the result.
 func faceRun(_ change: MiWatchFaces.Change?, _ events: [BandEvent]) -> [String] {
     var ends: [String] = []

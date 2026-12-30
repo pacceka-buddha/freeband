@@ -2163,6 +2163,326 @@
         }
       }
     },
+    "Body and goals": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vücut ve hedefler"
+          }
+        }
+      }
+    },
+    "About you": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilgilerin"
+          }
+        }
+      }
+    },
+    "Birth date": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doğum tarihi"
+          }
+        }
+      }
+    },
+    "Birth month": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doğum ayı"
+          }
+        }
+      }
+    },
+    "Birth day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doğum günü"
+          }
+        }
+      }
+    },
+    "The same values as on the Profile page in Freeband settings.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband ayarlarındaki Profil sayfasıyla aynı değerler."
+          }
+        }
+      }
+    },
+    "From age, the band gets %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yaşa göre banda %@ gönderilir."
+          }
+        }
+      }
+    },
+    "Daily goals": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük hedefler"
+          }
+        }
+      }
+    },
+    "Calories": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalori"
+          }
+        }
+      }
+    },
+    "%@ kcal": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kcal"
+          }
+        }
+      }
+    },
+    "Standing hours": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayakta saat"
+          }
+        }
+      }
+    },
+    "Moving minutes": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hareket dakikası"
+          }
+        }
+      }
+    },
+    "Sending…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderiliyor…"
+          }
+        }
+      }
+    },
+    "Still needed: %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eksik: %@."
+          }
+        }
+      }
+    },
+    "Sending replaces the body details and goals set with Mi Fitness. Freeband can't read them from the band, so it sends all of them, and only when you tap Send to band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Göndermek, Mi Fitness'ta ayarlanan vücut bilgilerinin ve hedeflerin yerine geçer. Freeband bunları banttan okuyamaz; bu yüzden hepsini birlikte, yalnızca sen Banda gönder'e dokunduğunda gönderir."
+          }
+        }
+      }
+    },
+    "Replace what Mi Fitness set?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi Fitness'ta ayarlananların yerine geçsin mi?"
+          }
+        }
+      }
+    },
+    "The band takes these body details and goals in place of the ones set with Mi Fitness. Freeband can't read the old ones, so it can't put them back.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant, Mi Fitness'ta ayarlananların yerine bu vücut bilgilerini ve hedefleri alır. Freeband eskilerini okuyamadığı için geri koyamaz."
+          }
+        }
+      }
+    },
+    "The band accepted your details and goals. Freeband can't read them back, so check the goals on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bilgilerini ve hedeflerini kabul etti. Freeband bunları geri okuyamadığı için hedefleri bantta kontrol et."
+          }
+        }
+      }
+    },
+    "The band answered, but didn't say whether it took your details and goals. Check the goals on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi ama bilgilerini ve hedeflerini alıp almadığını söylemedi. Hedefleri bantta kontrol et."
+          }
+        }
+      }
+    },
+    "The band refused your details and goals (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bilgilerini ve hedeflerini reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "The band didn't answer. It may or may not have your details and goals. Check the band, or send them again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi. Bilgilerin ve hedeflerin ulaşmış da olabilir, ulaşmamış da. Bandı kontrol et ya da yeniden gönder."
+          }
+        }
+      }
+    },
+    "The band didn't confirm your details and goals. Send them again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant bilgilerini ve hedeflerini onaylamadı. Yeniden gönder."
+          }
+        }
+      }
+    },
+    "Goal alerts": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hedef bildirimleri"
+          }
+        }
+      }
+    },
+    "Third goal": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üçüncü hedef"
+          }
+        }
+      }
+    },
+    "Read from the band again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttan yeniden oku"
+          }
+        }
+      }
+    },
+    "The goal alert and the third goal show up when the band reports them. A change goes to the band at once.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hedef bildirimi ve üçüncü hedef, bant bildirdiğinde görünür. Değişiklik banda hemen gönderilir."
+          }
+        }
+      }
+    },
+    "The band refused the change. The setting is as it was.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant değişikliği reddetti. Ayar eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band didn't answer. The setting is as it was.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap vermedi. Ayar eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band answered, but the setting is as it was.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant cevap verdi ama ayar eskisi gibi."
+          }
+        }
+      }
+    },
+    "The setting couldn't be read after the change. Read it again before you rely on it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklikten sonra ayar okunamadı. Ona güvenmeden önce yeniden oku."
+          }
+        }
+      }
+    },
+    "Freeband didn't understand the band's answer, so nothing was changed.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bandın cevabını anlayamadığı için hiçbir şey değiştirilmedi."
+          }
+        }
+      }
+    },
+    "The band refused to give the setting (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant ayarı vermeyi reddetti (kod %lld)."
+          }
+        }
+      }
+    },
     "Blood oxygen": {
       "localizations": {
         "tr": {

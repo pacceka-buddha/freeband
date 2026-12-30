@@ -186,60 +186,32 @@ struct ProfileView: View {
 
     private var unitSetting: UnitSetting { UnitSetting(rawValue: units) ?? .system }
 
-    private static let currentYear = Calendar.current.component(.year, from: Date())
-
     private var birthYear: Binding<Int> {
-        Binding(get: { draft.age.map { Self.currentYear - $0 } ?? 0 },
-                set: { draft.age = $0 == 0 ? nil : Self.currentYear - $0 })
+        Binding(get: { draft.birthYear(now: Date()) ?? 0 },
+                set: { draft.setBirthYear($0 == 0 ? nil : $0, now: Date()) })
     }
 
     private func optionalInt(_ keyPath: WritableKeyPath<Profile, Int?>) -> Binding<Int> {
         Binding(get: { draft[keyPath: keyPath] ?? 0 }, set: { draft[keyPath: keyPath] = $0 == 0 ? nil : $0 })
     }
 
-    private func optionalDouble(_ keyPath: WritableKeyPath<Profile, Double?>) -> Binding<Int> {
-        Binding(get: { Int(draft[keyPath: keyPath] ?? 0) }, set: { draft[keyPath: keyPath] = $0 == 0 ? nil : Double($0) })
-    }
-
     var body: some View {
         Form {
             Section {
-                Picker(String(localized: "Birth year"), selection: birthYear) {
-                    Text("Not set").tag(0)
-                    ForEach((1930...(Self.currentYear - 10)).reversed(), id: \.self) { Text(verbatim: "\($0)").tag($0) }
-                }
-                Picker(String(localized: "Sex"), selection: $draft.sex) {
-                    Text("Not set").tag(Profile.Sex.unknown)
-                    Text("Female").tag(Profile.Sex.female)
-                    Text("Male").tag(Profile.Sex.male)
-                }
+                BirthYearPicker(year: birthYear)
+                SexPicker(selection: $draft.sex)
                 Picker(String(localized: "Units"), selection: $units) {
                     ForEach(UnitSetting.allCases) { Text($0.title).tag($0.rawValue) }
                 }
-                Picker(String(localized: "Height"), selection: optionalDouble(\.heightCm)) {
-                    Text("Not set").tag(0)
-                    ForEach(120...220, id: \.self) { cm in
-                        Text(Measurement(value: Double(cm), unit: UnitLength.centimeters)
-                            .formatted(.measurement(width: .abbreviated, usage: .personHeight).locale(unitSetting.locale))).tag(cm)
-                    }
-                }
-                Picker(String(localized: "Weight"), selection: optionalDouble(\.weightKg)) {
-                    Text("Not set").tag(0)
-                    ForEach(35...200, id: \.self) { kg in
-                        Text(Measurement(value: Double(kg), unit: UnitMass.kilograms)
-                            .formatted(.measurement(width: .abbreviated, usage: .personWeight).locale(unitSetting.locale))).tag(kg)
-                    }
-                }
+                HeightPicker(height: $draft.heightCm, units: unitSetting)
+                WeightPicker(weight: $draft.weightKg, units: unitSetting)
             } footer: {
                 Text("Age sets your maximum heart rate (208 − 0.7 × age); sex sets how strain weighs effort. Unknown values use averages, and the scores say so.")
             }
             .fbFormRow()
 
             Section {
-                Picker(String(localized: "Maximum heart rate"), selection: optionalInt(\.maxHROverride)) {
-                    Text("From age").tag(0)
-                    ForEach(150...220, id: \.self) { Text(FBFormat.bpm(Double($0))).tag($0) }
-                }
+                MaxHeartRatePicker(maxHR: $draft.maxHROverride)
                 Picker(String(localized: "Sleep need"), selection: optionalInt(\.sleepNeedMinutes)) {
                     Text("8 hours (default)").tag(0)
                     ForEach(Array(stride(from: 360, through: 600, by: 15)), id: \.self) {
@@ -254,7 +226,14 @@ struct ProfileView: View {
         .fbFormStyle()
         .navigationTitle(String(localized: "Profile"))
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // The band page edits the same profile: an untouched form shows what it holds now.
+            guard draft == saved else { return }
+            draft = Profile.load()
+            saved = draft
+        }
         .fbPinnedPrimary(String(localized: "Save"), isEnabled: draft != saved, background: .canvas) {
+            draft.takeBandValues(of: Profile.load(), ageChanged: draft.age != saved.age)
             draft.save()
             saved = draft
             model.rescoreAll()
