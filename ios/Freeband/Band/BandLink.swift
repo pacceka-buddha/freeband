@@ -130,6 +130,8 @@ final class BandLink: NSObject, ObservableObject {
         case channelRefused
         /// The session ended (stopped) before the band was read.
         case notRead
+        /// Files go only over the V2 channel, and this band speaks V1.
+        case noFileUpload
 
         var code: String {
             switch self {
@@ -146,6 +148,7 @@ final class BandLink: NSObject, ObservableObject {
             case .channelUnavailable: return "channel_unavailable"
             case .channelRefused: return "channel_refused"
             case .notRead: return "not_read"
+            case .noFileUpload: return "no_file_upload"
             }
         }
 
@@ -164,6 +167,7 @@ final class BandLink: NSObject, ObservableObject {
             case .channelUnavailable: return String(localized: "This band doesn't offer the Bluetooth channel Freeband uses.")
             case .channelRefused: return String(localized: "The band didn't open its data channel. Try again.")
             case .notRead: return String(localized: "Couldn't read the band.")
+            case .noFileUpload: return String(localized: "This band uses an older Bluetooth protocol, and Freeband can't send files over it yet.")
             }
         }
 
@@ -804,7 +808,7 @@ final class BandLink: NSObject, ObservableObject {
         }
         if case .install(let install) = purpose {
             stage = .reading
-            guard transport == .v2, keys != nil else { endTransfer("BLE V2"); return }
+            guard transport == .v2, keys != nil else { fail(.noFileUpload); return }
             transfer = install
             installStage = nil
             sendTransferCommand(install.start())

@@ -36,6 +36,8 @@ private struct WatchFacesPage: View {
     }
 
     private var busy: Bool { list.isWorking || link.phase.isBusy }
+    /// nil when Freeband doesn't know this band's screen.
+    private var screen: WatchFaceFile.Size? { matches.first.flatMap { WatchFaceFile.screen(ofBandNamed: $0.name) } }
 
     var body: some View {
         ScrollView {
@@ -121,7 +123,8 @@ private struct WatchFacesPage: View {
             // The size first: a large file is not read at all.
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size <= WatchFaceFile.sizeLimit else { throw WatchFaceFile.Problem.tooBig }
-            picked = try WatchFaceFile(try Data(contentsOf: url), language: Locale.preferredLanguages.first ?? "en")
+            picked = try WatchFaceFile(try Data(contentsOf: url), screen: screen,
+                                       language: Locale.preferredLanguages.first ?? "en")
         } catch let problem as WatchFaceFile.Problem {
             list.refuse(problem.message)
         } catch {
@@ -137,6 +140,9 @@ private struct WatchFacesPage: View {
     /// What Freeband could and couldn't check about the file.
     private func warning(_ file: WatchFaceFile) -> String {
         let size = file.data.count.formatted(.byteCount(style: .file))
+        if screen == nil {
+            return String(localized: "\(size). Freeband doesn't know the size of this band's screen, so it can't tell whether the face fits. A face for another model may look wrong or not work. The band decides whether to take it.")
+        }
         return file.preview != nil
             ? String(localized: "\(size). Its preview picture has the shape of this band's screen, but the file names no model, so Freeband can't tell which band it was made for. The band decides whether to take it.")
             : String(localized: "\(size). The file has no preview picture, so Freeband can't tell which screen it was made for. A face for another model may look wrong or not work. The band decides whether to take it.")

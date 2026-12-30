@@ -2,11 +2,6 @@ import SwiftUI
 
 // The Apps screen's state and the sessions behind it (docs/BAND-APPS.md).
 
-extension Band {
-    /// Apps: only the model this is meant to be tried on.
-    var supportsApps: Bool { Self.family(name: name, model: model) == .band9 }
-}
-
 extension MiApps.App {
     var title: String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -109,7 +104,7 @@ extension AppModel {
             list.show(apps)
             list.end(Self.text(result, change, lost: self?.lostSession))
         }
-        guard band.supportsApps, start(band, .exchange(exchange)) else {
+        guard start(band, .exchange(exchange)) else {
             list.end(String(localized: "Could not start. Check the band connection and try again."))
             return
         }
@@ -130,7 +125,7 @@ extension AppModel {
             list.show(apps)
             list.end(Self.text(result, file.name, lost: self?.lostSession))
         })
-        guard band.supportsApps, start(band, .install(install)) else {
+        guard start(band, .install(install)) else {
             list.end(String(localized: "Could not start. Check the band connection and try again."))
             return
         }

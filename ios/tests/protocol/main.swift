@@ -1273,17 +1273,18 @@ func faceFile(id: String = faceID, name: [UInt8] = Array("Made-up face".utf8), p
     }
     return Data(file)
 }
-func readFace(_ data: Data, language: String = "en") -> String {
+let band9Screen = WatchFaceFile.screen(ofBandNamed: "Xiaomi Smart Band 9 C3D4")
+func readFace(_ data: Data, screen: WatchFaceFile.Size? = band9Screen, language: String = "en") -> String {
     do {
-        let file = try WatchFaceFile(data, language: language)
+        let file = try WatchFaceFile(data, screen: screen, language: language)
         let preview = file.preview.map { "\($0.width)x\($0.height)" } ?? "none"
         return "\(file.id)/\(file.name)/\(file.version)/\(preview)/\(file.data.count)"
     } catch let problem as WatchFaceFile.Problem { return "\(problem)" } catch { return "other" }
 }
 let goodFace = faceFile()
-let face = try! WatchFaceFile(goodFace)
-func faceShape(_ width: Int, _ height: Int) -> String {
-    (try? WatchFaceFile(faceFile(preview: (width, height)))) != nil ? "taken" : "refused"
+let face = try! WatchFaceFile(goodFace, screen: band9Screen)
+func faceShape(_ width: Int, _ height: Int, screen: WatchFaceFile.Size? = band9Screen) -> String {
+    (try? WatchFaceFile(faceFile(preview: (width, height)), screen: screen)) != nil ? "taken" : "refused"
 }
 func package(_ entries: [(String, Data)]) -> Data { storedZip(entries) }
 let description = Data("<watch><_id>987654321</_id></watch>".utf8)
@@ -1350,6 +1351,15 @@ let faceRuns: [String: Any] = [
     "face_shapes": [faceShape(192, 490), faceShape(96, 245), faceShape(122, 310), faceShape(192, 481), faceShape(192, 480),
                     faceShape(192, 491), faceShape(193, 490), faceShape(212, 520), faceShape(106, 260), faceShape(172, 320),
                     faceShape(230, 328), faceShape(336, 480), faceShape(490, 192)],
+    "face_screens": ["Xiaomi Smart Band 10 Pro C3D4", "Xiaomi Smart Band 9 Pro C3D4", "Xiaomi Smart Band 8 Pro C3D4",
+                     "Xiaomi Smart Band 9 Active C3D4", "Xiaomi Band 8 Active C3D4", "Xiaomi Smart Band 10 C3D4",
+                     "Xiaomi Smart Band 9 C3D4", "Xiaomi Smart Band 8 C3D4", "Redmi Watch 5 Active C3D4",
+                     "XiaomiWatchS1Active C3D4", "Xiaomi Watch S1 Active", "Some other band"].map { name -> String in
+        WatchFaceFile.screen(ofBandNamed: name).map { "\($0.width)x\($0.height)" } ?? "unknown"
+    },
+    "face_shapes_band10": [(212, 520), (106, 260), (192, 490), (336, 480)].map { faceShape($0.0, $0.1, screen: .init(width: 212, height: 520)) },
+    "face_shapes_band10pro": [(336, 480), (230, 328), (212, 520), (192, 490)].map { faceShape($0.0, $0.1, screen: .init(width: 336, height: 480)) },
+    "face_shapes_unknown": [(336, 480), (192, 490), (490, 192)].map { faceShape($0.0, $0.1, screen: nil) },
     "face_names": [readFace(faceFile(table: [(0, "Rings"), (12, "Halkalar"), (6, "Ringe")]), language: "tr-TR"),
                    readFace(faceFile(table: [(0, "Rings"), (12, "Halkalar")]), language: "de-DE"),
                    readFace(faceFile(table: [(6, "Ringe"), (5, "Anneaux")]), language: "tr"),
@@ -1363,7 +1373,7 @@ let faceRuns: [String: Any] = [
                      readFace(package([("a.bin", Data("hello".utf8))])),
                      readFace(package([("a.bin", faceFile(preview: (336, 480)))])),
                      readFace(badCRC), readFace(package([("a.bin", goodFace)]).prefix(100)), readFace(hugeEntry)],
-    "face_package_data": (try? WatchFaceFile(package([("987654321.bin", goodFace)])).data) == goodFace,
+    "face_package_data": (try? WatchFaceFile(package([("987654321.bin", goodFace)]), screen: band9Screen).data) == goodFace,
 
     "face_install_cmd": hex(MiWatchFaces.installCommand(face)),
     "face_may": [mayWord(faceMay()), mayWord(faceMay(slice: nil)), mayWord(faceMay(2, slice: nil)), mayWord(faceMayBare(0)),

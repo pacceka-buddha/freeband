@@ -10,7 +10,7 @@ struct WatchFaceFile: Equatable {
         case unsupportedFormat
         case noID
         /// The preview picture doesn't have the shape of the screen.
-        case otherScreen(width: Int, height: Int)
+        case otherScreen(width: Int, height: Int, screenWidth: Int, screenHeight: Int)
         /// A zip without a `.bin`, or with several.
         case noFaceInPackage, severalInPackage
         /// The zip can't be read.
@@ -24,8 +24,19 @@ struct WatchFaceFile: Equatable {
 
     /// Freeband's own limit.
     static let sizeLimit = 16 << 20
-    /// The Smart Band 9's screen (docs/WATCH-FACES.md 7.3).
-    static let screen = Size(width: 192, height: 490)
+    /// By the band's name, longer names first (docs/WATCH-FACES.md 7.3).
+    private static let screens: [(name: String, size: Size)] = [
+        ("band10pro", Size(width: 336, height: 480)),
+        ("band9pro", Size(width: 336, height: 480)),
+        ("band8pro", Size(width: 336, height: 480)),
+        ("band9active", Size(width: 172, height: 320)),
+        ("band8active", Size(width: 172, height: 320)),
+        ("band10", Size(width: 212, height: 520)),
+        ("band9", Size(width: 192, height: 490)),
+        ("band8", Size(width: 192, height: 490)),
+        ("redmiwatch5active", Size(width: 320, height: 385)),
+        ("watchs1active", Size(width: 466, height: 466)),
+    ]
     /// The header up to the end of the name table's place.
     static let headerLength = 0x7C
 
@@ -34,13 +45,15 @@ struct WatchFaceFile: Equatable {
     /// Empty when the file has none.
     let name: String
     let version: UInt32
-    /// Of the preview picture, which has the shape of the screen; nil when the file has none.
+    /// Of the preview picture, which has the shape of the screen when that is known; nil when the
+    /// file has none.
     let preview: Size?
     /// What goes to the band.
     let data: Data
 
+    /// `screen`: the band's; nil when it isn't known, and then the shape isn't checked.
     /// `language`: the phone's, as in "tr-TR", for a face with a name per language.
-    init(_ data: Data, language: String = "en") throws {
+    init(_ data: Data, screen: Size?, language: String = "en") throws {
         guard data.count <= Self.sizeLimit else { throw Problem.tooBig }
         let face = ZipArchive.looksLikeZip(data) ? try Self.unpack(data) : Data(data)
         let bytes = [UInt8](face.prefix(Self.headerLength))
@@ -51,8 +64,9 @@ struct WatchFaceFile: Equatable {
         guard (1 ... 24).contains(digits.count), digits.allSatisfy({ (0x30 ... 0x39).contains($0) }) else { throw Problem.noID }
 
         let preview = Self.preview(face)
-        if let preview, !Self.fitsScreen(preview) {
-            throw Problem.otherScreen(width: preview.width, height: preview.height)
+        if let preview, let screen, !Self.fits(preview, screen) {
+            throw Problem.otherScreen(width: preview.width, height: preview.height,
+                                      screenWidth: screen.width, screenHeight: screen.height)
         }
         id = String(decoding: digits, as: UTF8.self)
         name = Self.name(face, language: language)
@@ -62,10 +76,16 @@ struct WatchFaceFile: Equatable {
     }
 
     /// Not larger than the screen, and its width to height within 2 % of the screen's.
-    static func fitsScreen(_ size: Size) -> Bool {
+    static func fits(_ size: Size, _ screen: Size) -> Bool {
         guard size.width <= screen.width, size.height <= screen.height else { return false }
         let shape = Double(size.width) / Double(size.height)
         return abs(shape / (Double(screen.width) / Double(screen.height)) - 1) <= 0.02
+    }
+
+    /// The screen of a band called this, by Mi Fitness or Bluetooth; nil for one Freeband doesn't know.
+    static func screen(ofBandNamed name: String) -> Size? {
+        let compact = name.lowercased().filter { !$0.isWhitespace }
+        return screens.first { compact.contains($0.name) }?.size
     }
 
     // MARK: the header

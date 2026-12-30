@@ -1101,12 +1101,12 @@
         }
       }
     },
-    "That face is made for another screen: its preview is %lld × %lld, and a Smart Band 9's screen is 192 × 490. Nothing was sent.": {
+    "That face is made for another screen: its preview is %lld × %lld, and this band's screen is %lld × %lld. Nothing was sent.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu kadran başka bir ekran için yapılmış: önizlemesi %1$lld × %2$lld, Smart Band 9'un ekranı ise 192 × 490. Hiçbir şey gönderilmedi."
+            "value": "Bu kadran başka bir ekran için yapılmış: önizlemesi %1$lld × %2$lld, bu bandın ekranı ise %3$lld × %4$lld. Hiçbir şey gönderilmedi."
           }
         }
       }
@@ -12096,6 +12096,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "CSV ve JSON bir zip dosyasında gelir. İçe aktarılan günler işaretlidir."
+          }
+        }
+      }
+    },
+    "%@. Freeband doesn't know the size of this band's screen, so it can't tell whether the face fits. A face for another model may look wrong or not work. The band decides whether to take it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Freeband bu bandın ekran boyutunu bilmiyor, bu yüzden kadranın sığıp sığmadığını söyleyemez. Başka bir model için yapılmış bir kadran bozuk görünebilir ya da çalışmayabilir. Alıp almamaya bant karar verir."
+          }
+        }
+      }
+    },
+    "This band uses an older Bluetooth protocol, and Freeband can't send files over it yet.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bant daha eski bir Bluetooth protokolü kullanıyor ve Freeband bu yolla henüz dosya gönderemiyor."
           }
         }
       }
