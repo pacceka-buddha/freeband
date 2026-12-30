@@ -2,8 +2,8 @@ import Foundation
 import SwiftData
 
 // Store-side ingest tests on macOS with an in-memory SwiftData container: ActivityIngest
-// (idempotent delete + insert, minute-day rebuild, sleep merge), DailyRollup and the demo
-// generator, i.e. the same code the app runs, without the app.
+// (idempotent delete + insert, minute-day rebuild, sleep merge), DailyRollup, the joining of a
+// workout with its detail file, and the demo generator, i.e. the same code the app runs, without the app.
 //
 //   cd ios/tests/ingest/store
 //   F=../../../Freeband
@@ -101,6 +101,133 @@ func store(_ context: ModelContext, band: UUID, _ data: Data) {
         context.insert(ActivityBlob(bandID: band, id: id, data: data))
     }
     try? context.save()
+}
+
+/// A made-up treadmill detail file, version 6 (docs/ACTIVITY.md 6.7): one segment from the id's
+/// own time, a record a second with the given heart rate, 2.5 m and 400 s/km.
+func treadmillDetails(_ id: ActivityFileID, heartRates: [UInt8]) -> Data {
+    func little(_ value: UInt32) -> [UInt8] { withUnsafeBytes(of: value.littleEndian) { Array($0) } }
+    var body: [UInt8] = [0xFF, 0xFF, 0x8B, 0xFF]
+    body += little(UInt32(heartRates.count)) + little(id.timestamp) + [0, 0, 0, 0, 0]
+    for heartRate in heartRates { body += [0, heartRate, 25, 0, 0, 0, 0, 0, 0, 0, 0x90, 0x01] }
+    var file = id.bytes + [0] + body
+    file += little(ActivityCRC32.checksum(file))
+    return Data(file)
+}
+
+/// What the workout's page reads: the stored detail file of the workout's summary.
+@MainActor
+func heartRates(_ context: ModelContext, _ band: UUID, _ summary: String) -> [Double] {
+    let found = (try? context.fetch(ActivityBlob.workoutDetails(bandID: band, summary: summary))) ?? []
+    return found.first.flatMap { WorkoutTrace(file: $0.data) }?.heartRate.map(\.value) ?? []
+}
+
+/// A workout's summary and detail files arrive in either order, in the same sync or another,
+/// or only one of them ever does.
+@MainActor
+func runWorkoutDetails(summary: Data) async {
+    section("workout details")
+    guard let summaryID = ActivityFileID(summary.prefix(7)) else {
+        check("summary id", false)
+        return
+    }
+    func detailID(_ timestamp: UInt32, subtype: UInt8, tz: Int8? = nil) -> ActivityFileID {
+        ActivityFileID(timestamp: timestamp, tzQuarterHours: tz ?? summaryID.tzQuarterHours, version: 6, type: 1,
+                       subtype: subtype, detailType: 0)
+    }
+    let id = detailID(summaryID.timestamp, subtype: summaryID.subtype)
+    let details = treadmillDetails(id, heartRates: [101, 102, 103])
+    func status(_ context: ModelContext, _ file: ActivityFileID) -> String? {
+        (try? context.fetch(FetchDescriptor<ActivityBlob>()))?.first { $0.fileID == file.hex }?.parseStatus
+    }
+
+    for (order, files) in [("summary first", [summary, details]), ("details first", [details, summary])] {
+        for together in [true, false] {
+            let name = "\(order), \(together ? "one sync" : "two syncs")"
+            let c = container()
+            let ctx = c.mainContext
+            let band = UUID()
+            let ingest = ActivityIngest(context: ctx)
+            for file in files {
+                store(ctx, band: band, file)
+                if !together { _ = await ingest.ingestPending() }
+            }
+            _ = await ingest.ingestPending()
+            equal("\(name): one workout", count(Workout.self, ctx), 1)
+            equal("\(name): both parsed", [status(ctx, summaryID), status(ctx, id)], ["parsed", "parsed"])
+            equal("\(name): joined", heartRates(ctx, band, summaryID.hex), [101, 102, 103])
+            // The same files sent again, and everything parsed again.
+            for file in files { store(ctx, band: band, file) }
+            _ = await ingest.ingestPending()
+            _ = await ingest.reparseAll()
+            equal("\(name): no duplicates", [count(Workout.self, ctx), count(ActivityBlob.self, ctx)], [1, 2])
+            equal("\(name): still joined", heartRates(ctx, band, summaryID.hex), [101, 102, 103])
+        }
+    }
+
+    let c = container()
+    let ctx = c.mainContext
+    let band = UUID()
+    let ingest = ActivityIngest(context: ctx)
+    store(ctx, band: band, summary)
+    _ = await ingest.ingestPending()
+    equal("no details: nothing to draw", heartRates(ctx, band, summaryID.hex), [])
+
+    // Another workout's details, another sport's and another band's are not this one's.
+    store(ctx, band: band, treadmillDetails(detailID(summaryID.timestamp + 60, subtype: summaryID.subtype), heartRates: [120]))
+    store(ctx, band: band, treadmillDetails(detailID(summaryID.timestamp, subtype: 8), heartRates: [121]))
+    store(ctx, band: UUID(), details)
+    _ = await ingest.ingestPending()
+    equal("others' details are not joined", heartRates(ctx, band, summaryID.hex), [])
+    equal("details make no workouts", count(Workout.self, ctx), 1)
+
+    store(ctx, band: band, details)
+    _ = await ingest.ingestPending()
+    equal("its own details are", heartRates(ctx, band, summaryID.hex), [101, 102, 103])
+    store(ctx, band: band, treadmillDetails(id, heartRates: [101, 102, 103, 104, 105]))
+    _ = await ingest.ingestPending()
+    equal("a longer copy of the file replaces it", heartRates(ctx, band, summaryID.hex), [101, 102, 103, 104, 105])
+
+    // Two files for one workout: the one fetched last.
+    for blob in (try? ctx.fetch(FetchDescriptor<ActivityBlob>())) ?? [] where blob.fileID == id.hex && blob.bandID == band {
+        blob.fetchedAt = .distantPast
+    }
+    store(ctx, band: band, treadmillDetails(detailID(summaryID.timestamp, subtype: summaryID.subtype, tz: 0), heartRates: [150]))
+    _ = await ingest.ingestPending()
+    equal("the file fetched last", heartRates(ctx, band, summaryID.hex), [150])
+
+    // A workout from an import or with an id that is not a summary file's has no details.
+    let notHex = "zz" + String(summaryID.hex.dropFirst(2))
+    equal("no id, no details", [heartRates(ctx, band, ""), heartRates(ctx, band, "demo-2026-01-01-workout"),
+                                heartRates(ctx, band, id.hex), heartRates(ctx, band, notHex)],
+          [[], [], [], []])
+
+    // Deleting the derived rows keeps the files; parsing them again brings the workout back.
+    ActivityIngest.deleteDerived(context: ctx, bandID: band, includingScores: true)
+    try? ctx.save()
+    equal("workout gone", count(Workout.self, ctx), 0)
+    _ = await ingest.reparseAll()
+    equal("back and joined", [Double(count(Workout.self, ctx))] + heartRates(ctx, band, summaryID.hex), [1, 150])
+
+    // An earlier version left detail files unsupported: the new parser reads them.
+    let old = container()
+    store(old.mainContext, band: band, details)
+    for blob in (try? old.mainContext.fetch(FetchDescriptor<ActivityBlob>())) ?? [] {
+        blob.parserVersion = 6
+        blob.parseStatus = "unsupported"
+    }
+    _ = await ActivityIngest(context: old.mainContext).ingestPending()
+    equal("parsed after the update", status(old.mainContext, id), "parsed")
+
+    // A signature that is not known stays stored and unsupported.
+    var unknown = [UInt8](details.dropLast(4))
+    unknown[8] = 0x00
+    let crc = ActivityCRC32.checksum(unknown)
+    unknown += [UInt8(crc & 0xFF), UInt8(crc >> 8 & 0xFF), UInt8(crc >> 16 & 0xFF), UInt8(crc >> 24)]
+    store(old.mainContext, band: band, Data(unknown))
+    _ = await ActivityIngest(context: old.mainContext).ingestPending()
+    equal("unknown signature", status(old.mainContext, id), "unsupported")
+    equal("kept, not read", [count(ActivityBlob.self, old.mainContext), heartRates(old.mainContext, band, summaryID.hex).count], [1, 0])
 }
 
 @MainActor
@@ -270,6 +397,7 @@ func run() async {
 
     await runImports(files: names.compactMap(fixture) + [workout])
     await runBackups(files: names.compactMap(fixture) + [workout])
+    await runWorkoutDetails(summary: workout)
 
     // MARK: demo data through the real pipeline
 
@@ -290,6 +418,31 @@ func run() async {
     check("demo workouts are plausible runs", demoWorkouts.allSatisfy {
         ($0.distanceMeters ?? 0) > 3000 && (110 ... 180).contains($0.hrAvg ?? 0) && (240 ... 480).contains($0.paceAvg ?? 0)
     }, "\(demoWorkouts.map { [$0.distanceMeters ?? 0, $0.hrAvg ?? 0, $0.paceAvg ?? 0] }.prefix(3))")
+    // The easy runs have a detail file, the hard ones don't.
+    let demoBand = demoWorkouts.first?.bandID ?? UUID()
+    var drawn = 0
+    for workout in demoWorkouts {
+        let found = (try? dctx.fetch(ActivityBlob.workoutDetails(bandID: demoBand, summary: workout.sourceFileID))) ?? []
+        guard let blob = found.first else { continue }
+        drawn += 1
+        let read = ActivityParser.parse(blob.data)
+        check("demo details: read without a warning", read.isParsed && read.warnings.isEmpty, "\(read.description) \(read.warnings)")
+        guard let trace = WorkoutTrace(file: blob.data) else {
+            check("demo details: something to draw", false)
+            continue
+        }
+        check("demo details: heart rate and pace, broken at the pause",
+              Set(trace.heartRate.map(\.line)).count >= 2 && Set(trace.pace.map(\.line)).count == 2 && trace.speed.isEmpty)
+        check("demo details: paces are a run's", trace.pace.allSatisfy { (240 ... 480).contains($0.value) },
+              "\(trace.pace.map(\.value).min() ?? 0) ... \(trace.pace.map(\.value).max() ?? 0)")
+        let metres = trace.splits.map(\.meters).reduce(0, +)
+        // Up to 100 m after the last kilometre is not a part of its own.
+        let short = Double(workout.distanceMeters ?? 0) - metres
+        check("demo details: kilometres add up", short > -1 && short < 101 && trace.splits.count >= 3,
+              "\(metres) of \(workout.distanceMeters ?? 0)")
+    }
+    equal("demo: a detail file each for the runs that have one", count(ActivityBlob.self, dctx), drawn)
+    check("demo: runs with and without details", drawn >= 5 && drawn < demoWorkouts.count, "\(drawn) of \(demoWorkouts.count)")
     let decoded = demoScores.compactMap(\.result)
     equal("all decode", decoded.count, 30)
     check("first nights: no RR", decoded.prefix(10).allSatisfy { !$0.hasRR })

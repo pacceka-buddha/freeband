@@ -174,6 +174,22 @@ final class ActivityBlob {
     }
 }
 
+extension ActivityBlob {
+    /// The detail files of the workout made from summary file `hex`, the last fetched first: they
+    /// carry the summary's start time and sport (docs/ACTIVITY.md 6.7.1). Matches nothing for a
+    /// workout without a summary file of its own (imported).
+    static func workoutDetails(bandID: UUID, summary hex: String) -> FetchDescriptor<ActivityBlob> {
+        let digits = Array(hex)
+        let bytes = digits.count == 14 ? stride(from: 0, to: 14, by: 2).compactMap { UInt8(String(digits[$0 ..< $0 + 2]), radix: 16) } : []
+        let summary = ActivityFileID(bytes: bytes).flatMap { $0.kind == .workoutSummary ? $0 : nil }
+        let start = summary?.ts ?? .distantPast
+        let subtype = Int(summary?.subtype ?? 0)
+        return FetchDescriptor<ActivityBlob>(
+            predicate: #Predicate { $0.bandID == bandID && $0.ts == start && $0.subtype == subtype && $0.type == 1 && $0.detailType == 0 },
+            sortBy: [SortDescriptor(\.fetchedAt, order: .reverse)])
+    }
+}
+
 /// Webhook target configured on the phone. The secret signs each delivery (HMAC-SHA256).
 @Model
 final class Webhook {

@@ -39,8 +39,8 @@ cd ios/tests/keystore && swiftc ../../Freeband/Band/KeyStore.swift main.swift -o
 cd ios/tests/activity/swift && swiftc ../../../Freeband/Band/ActivityFiles.swift main.swift -o /tmp/act && /tmp/act
 cd ios/tests/activity && python3 activity_ref.py --selftest
 
-# ingest (parser to records and sleep metrics), then the store
-cd ios/tests/ingest && swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift main.swift -o /tmp/ingest && /tmp/ingest
+# ingest (parser to records, sleep metrics and a workout's series), then the store
+cd ios/tests/ingest && swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift ../../Freeband/Data/WorkoutTrace.swift main.swift -o /tmp/ingest && /tmp/ingest
 cd ios/tests/ingest/store && F=../../../Freeband && swiftc -D DEBUG stub.swift $F/Band/ActivityFiles.swift $F/Analytics/*.swift $F/Data/*.swift $F/App/DemoData.swift imports.swift backup.swift main.swift -o /tmp/store && /tmp/store
 
 # the Mi Fitness import: the reference makes made-up copies (needs `zip`), and a Mi Fitness folder, then checks what the app's code read from them

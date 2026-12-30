@@ -369,6 +369,16 @@ func dataJSON(_ payload: ActivityPayload) -> JSON {
         }
         return .object(o)
 
+    case let .workoutDetails(d):
+        return .object([
+            "version": jInt(d.version), "truncated_tail": jInt(d.truncatedTail),
+            "segments": .array(d.segments.map { s -> JSON in
+                .object(["start": jTime(s.start), "records": .array(s.seconds.map { r -> JSON in
+                    .array([jInt(r.heartRate), jInt(r.distanceDm), jInt(r.paceSecPerKm), jInt(r.speedTenthsKmh), .bool(r.kilometreReached)])
+                })])
+            }),
+        ])
+
     case .empty, .unsupported, .error:
         return .null
     }
@@ -882,14 +892,44 @@ check("pad byte != 0 warns but parses (except manual samples v1)") {
         + expect(rejected.error != nil, rejected.description)
 }
 
-check("workouts and unknown kinds are .unsupported(.kind), with the envelope checked") {
+check("workout kinds without a layout and unknown kinds are .unsupported(.kind), with the envelope checked") {
     var e: [String] = []
-    // 0x09 pool swimming: a sport without a summary table
-    for (t, s, d, k) in [(UInt8(1), UInt8(9), UInt8(1), ActivityFileKind.workoutSummary), (1, 3, 0, .workoutDetails),
+    // 0x09 pool swimming: a sport without a summary table or a detail layout; 0x01 outdoor run: no detail layout
+    for (t, s, d, k) in [(UInt8(1), UInt8(9), UInt8(1), ActivityFileKind.workoutSummary), (1, 9, 0, .workoutDetails), (1, 1, 0, .workoutDetails),
                          (1, 23, 2, .workoutGPS), (1, 23, 3, .unknown), (0, 0x1F, 0, .unknown), (0, 0, 2, .unknown)] {
         let id = ActivityFileID(timestamp: 1_760_000_000, version: 9, type: t, subtype: s, detailType: d)
         let r = parsed(makeFile(id, body: [1, 2, 3]))
         e += expect(r.payload == .unsupported(.kind(k)) && r.crc?.ok == true && r.payloadLength == 3, "\(id): \(r.payload)")
+    }
+    return e
+}
+
+check("workout details: what is not read says why; partial and parsed files say what they hold") {
+    var e: [String] = []
+    func id(_ subtype: UInt8, _ version: UInt8) -> ActivityFileID {
+        ActivityFileID(timestamp: 1_760_000_000, version: version, type: 1, subtype: subtype, detailType: 0)
+    }
+    let bike = [UInt8](fixtureBytes("details: indoor cycling v6"))
+    guard bike.count > 40 else { return ["fixture"] }
+    let bikeBody = Array(bike[8 ..< bike.count - 4])
+    let old = parsed(makeFile(id(7, 5), body: bikeBody))
+    e += expect(old.payload == .unsupported(.version(.workoutDetails, 5)), "\(old.payload)")
+    let other = parsed(makeFile(id(7, 6), body: [0xCC, 0xCC, 0xC0, 0x00, 1, 2, 3]))
+    e += expect(other.payload == .unsupported(.signature(.workoutDetails, 6, "ccccc000")), "\(other.payload)")
+    e += expect(other.description.contains("signature ccccc000"), other.description)
+    e += expect(parsed(makeFile(id(7, 6), body: [])).payload == .empty, "empty")
+    let good = parsed(Data(bike))
+    e += expect(good.isParsed && good.warnings.isEmpty && good.description == "workout_details v6: 10 second(s) in 2 segment(s)",
+                "\(good.description) \(good.warnings)")
+    let cut = parsed(makeFile(id(7, 6), body: Array(bikeBody.dropLast(2))))
+    guard case let .workoutDetails(d) = cut.payload else { return e + ["cut: \(cut.payload)"] }
+    e += expect(d.seconds == 9 && d.truncatedTail == 7 && !cut.warnings.isEmpty, "cut: \(d.seconds) \(d.truncatedTail) \(cut.warnings)")
+    // A segment may start a day before the file's time and a week after it, not further.
+    for (shift, ok) in [(-86_400, true), (-86_401, false), (7 * 86_400, true), (7 * 86_400 + 1, false)] {
+        var b = Array(bikeBody.prefix(4)) + [1, 0, 0, 0] + le32(UInt32(1_760_000_000 + shift)) + [0, 0, 0, 0, 0]
+        b += Array(repeating: 100, count: 9)
+        let r = parsed(makeFile(id(7, 6), body: b))
+        if case .workoutDetails = r.payload { e += expect(ok, "shift \(shift) accepted") } else { e += expect(!ok, "shift \(shift): \(r.payload)") }
     }
     return e
 }
@@ -1252,11 +1292,12 @@ check("random single-byte mutations of fixture files (CRC recomputed) never trap
 
 check("random bodies for every kind and version, stage magic sprinkled in, never trap") {
     var rng = SplitMix64(state: 0x5EED)
-    let kinds: [(UInt8, UInt8, UInt8)] = [(0, 0, 0), (0, 0, 1), (0, 8, 0), (0, 8, 1), (0, 8, 3), (0, 3, 0), (0, 6, 0), (1, 8, 1), (0, 0x1F, 0)]
+    let kinds: [(UInt8, UInt8, UInt8)] = [(0, 0, 0), (0, 0, 1), (0, 8, 0), (0, 8, 1), (0, 8, 3), (0, 3, 0), (0, 6, 0), (1, 8, 1), (0, 0x1F, 0),
+                                           (1, 3, 0), (1, 7, 0), (1, 8, 0), (1, 0x16, 0), (1, 0x17, 0)]
     var e: [String] = []
     var runs = 0
     for (t, s, d) in kinds {
-        for v in UInt8(0) ... 6 {
+        for v in UInt8(0) ... 9 {
             for _ in 0 ..< 400 {
                 var body: [UInt8] = []
                 let length = rng.below(260)

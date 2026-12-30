@@ -1,0 +1,1843 @@
+{
+ "source": "made up from the layouts in docs/ACTIVITY.md 6.7 by make_workout_fixtures.py",
+ "cases": [
+  {
+   "name": "details: outdoor walk v9",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680009d800fffff8bffbbbbf5a5a5a5a060000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa55aa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a55da5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a563a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a566a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a569a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a55a5a5a5a040000003378e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa561a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a564a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a56aa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5ea7968bf",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 9,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         90,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         93,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         99,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         102,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         105,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         97,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         100,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         106,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: treadmill v5, no count",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800058c00eccc8028065a5a0078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa5610ca5a5a5a5a5a56411a5a5a5a5a5a50016a5a5a5a5a5a56a00a5a5a5a5a5a56d20a5a5a5a5a5a57025a5a5a5a5a5a5730ca5a5a5a5a59061828d",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 5,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         97,
+         12,
+         null,
+         null,
+         false
+        ],
+        [
+         100,
+         17,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         22,
+         null,
+         null,
+         false
+        ],
+        [
+         106,
+         0,
+         null,
+         null,
+         false
+        ],
+        [
+         109,
+         32,
+         null,
+         null,
+         false
+        ],
+        [
+         112,
+         37,
+         null,
+         null,
+         false
+        ],
+        [
+         115,
+         12,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: treadmill v6",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800068c00ffff8bff060000000078e7685a5a5a5a5aa5680da5a5a5a5a5a5a54201a56b12a5a5a5a5a5a5a54f01a50017a5a5a5a5a5a5a55c01a57100a5a5a5a5a5a5a50000a57421a5a5a5a5a5a5a57601a57726a5a5a5a5a5a5a58301040000003378e7685a5a5a5a5aa56f0ea5a5a5a5a5a5a54d01a57213a5a5a5a5a5a5a55a01a50018a5a5a5a5a5a5a56701a57800a5a5a5a5a5a5a500000c3ab939",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         104,
+         13,
+         322,
+         null,
+         false
+        ],
+        [
+         107,
+         18,
+         335,
+         null,
+         false
+        ],
+        [
+         null,
+         23,
+         348,
+         null,
+         false
+        ],
+        [
+         113,
+         0,
+         null,
+         null,
+         false
+        ],
+        [
+         116,
+         33,
+         374,
+         null,
+         false
+        ],
+        [
+         119,
+         38,
+         387,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         111,
+         14,
+         333,
+         null,
+         false
+        ],
+        [
+         114,
+         19,
+         346,
+         null,
+         false
+        ],
+        [
+         null,
+         24,
+         359,
+         null,
+         false
+        ],
+        [
+         120,
+         0,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: treadmill v9",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800098c00ffff8bffbbbf060000000078e7685a5a5a5a5a5a5a5a5a5a5aa56f0ea5a5a5a5a5a5a54d01a5a5a5a5a5a5a57213a5a5a5a5a5a5a55a01a5a5a5a5a5a5a50018a5a5a5a5a5a5a56701a5a5a5a5a5a5a57800a5a5a5a5a5a5a50000a5a5a5a5a5a5a57b22a5a5a5a5a5a5a58101a5a5a5a5a5a5a57e27a5a5a5a5a5a5a58e01a5a5a5a5a5a5040000003378e7685a5a5a5a5a5a5a5a5a5a5aa5760fa5a5a5a5a5a5a55801a5a5a5a5a5a5a57914a5a5a5a5a5a5a56501a5a5a5a5a5a5a50019a5a5a5a5a5a5a57201a5a5a5a5a5a5a57f00a5a5a5a5a5a5a50000a5a5a5a5a5a556ec13ce",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 9,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         111,
+         14,
+         333,
+         null,
+         false
+        ],
+        [
+         114,
+         19,
+         346,
+         null,
+         false
+        ],
+        [
+         null,
+         24,
+         359,
+         null,
+         false
+        ],
+        [
+         120,
+         0,
+         null,
+         null,
+         false
+        ],
+        [
+         123,
+         34,
+         385,
+         null,
+         false
+        ],
+        [
+         126,
+         39,
+         398,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         118,
+         15,
+         344,
+         null,
+         false
+        ],
+        [
+         121,
+         20,
+         357,
+         null,
+         false
+        ],
+        [
+         null,
+         25,
+         370,
+         null,
+         false
+        ],
+        [
+         127,
+         0,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: indoor cycling v6",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00dfbbbbbf060000000078e7685a5a5a5a5aa576a5a5a5a5a5a5a5a579a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a57fa5a5a5a5a5a5a5a582a5a5a5a5a5a5a5a585a5a5a5a5a5a5a5040000003378e7685a5a5a5a5aa57da5a5a5a5a5a5a5a580a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a586a5a5a5a5a5a5a55a2d2873",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         118,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         121,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         127,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         130,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         133,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         125,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         128,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         134,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: free training v3",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680003a000ffbb060000000078e7685a7da5a5a580a5a5a500a5a5a586a5a5a589a5a5a58ca5a5a5040000003378e7685a84a5a5a587a5a5a500a5a5a58da5a5a5448b2e3e",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 3,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         125,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         128,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         134,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         137,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         140,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         132,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         135,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         141,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: free training v4",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680004a000ffbb060000000078e7685a5a5a5a5a84a5a5a587a5a5a500a5a5a58da5a5a590a5a5a593a5a5a5040000003378e7685a5a5a5a5a8ba5a5a58ea5a5a500a5a5a594a5a5a57dd3c59f",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 4,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         132,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         135,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         141,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         144,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         147,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         139,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         142,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         148,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: elliptical v3",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680003ac00ffff060000000078e7685aa58ba5a58ea5a500a5a594a5a597a5a59aa5040000003378e7685aa592a5a595a5a500a5a59ba5d299c66a",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 3,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         139,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         142,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         148,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         151,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         154,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         146,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         149,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         155,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: rowing v4",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680004b400ffff060000000078e7685a5a5a5a5a92a5a595a5a500a5a59ba5a59ea5a5a1a5a5040000003378e7685a5a5a5a5a99a5a59ca5a500a5a5a2a5a59e205a4b",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 4,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         146,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         149,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         155,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         158,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         161,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         153,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         156,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         162,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: outdoor cycling v3",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680003dc00dfcffb5a5a5a5a060000000078e7685a5a5a5a5aa599a502bd00a5a59ca502c600a5a500a502cf00a5a5a2a5000000a5a5a5a502e100a5a5a8a502ea00a55a5a5a5a040000003378e7685a5a5a5a5aa5a0a502be00a5a5a3a502c700a5a500a502d000a5a5a9a5000000a57ce5d2a4",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 3,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         153,
+         20,
+         null,
+         189,
+         false
+        ],
+        [
+         156,
+         20,
+         null,
+         198,
+         false
+        ],
+        [
+         null,
+         20,
+         null,
+         207,
+         false
+        ],
+        [
+         162,
+         0,
+         null,
+         0,
+         false
+        ],
+        [
+         165,
+         20,
+         null,
+         225,
+         false
+        ],
+        [
+         168,
+         20,
+         null,
+         234,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         160,
+         20,
+         null,
+         190,
+         false
+        ],
+        [
+         163,
+         20,
+         null,
+         199,
+         false
+        ],
+        [
+         null,
+         20,
+         null,
+         208,
+         false
+        ],
+        [
+         169,
+         0,
+         null,
+         0,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: outdoor cycling v5",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680005dc00dfcffb5a5a5a5a060000000078e7685a5a5a5a5a5a5a5a5a5a5aa5a0a502be00a5a5a3a502c700a5a500a502d000a5a5a9a5000000a5a55ca502e200a5a55fa502eb00a55a5a5a5a040000003378e7685a5a5a5a5a5a5a5a5a5a5aa5a7a502bf00a5a55aa502c800a5a500a502d100a5a560a5000000a52628a41f",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 5,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         160,
+         20,
+         null,
+         190,
+         false
+        ],
+        [
+         163,
+         20,
+         null,
+         199,
+         false
+        ],
+        [
+         null,
+         20,
+         null,
+         208,
+         false
+        ],
+        [
+         169,
+         0,
+         null,
+         0,
+         false
+        ],
+        [
+         92,
+         20,
+         null,
+         226,
+         false
+        ],
+        [
+         95,
+         20,
+         null,
+         235,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         167,
+         20,
+         null,
+         191,
+         false
+        ],
+        [
+         90,
+         20,
+         null,
+         200,
+         false
+        ],
+        [
+         null,
+         20,
+         null,
+         209,
+         false
+        ],
+        [
+         96,
+         0,
+         null,
+         0,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: walk v5, every group",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680005d800bf8bfa8fb05a5a5a5a060000000078e7685a5a5a5a5aa5a70516a5a5a5a5a5a5a5a501a55a051ba5a5a5a5a5a5a5b201a5000520a5a5a5a5a5a5a5bf01a5600500a5a5a5a5a5a5a50000a563800ca5a5a5a5a5a5a5d901a5660511a5a5a5a5a5a5a5e6015a5a5a5a040000003378e7685a5a5a5a5aa55e0517a5a5a5a5a5a5a5b001a561051ca5a5a5a5a5a5a5bd01a5000521a5a5a5a5a5a5a5ca01a5670500a5a5a5a5a5a5a500005574bebf",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 5,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         167,
+         22,
+         421,
+         null,
+         false
+        ],
+        [
+         90,
+         27,
+         434,
+         null,
+         false
+        ],
+        [
+         null,
+         32,
+         447,
+         null,
+         false
+        ],
+        [
+         96,
+         0,
+         null,
+         null,
+         false
+        ],
+        [
+         99,
+         12,
+         473,
+         null,
+         true
+        ],
+        [
+         102,
+         17,
+         486,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         94,
+         23,
+         432,
+         null,
+         false
+        ],
+        [
+         97,
+         28,
+         445,
+         null,
+         false
+        ],
+        [
+         null,
+         33,
+         458,
+         null,
+         false
+        ],
+        [
+         103,
+         0,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: walk v5, without groups 4 to 6",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680005d800bf8b300fb05a5a5a5a060000000078e7685a5a5a5a5aa55e0517a5b001a561051ca5bd01a5000521a5ca01a5670500a50000a56a800da5e401a56d0512a5f1015a5a5a5a040000003378e7685a5a5a5a5aa5650518a5bb01a568051da5c801a5000522a5d501a56e0500a50000a049fa63",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 5,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         94,
+         23,
+         432,
+         null,
+         false
+        ],
+        [
+         97,
+         28,
+         445,
+         null,
+         false
+        ],
+        [
+         null,
+         33,
+         458,
+         null,
+         false
+        ],
+        [
+         103,
+         0,
+         null,
+         null,
+         false
+        ],
+        [
+         106,
+         13,
+         484,
+         null,
+         true
+        ],
+        [
+         109,
+         18,
+         497,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         101,
+         24,
+         443,
+         null,
+         false
+        ],
+        [
+         104,
+         29,
+         456,
+         null,
+         false
+        ],
+        [
+         null,
+         34,
+         469,
+         null,
+         false
+        ],
+        [
+         110,
+         0,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: walk v8, thirteen groups",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680008d800ff8ffffff8f8f05a5a5a5a060000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa5650518a5a5a5a5a5a5a5bb01a5a5a5a5a5a5a5a5a568051da5a5a5a5a5a5a5c801a5a5a5a5a5a5a5a5a5000522a5a5a5a5a5a5a5d501a5a5a5a5a5a5a5a5a56e0500a5a5a5a5a5a5a50000a5a5a5a5a5a5a5a5a571800ea5a5a5a5a5a5a5ef01a5a5a5a5a5a5a5a5a5740513a5a5a5a5a5a5a5fc01a5a5a5a5a5a5a5a55a5a5a5a040000003378e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa56c0519a5a5a5a5a5a5a5c601a5a5a5a5a5a5a5a5a56f051ea5a5a5a5a5a5a5d301a5a5a5a5a5a5a5a5a5000523a5a5a5a5a5a5a5e001a5a5a5a5a5a5a5a5a5750500a5a5a5a5a5a5a50000a5a5a5a5a5a5a5a531c50d9c",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 8,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         101,
+         24,
+         443,
+         null,
+         false
+        ],
+        [
+         104,
+         29,
+         456,
+         null,
+         false
+        ],
+        [
+         null,
+         34,
+         469,
+         null,
+         false
+        ],
+        [
+         110,
+         0,
+         null,
+         null,
+         false
+        ],
+        [
+         113,
+         14,
+         495,
+         null,
+         true
+        ],
+        [
+         116,
+         19,
+         508,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         108,
+         25,
+         454,
+         null,
+         false
+        ],
+        [
+         111,
+         30,
+         467,
+         null,
+         false
+        ],
+        [
+         null,
+         35,
+         480,
+         null,
+         false
+        ],
+        [
+         117,
+         0,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: walk v8, heart rate only",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680008d8007f0700007000005a5a5a5a060000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5a6c6f0075787b5a5a5a5a040000003378e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5a7376007c5ed0390c",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 8,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         108,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         111,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         117,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         120,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         123,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         115,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         118,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         124,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: signature with other low bits",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00fd99999d060000000078e7685a5a5a5a5aa561a5a5a5a5a5a5a5a564a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a56aa5a5a5a5a5a5a5a56da5a5a5a5a5a5a5a570a5a5a5a5a5a5a5040000003378e7685a5a5a5a5aa568a5a5a5a5a5a5a5a56ba5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a571a5a5a5a5a5a5a5a2745e17",
+   "expect": {
+    "kind": "workout_details",
+    "crc": {
+     "ok": true
+    },
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         97,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         100,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         106,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         109,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         112,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000051,
+       "records": [
+        [
+         104,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         107,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         113,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: cut inside a record",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00dfbbbbbf080000000078e7685a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a50102033d44ee1d",
+   "expect": {
+    "kind": "workout_details",
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         111,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         114,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         120,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         123,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 3
+    }
+   }
+  },
+  {
+   "name": "details: cut inside the next header",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00dfbbbbbf050000000078e7685a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a50400000005c554426b",
+   "expect": {
+    "kind": "workout_details",
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         111,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         114,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         120,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         123,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 5
+    }
+   }
+  },
+  {
+   "name": "details: next segment from another year",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00dfbbbbbf050000000078e7685a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a501000000001e85665a5a5a5a5aa56fa5a5a5a5a5a5a5750e286f",
+   "expect": {
+    "kind": "workout_details",
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         111,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         114,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         120,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         123,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      }
+     ],
+     "truncated_tail": 22
+    }
+   }
+  },
+  {
+   "name": "details: a segment without records",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00dfbbbbbf050000000078e7685a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a5000000003c78e7685a5a5a5a5acfab604f",
+   "expect": {
+    "kind": "workout_details",
+    "data": {
+     "version": 6,
+     "segments": [
+      {
+       "start": 1760000000,
+       "records": [
+        [
+         111,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         114,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         null,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         120,
+         null,
+         null,
+         null,
+         false
+        ],
+        [
+         123,
+         null,
+         null,
+         null,
+         false
+        ]
+       ]
+      },
+      {
+       "start": 1760000060,
+       "records": []
+      }
+     ],
+     "truncated_tail": 0
+    }
+   }
+  },
+  {
+   "name": "details: first segment from another year",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00dfbbbbbf0500000000d2496b5a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a5417be0b0",
+   "expect_error": true
+  },
+  {
+   "name": "details: walk cut inside a record",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680008d800ffff00000000005a5a5a5a030000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa568050da56b0512a50005dbb48091",
+   "expect_error": true
+  },
+  {
+   "name": "details: walk with a byte left over",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680008d800ffff00000000005a5a5a5a030000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa568050da56b0512a500051700a86c9aea",
+   "expect_error": true
+  },
+  {
+   "name": "details: walk signature without a group",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680008d800000000000000005a5a5a5a030000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa568050da56b0512a5000517327dcec5",
+   "expect_error": true
+  },
+  {
+   "name": "details: walk signature cut off",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680008d800ffff000054a2aea0",
+   "expect_error": true
+  },
+  {
+   "name": "details: walk v4, not read",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680004d800ffff00000000005a5a5a5a030000000078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa568050da56b0512a5000517333a55b1",
+   "expect_error": true
+  },
+  {
+   "name": "details: unknown signature",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800069c00ccccc0050000000078e7685a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a5c63ec5da",
+   "expect": {
+    "kind": "workout_details",
+    "data": null
+   }
+  },
+  {
+   "name": "details: treadmill v5 signature must match in every bit",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e76800058c00eccc8028045a5a0078e7685a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5aa56f0ea5a5a5a5a5a6534ff3",
+   "expect": {
+    "kind": "workout_details",
+    "data": null
+   }
+  },
+  {
+   "name": "details: pool swimming has no layout",
+   "kind": "file",
+   "synthetic": true,
+   "hex": "0078e7680006a400dfbbbbbf050000000078e7685a5a5a5a5aa56fa5a5a5a5a5a5a5a572a5a5a5a5a5a5a5a500a5a5a5a5a5a5a5a578a5a5a5a5a5a5a5a57ba5a5a5a5a5a5a5fc82b7da",
+   "expect": {
+    "kind": "workout_details",
+    "data": null
+   }
+  }
+ ]
+}

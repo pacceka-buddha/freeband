@@ -772,6 +772,97 @@ def parse_workout_summary(fid: FileId, body: bytes):
 
 
 # ---------------------------------------------------------------------------
+# workout details (spec section 6.7)
+
+# (sport subtype, version): signature, segment header length, offset of the record
+# count in the header (None: all that is left), offset of the start time, record
+# length, offsets in the record. "m" is a distance in metres, "dm" in decimetres.
+DETAIL_LAYOUTS = {
+    (0x16, 9): ("FFFFF8BFFBBBBF", 27, 4, 8, 25, {"hr": 1}),
+    (0x03, 5): ("ECCC802806", 115, None, 2, 8, {"hr": 1, "dm": 2}),
+    (0x03, 6): ("FFFF8BFF", 13, 0, 4, 12, {"hr": 1, "dm": 2, "pace": 10}),
+    (0x03, 9): ("FFFF8BFFBBBF", 19, 0, 4, 18, {"hr": 1, "dm": 2, "pace": 10}),
+    (0x07, 6): ("DFBBBBBF", 13, 0, 4, 9, {"hr": 1}),
+    (0x08, 3): ("FFBB", 9, 0, 4, 4, {"hr": 0}),
+    (0x08, 4): ("FFBB", 13, 0, 4, 4, {"hr": 0}),
+    (0x0B, 3): ("FFFF", 9, 0, 4, 3, {"hr": 1}),
+    (0x0D, 4): ("FFFF", 13, 0, 4, 3, {"hr": 0}),
+    (0x17, 3): ("DFCFFB", 17, 4, 8, 7, {"hr": 1, "m": 3, "speed": 4}),
+    (0x17, 5): ("DFCFFB", 23, 4, 8, 7, {"hr": 1, "m": 3, "speed": 4}),
+}
+# Sport 0x16, version: signature bytes, groups, segment header length.
+RUN_WALK = {5: (5, 9, 17), 8: (7, 13, 27)}
+RUN_WALK_SIZES = [1, 1, 1, 1, 1, 4, 1, 1, 2, 2, 2, 2, 2]
+RUN_WALK_FIELDS = {1: "hr", 2: "km", 3: "dm", 8: "pace"}
+
+
+def _run_walk_layout(version: int, body: bytes):
+    size, groups, header = RUN_WALK[version]
+    if len(body) < size:
+        raise Truncated("workout details signature cut off")
+    length, fields = 0, {}
+    for g in range(groups):
+        nibble = (body[g // 2] >> (0 if g % 2 else 4)) & 0x0F
+        if nibble & 0x08:
+            if g in RUN_WALK_FIELDS:
+                fields[RUN_WALK_FIELDS[g]] = length
+            length += RUN_WALK_SIZES[g]
+    if not length:
+        raise FormatError("workout details signature has no group")
+    return size, header, 4, 8, length, fields
+
+
+def _detail_record(raw: bytes, at: dict) -> list:
+    """[heart rate, decimetres, seconds per km, speed in 0.1 km/h, kilometre reached]"""
+    u16 = lambda i: raw[i] | raw[i + 1] << 8
+    hr = raw[at["hr"]] or None if "hr" in at else None
+    dm = raw[at["dm"]] if "dm" in at else raw[at["m"]] * 10 if "m" in at else None
+    pace = u16(at["pace"]) or None if "pace" in at else None
+    speed = u16(at["speed"]) if "speed" in at else None
+    return [hr, dm, pace, speed, bool("km" in at and raw[at["km"]] & 0x80)]
+
+
+def parse_workout_details(fid: FileId, body: bytes):
+    """None for a sport or signature without a layout; FormatError for an unknown version of
+    a known sport, and for contents that do not fit the layout."""
+    sports = {subtype for subtype, _ in DETAIL_LAYOUTS}
+    if fid.subtype not in sports:
+        return None
+    run_walk = fid.subtype == 0x16 and fid.version in RUN_WALK
+    if run_walk:
+        size, header, count_at, start_at, length, fields = _run_walk_layout(fid.version, body)
+    else:
+        if (fid.subtype, fid.version) not in DETAIL_LAYOUTS:
+            raise FormatError(f"workout details subtype {fid.subtype} version {fid.version} unsupported")
+        sig, header, count_at, start_at, length, fields = DETAIL_LAYOUTS[fid.subtype, fid.version]
+        sig = bytes.fromhex(sig)
+        size = len(sig)
+        mask = 0xFF if (fid.subtype, fid.version) == (0x03, 5) else 0x88
+        if len(body) < size or any(a & mask != b & mask for a, b in zip(body, sig)):
+            return None
+    pos, segments, short = size, [], False
+    while len(body) - pos >= header and not short:
+        head = body[pos:pos + header]
+        start = int.from_bytes(head[start_at:start_at + 4], "little")
+        if not fid.ts - 86_400 <= start <= fid.ts + 7 * 86_400:
+            if not segments:
+                raise FormatError("workout details segment starts far from the file's time")
+            break
+        first = pos + header
+        count = (len(body) - first) // length
+        if count_at is not None:
+            declared = int.from_bytes(head[count_at:count_at + 4], "little")
+            short = declared > count
+            count = min(declared, count)
+        records = [_detail_record(body[first + i * length:first + (i + 1) * length], fields) for i in range(count)]
+        segments.append({"start": start, "records": records})
+        pos = first + count * length
+    if run_walk and (short or pos != len(body)):
+        raise FormatError("workout details records do not fill the file")
+    return {"version": fid.version, "segments": segments, "truncated_tail": len(body) - pos}
+
+
+# ---------------------------------------------------------------------------
 # dispatch
 
 
@@ -812,8 +903,10 @@ def parse_file(data: bytes, has_crc: bool = True) -> dict:
         out["data"] = parse_manual_samples(fid, body, pad)
     elif kind == "workout_summary":
         out["data"] = parse_workout_summary(fid, body)
+    elif kind == "workout_details":
+        out["data"] = parse_workout_details(fid, body)
     else:
-        out["data"] = None  # workout details, GPS and unknown kinds: envelope only
+        out["data"] = None  # GPS and unknown kinds: envelope only
     return out
 
 

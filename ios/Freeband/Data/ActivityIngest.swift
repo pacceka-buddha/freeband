@@ -55,7 +55,8 @@ final class ActivityIngest {
     /// woke-up events (Xiaomi Watch S1 Active).
     /// 5: daily details carry the per-minute activity level (the band's Moving minutes).
     /// 6: workout summaries are parsed into Workout rows.
-    static let parserVersion = 6
+    /// 7: workout detail files are read: stored ones change from unsupported to parsed.
+    static let parserVersion = 7
 
     let context: ModelContext
 
