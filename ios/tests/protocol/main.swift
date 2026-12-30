@@ -164,7 +164,7 @@ let hrReply = pb { $0.varint(1, 8); $0.varint(2, 10); $0.message(10, pb { $0.byt
 func hrSet(_ body: Data, _ mode: MiMonitoring.HeartRateMode?, _ sleep: Bool? = nil) -> String {
     MiMonitoring.heartRate(body, mode: mode, sleep: sleep).map { hex(MiMonitoring.set(.heartRate, $0)) } ?? "nil"
 }
-let monitoring: [String: Any] = [
+var monitoring: [String: Any] = [
     "mon_get": MiMonitoring.Setting.allCases.map { hex(MiMonitoring.get($0)) },
     "mon_reply": hex(MiMonitoring.reply(PBMessage(hrReply)!, .heartRate) ?? Data()),
     "mon_reply_other": MiMonitoring.reply(PBMessage(hrReply)!, .spo2) == nil,
@@ -179,6 +179,90 @@ let monitoring: [String: Any] = [
     "mon_stress_parsed": MiMonitoring.stressAllDay(stressBody) ?? true,
     "mon_stress_on": hex(MiMonitoring.set(.stress, MiMonitoring.stress(stressBody, allDay: true)!)),
 ]
+
+// Heart rate and blood oxygen alerts (docs/CAPABILITIES.md §9.2a), on made-up settings. Fields
+// 6, 20 and the extra ones inside 5 and 8 stand for what the app doesn't know.
+func hrAlerts(high: (UInt64, UInt64), low: (UInt64, UInt64), breathing: UInt64? = nil, rhythm: UInt64? = nil, rate: UInt64? = nil) -> Data {
+    pb {
+        $0.varint(1, 0); $0.varint(2, 10); $0.varint(3, high.0); $0.varint(4, high.1)
+        $0.message(5, pb { $0.varint(1, 1); $0.varint(2, 9) })
+        $0.message(6, pb { $0.varint(1, 0); $0.varint(2, 180) })
+        $0.varint(7, 1)
+        $0.message(8, pb { $0.varint(1, low.0); $0.varint(2, low.1); $0.varint(3, 7) })
+        if let breathing { $0.varint(9, breathing) }
+        if let rhythm { $0.varint(10, rhythm) }
+        if let rate { $0.varint(11, rate) }
+        $0.varint(20, 300)
+    }.data
+}
+func spo2Alerts(_ enabled: UInt64, _ limit: UInt64, mode: UInt64 = 2) -> Data {
+    pb {
+        $0.varint(1, 1); $0.varint(2, mode); $0.varint(3, 0)
+        $0.message(4, pb { $0.varint(1, enabled); $0.varint(2, limit); $0.varint(3, 5) })
+        $0.string(21, "ab")
+    }.data
+}
+func alertText(_ body: Data, _ kind: MiMonitoring.AlertKind) -> String {
+    switch MiMonitoring.alert(body, kind) {
+    case .off?: "off"
+    case .on(let limit)?: "on \(limit)"
+    case nil: "none"
+    }
+}
+func alertSet(_ body: Data, _ kind: MiMonitoring.AlertKind, _ value: MiMonitoring.Alert) -> String {
+    MiMonitoring.alert(body, kind, value).map { hex(MiMonitoring.set(kind.setting, $0)) } ?? "nil"
+}
+func switchSet(_ body: Data, _ which: MiMonitoring.OptionalSwitch, _ on: Bool) -> String {
+    MiMonitoring.turn(body, which, on: on).map { hex(MiMonitoring.set(.heartRate, $0)) } ?? "nil"
+}
+let hrQuiet = hrAlerts(high: (0, 100), low: (0, 45), rate: 1)
+let hrLoud = hrAlerts(high: (1, 120), low: (1, 40), breathing: 2, rhythm: 2, rate: 2)
+let hrZeros = hrAlerts(high: (0, 100), low: (0, 45), breathing: 0, rhythm: 0, rate: 0)
+let hrOnes = hrAlerts(high: (0, 100), low: (0, 45), breathing: 1, rhythm: 1, rate: 1)
+let hrOdd = hrAlerts(high: (1, 125), low: (1, 0), rhythm: 3)
+let spo2Quiet = spo2Alerts(0, 90)
+let spo2Loud = spo2Alerts(1, 90, mode: 0)
+// Settings without any alert field.
+let hrPlain = pb { $0.varint(1, 0); $0.varint(2, 10); $0.message(5, pb { $0.varint(1, 1) }); $0.varint(7, 1) }.data
+let spo2Plain = pb { $0.varint(2, 2) }.data
+let brokenInner = pb { $0.varint(1, 0); $0.bytes(8, Data([0x0A, 0x05])); $0.bytes(4, Data([0x0A, 0x05])) }.data
+let alertHeartParsed: [String] = [hrQuiet, hrLoud, hrOdd, hrPlain].map { (body: Data) -> String in
+    alertText(body, .highHeartRate) + ", " + alertText(body, .lowHeartRate)
+}
+let alertOxygenParsed: [String] = [spo2Quiet, spo2Loud, spo2Plain].map { alertText($0, .lowSpO2) }
+let switchParsed: [String] = [hrZeros, hrOnes, hrLoud, hrPlain, hrOdd].map { (body: Data) -> String in
+    let switches: [MiMonitoring.OptionalSwitch] = [.irregularRhythm, .sleepBreathingRate]
+    return switches.map { MiMonitoring.isOn(body, $0).map { "\($0)" } ?? "none" }.joined(separator: " ")
+}
+monitoring.merge([
+    "alert_limits": MiMonitoring.AlertKind.allCases.map { $0.limits },
+    "alert_parsed": alertHeartParsed + alertOxygenParsed,
+    "alert_high_on": alertSet(hrQuiet, .highHeartRate, .on(130)),
+    "alert_high_changed": alertSet(hrLoud, .highHeartRate, .on(150)),
+    "alert_high_off": alertSet(hrLoud, .highHeartRate, .off),
+    "alert_low_on": alertSet(hrQuiet, .lowHeartRate, .on(50)),
+    "alert_low_changed": alertSet(hrLoud, .lowHeartRate, .on(45)),
+    "alert_low_off": alertSet(hrLoud, .lowHeartRate, .off),
+    "alert_spo2_on": alertSet(spo2Quiet, .lowSpO2, .on(85)),
+    "alert_spo2_changed": alertSet(spo2Loud, .lowSpO2, .on(80)),
+    "alert_spo2_off": alertSet(spo2Loud, .lowSpO2, .off),
+    // the band's own limit, kept when another alert changes and when the pick is its "on"
+    "alert_odd_low_on": alertSet(hrOdd, .lowHeartRate, .on(0)),
+    "alert_odd_high_off": alertSet(hrOdd, .highHeartRate, .off),
+    "alert_zeros_high": alertSet(hrZeros, .highHeartRate, .on(100)),
+    "alert_plain_high": alertSet(hrPlain, .highHeartRate, .on(110)),
+    "alert_plain_low": alertSet(hrPlain, .lowHeartRate, .off),
+    "alert_plain_spo2": alertSet(spo2Plain, .lowSpO2, .on(90)),
+    "alert_broken": [alertSet(brokenInner, .lowHeartRate, .on(40)), alertSet(brokenInner, .lowSpO2, .on(90)),
+                     alertSet(Data([0x0A, 0x05, 0x01]), .highHeartRate, .off)],
+    "switch_parsed": switchParsed,
+    "switch_rhythm_off": switchSet(hrOnes, .irregularRhythm, false),
+    "switch_rhythm_on": switchSet(hrLoud, .irregularRhythm, true),
+    "switch_rate_off": switchSet(hrOnes, .sleepBreathingRate, false),
+    "switch_rate_on": switchSet(hrLoud, .sleepBreathingRate, true),
+    "switch_absent": [switchSet(hrZeros, .irregularRhythm, true), switchSet(hrZeros, .sleepBreathingRate, false),
+                      switchSet(hrPlain, .irregularRhythm, true), switchSet(hrOdd, .irregularRhythm, true)],
+]) { $1 }
 
 // The band's state. batteryReply and basicState have the shape a Band 10 Pro sent (firmware 3.201.026).
 func batteryReply(_ state: UInt64?, level: UInt64 = 82) -> PBMessage {
