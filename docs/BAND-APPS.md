@@ -131,4 +131,7 @@ lines of the log (Settings › Diagnostics) answer these:
 - 5: 20/2 comes with code 0 and the app's entry, and the next list has the app.
 - 8, in part: the band sends 20/6 with an app's package and fingerprint by itself. Opening an app from the phone was not tried.
 
-Still open: 2, 6, 7, 9 and 10.
+- 7: the app is gone from the next list, tried twice. Whether 20/3 itself is answered was not looked at.
+- 10, with a watch face and by closing Freeband: `docs/WATCH-FACES.md` section 5.
+
+Still open: 2, 6 and 9.
