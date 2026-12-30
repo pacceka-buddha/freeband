@@ -472,7 +472,7 @@ Kaynaklar: Gadgetbridge `02d33e3` (yukarıdaki `d4bd8367`'den yeni; satır numar
 3. Bandın kendi ekranı (ya da Mi Fitness) yazılan sınırı gösteriyor mu.
 4. Uyarı gerçekten geliyor mu (ölçüm açık ve kapalı; SpO2 için "yalnız uykuda" da).
 
-[ÖLÇÜM, `M2345B1`, 3.1.35, build 269, 2026-12-31]: yüksek nabız sınırı 120'den 130'a, sonra yine 120'ye alındı. Her yazmadan sonra bant baştan okundu: yalnız bu sınır değişmişti, ekrandaki öteki ayarlar aynıydı. 1'deki ham alanlar, 3 ve 4 hâlâ açık.
+[ÖLÇÜM, `M2345B1`, 3.1.35, build 269, 2026-12-31]: yüksek nabız sınırı 120'den 130'a, sonra yine 120'ye alındı. Her yazmadan sonra bant baştan okundu: yalnız bu sınır değişmişti, ekrandaki öteki ayarlar aynıydı. Bandın yeniden başlatılmasından sonra da aynı kaldılar. 1: `8/10` cevabında 3, 4, 5, 7, 8, 10 ve 11 var, 6 ve 9 yok; 10 = 2 (kapalı), 11 = 1 (açık). `8/8` cevabında 4 var, içi `{1 = 0, 2 = 0}` (kapalı). 3 ve 4 hâlâ açık.
 
 ### 9.3 Stres
 
