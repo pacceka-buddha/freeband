@@ -472,6 +472,8 @@ Kaynaklar: Gadgetbridge `02d33e3` (yukarıdaki `d4bd8367`'den yeni; satır numar
 3. Bandın kendi ekranı (ya da Mi Fitness) yazılan sınırı gösteriyor mu.
 4. Uyarı gerçekten geliyor mu (ölçüm açık ve kapalı; SpO2 için "yalnız uykuda" da).
 
+[ÖLÇÜM, `M2345B1`, 3.1.35, build 269, 2026-12-31]: yüksek nabız sınırı 120'den 130'a, sonra yine 120'ye alındı. Her yazmadan sonra bant baştan okundu: yalnız bu sınır değişmişti, ekrandaki öteki ayarlar aynıydı. 1'deki ham alanlar, 3 ve 4 hâlâ açık.
+
 ### 9.3 Stres
 
 - **Mesaj:** GET `Command{8,14}`, SET `Command{8,15}` → `Command.health(10).stress(10).{allDayTracking 1, relaxReminder 2{enabled 1, unknown2 2 = 0}}` [KOD] `P/xiaomi/wear_fitness.proto:123-136`, `X/services/XiaomiHealthService.java:711-741`.
