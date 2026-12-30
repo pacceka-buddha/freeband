@@ -4,7 +4,7 @@ What Freeband sends to read the watch faces installed on a band, show another on
 
 Marks: `[CODE]` read in a source, `[REPORTED]` measured by another project on its own device, `[MEASURED]` seen on a device with Freeband, `[UNVERIFIED]` inferred or not tried yet.
 
-**State:** listing and switching work on a Smart Band 9 (2026-12-25, 2026-12-29). Installing a face from a file (section 7) works there too (2026-12-31). Deleting has not been tried on a band. Section 5 is the list of what is checked and what is open.
+**State:** listing and switching work on a Smart Band 9 (2026-12-25, 2026-12-29). Installing a face from a file (section 7) works there too (2026-12-31). So does deleting one. Section 5 is the list of what is checked and what is open.
 
 ## 1. Sources
 
@@ -107,11 +107,12 @@ For installing (section 7). Ticked: checked on a Smart Band 9 (firmware 3.1.35) 
 - [x] The answer to 4/4 is the bare code in 6.5 (0), without an id or a part size. The answer to 22/0 names the part size, 4096, with status 0 and resume position 0.
 - [x] It installs. The verdict comes in field 6.7 with the id, code 3 (in use), and two fields no source names: 3 = 1 and 4 = 2. The new list has the face.
 - [x] The band shows the new face by itself: the list marks it as shown, and Freeband sent no 4/1.
-- [ ] The new face has `can be deleted`. Whether deleting it works is not tried.
+- [x] The new face has `can be deleted`, and deleting it works once another face is shown: the next list is without it.
 - [x] The preview picture in that file is 122 × 310, which passes the shape check (0.394 to 0.392).
-- [ ] The same file again: which code does 4/4 give (2 already there, or 5 downgrade)?
+- [x] The same file again, with the face still on the band: the band refuses it in its answer to 4/4 (the exact code was not noted), and Freeband says that it has the same or a newer version.
 - [ ] A face made for another model that Freeband lets through (a Band 8 face has the same screen): what the band answers. Only with a face the user chose and accepts the risk for.
-- [ ] Bluetooth off halfway: the page says the face isn't installed, the list is marked as old, the band still works, and the same file can be installed again (code 0 to 4/4, and 0 as the resume position).
+- [ ] Stopped halfway, by closing Freeband during the upload (Bluetooth off was not tried): the band goes on working, its list has the old four faces, and an app installs normally. The same face can't be installed again, because 22/0 then names a resume position. It was 110408 of 216132 bytes: 27 parts of 4090 bytes less the 22 bytes in front of the file, so it counts bytes of the file. Installing another file does not clear it. Whether a restart of the band does is open.
+- [x] A face for a Band 9 Pro is refused before anything is sent: its preview picture is 230 × 328.
 - [x] 216 KB took 15 seconds, from the upload's answer to the verdict.
 
 `[MEASURED]` again on 2026-12-29 (build 223): the page listed 4 faces; a face chosen on the band showed on the page; the first face was set again from the phone. With Bluetooth off the page says so, greys the list and claims no change, and it works again once Bluetooth is back. Turning Bluetooth off right after a tap did not catch a switch halfway: it had finished.
