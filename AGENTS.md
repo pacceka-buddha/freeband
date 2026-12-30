@@ -38,6 +38,8 @@ cd ios/tests/keystore && swiftc ../../Freeband/Band/KeyStore.swift main.swift -o
 # activity files: Swift against the fixtures and the Python reference, then the reference alone
 cd ios/tests/activity/swift && swiftc ../../../Freeband/Band/ActivityFiles.swift main.swift -o /tmp/act && /tmp/act
 cd ios/tests/activity && python3 activity_ref.py --selftest
+cd ios/tests/activity && bash mistakes.sh
+cd ios/tests/pictures && bash run.sh
 
 # ingest (parser to records, sleep metrics and a workout's series), then the store
 cd ios/tests/ingest && swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift ../../Freeband/Data/WorkoutTrace.swift main.swift -o /tmp/ingest && /tmp/ingest

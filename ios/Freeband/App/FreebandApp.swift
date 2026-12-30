@@ -149,6 +149,15 @@ struct RootView: View {
         if ProcessInfo.processInfo.arguments.contains("-show-freeband-live")
             || ProcessInfo.processInfo.arguments.contains("-show-freeband-scores") { router.tab = .band; return }
         #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-freeband-workout"), i + 1 < args.count {
+            let all = (try? session.container.mainContext.fetch(FetchDescriptor<Workout>(sortBy: [SortDescriptor(\Workout.start, order: .reverse)]))) ?? []
+            if let pick = all.first(where: { $0.sourceFileID.hasPrefix("demo-") == (args[i + 1] == "1") }) {
+                router.tab = .today
+                router.todayPath = [.workout(fileID: pick.sourceFileID)]
+            }
+            return
+        }
         guard let screen = DebugScreen.current else { return }
         let today = DayKey.current(model.today).index + DebugScreen.dayOffset
         switch screen {

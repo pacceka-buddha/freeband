@@ -162,6 +162,7 @@ struct WorkoutDetailView: View {
                 .padding(.bottom, FBSpace.xl)
             }
         }
+        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-freeband-bottom") ? .bottom : .top)
         .fbScreen()
         .navigationTitle(workouts.first?.sportName ?? String(localized: "Workout", comment: "Activity file kind"))
         .navigationBarTitleDisplayMode(.inline)
@@ -300,6 +301,9 @@ private struct WorkoutChart: View {
                 }
             }
             .inspectDates { selected = $0 }
+            .onAppear {
+                if ProcessInfo.processInfo.arguments.contains("-freeband-pick"), !points.isEmpty { selected = points[points.count / 3].date }
+            }
             .frame(height: height)
             .accessibilityLabel(Text(title))
             .accessibilityValue(Text(String(localized: "From \(format(low)) to \(format(high))",
