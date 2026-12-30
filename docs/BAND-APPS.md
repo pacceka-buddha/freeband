@@ -122,3 +122,13 @@ lines of the log (Settings › Diagnostics) answer these:
 8. 20/4: does the app open, and is there a 20/6?
 9. A file that is not a signed app: what does the band answer?
 10. Turning Bluetooth off during an upload, then reading the list: nothing half-installed?
+
+`[MEASURED]` on that band on 2026-12-31 (build 267), with a free game of 111,502 bytes that was not on it before:
+
+- 1: yes. Each entry has package, fingerprint (20 bytes), version, removable and name.
+- 3: 20/1 is answered with field 22.3 {1 = 0} and no slice length. 22/0 gives status 0, resume position 0 and slice length 4096, so 28 parts of 4090 bytes.
+- 4: 8 seconds from the first part to the verdict. Nothing was sent again.
+- 5: 20/2 comes with code 0 and the app's entry, and the next list has the app.
+- 8, in part: the band sends 20/6 with an app's package and fingerprint by itself. Opening an app from the phone was not tried.
+
+Still open: 2, 6, 7, 9 and 10.
