@@ -16,7 +16,7 @@ struct FileUpload {
         case refused(UInt64)
         /// It names another file, or asks for compression.
         case wrongFile
-        /// It already holds part of the file. Freeband doesn't resume.
+        /// It already holds part of the file, and the rest can't be sent.
         case partlyThere
         /// A part size that can't be used.
         case badSlice
@@ -30,6 +30,9 @@ struct FileUpload {
     let md5: Data // Xiaomi's file identifier
     private var file: Data
     private let fallbackSlice: UInt64
+    private let resumes: Bool
+    /// The bytes of the file the band already had. Only the rest is sent.
+    private(set) var resumed = 0
     private var bytes = Data()
     private(set) var slice = 0
     private(set) var total = 0
@@ -39,16 +42,22 @@ struct FileUpload {
     private var retries = 0
 
     /// `fallbackSlice`: the part size when the band names none.
-    init(type: UInt8, file: Data, fallbackSlice: UInt64 = 2048) {
+    /// `resumes`: whether to go on where an earlier try stopped, when the band says so.
+    init(type: UInt8, file: Data, fallbackSlice: UInt64 = 2048, resumes: Bool = false) {
         fileType = type
         self.file = file
         self.fallbackSlice = fallbackSlice
+        self.resumes = resumes
         md5 = Data(Insecure.MD5.hash(data: file))
     }
 
     var allSent: Bool { total > 0 && sent == total }
     var complete: Bool { total > 0 && confirmed == total }
-    var percent: Int { total > 0 ? confirmed * 100 / total : 0 }
+    /// The share of the whole file the band has.
+    var percent: Int {
+        guard total > 0, !file.isEmpty else { return 0 }
+        return (resumed * total + (file.count - resumed) * confirmed) * 100 / (file.count * total)
+    }
 
     /// Command{22,0}.
     var request: Data {
@@ -71,14 +80,15 @@ struct FileUpload {
         guard let ack = message.message(24)?.message(2), let status = ack.varints[2] else { return .unreadable }
         guard status == 0 else { return .refused(status) }
         guard ack.blobs[1] == md5, ack.varints[3, default: 0] == 0 else { return .wrongFile }
-        guard ack.varints[4, default: 0] == 0 else { return .partlyThere }
+        let held = ack.varints[4] ?? 0
+        guard held == 0 || (resumes && held < UInt64(file.count)) else { return .partlyThere }
         let limit = [ack.varints[5] ?? 0, hint, fallbackSlice].first(where: { $0 != 0 })!
         guard limit >= 32 && limit <= 64512 else { return .badSlice }
         let size = Int(limit) - 6
-        let envelope = Self.envelope(file, type: fileType)
+        let envelope = Self.envelope(file, type: fileType, from: Int(held))
         let parts = (envelope.count + size - 1) / size
         guard parts <= Int(UInt16.max) else { return .badSlice }
-        (slice, bytes, total) = (size, envelope, parts)
+        (slice, bytes, total, resumed) = (size, envelope, parts, Int(held))
         return .ready
     }
 
@@ -89,12 +99,14 @@ struct FileUpload {
         return control.varints[1] ?? 0
     }
 
-    /// 00 | type | MD5 | size | file | CRC32 of all before it.
-    static func envelope(_ file: Data, type: UInt8) -> Data {
+    /// 00 | type | MD5 | size | file | CRC32 of all before it. From `start` on: the size and the
+    /// CRC are those of the rest, the MD5 stays the whole file's.
+    static func envelope(_ file: Data, type: UInt8, from start: Int = 0) -> Data {
+        let rest = file.dropFirst(start)
         var data = Data([0, type])
         data.append(contentsOf: Insecure.MD5.hash(data: file))
-        withUnsafeBytes(of: UInt32(file.count).littleEndian) { data.append(contentsOf: $0) }
-        data.append(file)
+        withUnsafeBytes(of: UInt32(rest.count).littleEndian) { data.append(contentsOf: $0) }
+        data.append(rest)
         let crc = data.withUnsafeBytes { crc32(0, $0.bindMemory(to: UInt8.self).baseAddress, uInt($0.count)) }
         withUnsafeBytes(of: UInt32(truncatingIfNeeded: crc).littleEndian) { data.append(contentsOf: $0) }
         return data

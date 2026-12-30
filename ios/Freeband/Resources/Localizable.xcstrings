@@ -1451,12 +1451,12 @@
         }
       }
     },
-    "The band still holds part of an earlier try, which Freeband can't continue. Restart the band and try again.": {
+    "The band still holds part of an earlier try, and Freeband can't continue it.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bantta önceki bir denemeden kalan bir parça var ve Freeband onu sürdüremiyor. Bandı yeniden başlatıp yeniden deneyin."
+            "value": "Bantta önceki bir denemeden kalan bir parça var ve Freeband onu sürdüremiyor."
           }
         }
       }

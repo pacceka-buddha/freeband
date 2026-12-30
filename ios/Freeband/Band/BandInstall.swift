@@ -110,7 +110,7 @@ final class BandInstall: BandTransfer, Equatable {
     private let onProgress: (Stage, Int) -> Void
     private let onEnd: (Report) -> Void
 
-    /// `onProgress`: the stage and the share of the file the band has acknowledged, in percent.
+    /// `onProgress`: the stage and the share of the file the band has, in percent.
     /// `onEnd`: called once, when the session is over.
     init(_ rules: Rules, onProgress: @escaping (Stage, Int) -> Void = { _, _ in },
          onEnd: @escaping (Report) -> Void) {
@@ -126,6 +126,7 @@ final class BandInstall: BandTransfer, Equatable {
     var slice: Int { upload?.slice ?? 0 }
     var total: Int { upload?.total ?? 0 }
     var confirmed: Int { upload?.confirmed ?? 0 }
+    var resumed: Int { upload?.resumed ?? 0 }
 
     /// The first command.
     func start() -> Data {
@@ -201,7 +202,7 @@ final class BandInstall: BandTransfer, Equatable {
             guard status == 0 else { end(.refused(stage, status)); return nil }
             guard let reply = rules.readPrepare(message) else { end(.unreadable(stage)); return nil }
             guard reply.status == 0 else { end(.declined(reply.status)); return nil }
-            let upload = FileUpload(type: rules.fileType, file: rules.file)
+            let upload = FileUpload(type: rules.fileType, file: rules.file, resumes: true)
             self.upload = upload
             hint = reply.slice
             move(.negotiating)
