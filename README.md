@@ -33,7 +33,7 @@ Read your Xiaomi Smart Band 10 / 10 Pro, Redmi Watch 5 Active or Xiaomi Watch S1
 | English and Turkish, light and dark themes | done |
 | Webhooks (sent from the phone to your own address, signed) and CSV/JSON export | done |
 | The account server (REST API, web panel, invites) | removed on 2026-11-14: nobody used it. The website stays |
-| Health monitoring settings on the band: heart rate interval, heart rate during sleep, blood oxygen, all-day stress (Band tab) | reading verified on a Band 10 Pro (firmware 3.201.026), and writing the heart rate interval; the other writes not tried yet |
+| Health monitoring settings on the band: heart rate interval, heart rate during sleep, blood oxygen, all-day stress, and the alerts for high and low heart rate and low blood oxygen (Band tab) | reading verified on a Band 10 Pro (firmware 3.201.026), and writing the heart rate interval; the three alert limits changed and set back on a Smart Band 9 (firmware 3.1.35), a real alert not seen yet; the other writes not tried yet |
 | [Sleep stage inspection, daily score changes and interactive trends](docs/DESIGN-REVIEW.md) | tested in the simulator with synthetic data |
 | [Notification sharing and reconnection](docs/RELIABILITY.md) | Freeband test message acknowledged on a Band 10 Pro. Locked-phone delivery from other apps still needs field checks |
 | [Freeband Scores](docs/FREEBAND-SCORES.md) | manual watch face updates verified on Smart Band 10 Pro Global with firmware 3.201.026. A transfer may require a retry |

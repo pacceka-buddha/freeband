@@ -233,6 +233,50 @@ want.update({
     "mon_stress_parsed": False,
     "mon_stress_on": mon_set(15, 10, f_varint(1, 1) + f_bytes(2, f_varint(1, 1) + f_varint(2, 0))),
 })
+# Heart rate and blood oxygen alerts, field by field again: an alert that is turned off keeps its
+# limit; 9, 10 and 11 go back only when the band sent something other than 0.
+def hr_alerts(high, low, breathing=None, rhythm=None, rate=None):
+    out = (f_varint(1, 0) + f_varint(2, 10) + f_varint(3, high[0]) + f_varint(4, high[1])
+           + f_bytes(5, f_varint(1, 1) + f_varint(2, 9)) + f_bytes(6, f_varint(1, 0) + f_varint(2, 180))
+           + f_varint(7, 1) + f_bytes(8, f_varint(1, low[0]) + f_varint(2, low[1]) + f_varint(3, 7)))
+    for number, value in ((9, breathing), (10, rhythm), (11, rate)):
+        if value is not None:
+            out += f_varint(number, value)
+    return out + f_varint(20, 300)
+def spo2_alerts(enabled, limit, mode=2):
+    return (f_varint(1, 1) + f_varint(2, mode) + f_varint(3, 0)
+            + f_bytes(4, f_varint(1, enabled) + f_varint(2, limit) + f_varint(3, 5)) + f_bytes(21, b"ab"))
+def hr_cmd(body): return mon_set(11, 8, body)
+def spo2_cmd(body): return mon_set(9, 7, body)
+loud = dict(breathing=2, rhythm=2, rate=2)
+ones = dict(breathing=1, rhythm=1, rate=1)
+plain_head = f_varint(1, 0) + f_varint(2, 10) + f_bytes(5, f_varint(1, 1)) + f_varint(7, 1)
+want.update({
+    "alert_limits": [[100, 110, 120, 130, 140, 150], [40, 45, 50], [80, 85, 90]],
+    "alert_parsed": ["off, off", "on 120, on 40", "on 125, on 0", "none, none", "off", "on 90", "none"],
+    "alert_high_on": hr_cmd(hr_alerts((1, 130), (0, 45), rate=1)),
+    "alert_high_changed": hr_cmd(hr_alerts((1, 150), (1, 40), **loud)),
+    "alert_high_off": hr_cmd(hr_alerts((0, 120), (1, 40), **loud)),
+    "alert_low_on": hr_cmd(hr_alerts((0, 100), (1, 50), rate=1)),
+    "alert_low_changed": hr_cmd(hr_alerts((1, 120), (1, 45), **loud)),
+    "alert_low_off": hr_cmd(hr_alerts((1, 120), (0, 40), **loud)),
+    "alert_spo2_on": spo2_cmd(spo2_alerts(1, 85)),
+    "alert_spo2_changed": spo2_cmd(spo2_alerts(1, 80, mode=0)),
+    "alert_spo2_off": spo2_cmd(spo2_alerts(0, 90, mode=0)),
+    "alert_odd_low_on": hr_cmd(hr_alerts((1, 125), (1, 0), rhythm=3)),
+    "alert_odd_high_off": hr_cmd(hr_alerts((0, 125), (1, 0), rhythm=3)),
+    "alert_zeros_high": hr_cmd(hr_alerts((1, 100), (0, 45))),
+    "alert_plain_high": hr_cmd(plain_head + f_varint(3, 1) + f_varint(4, 110)),
+    "alert_plain_low": hr_cmd(plain_head + f_bytes(8, f_varint(1, 0))),
+    "alert_plain_spo2": spo2_cmd(f_varint(2, 2) + f_varint(1, 1) + f_bytes(4, f_varint(1, 1) + f_varint(2, 90))),
+    "alert_broken": ["nil", "nil", "nil"],
+    "switch_parsed": ["none none", "true true", "false false", "none none", "none none"],
+    "switch_rhythm_off": hr_cmd(hr_alerts((0, 100), (0, 45), breathing=1, rhythm=2, rate=1)),
+    "switch_rhythm_on": hr_cmd(hr_alerts((1, 120), (1, 40), breathing=2, rhythm=1, rate=2)),
+    "switch_rate_off": hr_cmd(hr_alerts((0, 100), (0, 45), breathing=1, rhythm=1, rate=2)),
+    "switch_rate_on": hr_cmd(hr_alerts((1, 120), (1, 40), breathing=2, rhythm=2, rate=1)),
+    "switch_absent": ["nil", "nil", "nil", "nil"],
+})
 # The band's state: charging is battery state 1 (2 and 3 are not); the 2/78 reply is not read;
 # the 2/79 push is {charging 1: 1 yes / 2 no, wearing 2, sleep 3}.
 want.update({

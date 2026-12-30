@@ -445,6 +445,35 @@ Hepsi telefon → bant, GET/SET çifti, arka plan gerektirmez. **Freeband'de 9.1
   - Band 10 notu: "yalnız uykuda" (1) kabloda geçerli ama ne bantta ne Xiaomi uygulamasında gösteriliyor; bantta kapalı gibi görünür [KOD] `P/xiaomi/wear_fitness.proto:71-76`.
 - **Efor / risk:** S / düşük.
 
+### 9.2a Nabız ve kan oksijeni uyarıları (2026-12-31; Freeband'de `FB/Band/MiMonitoring+Alerts.swift`)
+
+Kaynaklar: Gadgetbridge `02d33e3` (yukarıdaki `d4bd8367`'den yeni; satır numaraları bu sürümün) ve AstroBox `ABP/wear_fitness.proto`. Bir Smart Band 9'da ölçülenler bölümün sonunda.
+
+| Alan | Gadgetbridge [KOD] `P/xiaomi/wear_fitness.proto` | AstroBox [AB] `ABP/wear_fitness.proto` |
+|---|---|---|
+| nabız 3, 4 | `alarmHighEnabled`, `alarmHighThreshold` 100, 110 … 150 (`:94-95`) | `warning`, `warning_value` (`:268-269`) |
+| nabız 6 | yok | `warning_sport` {1, 2} (`:274`) |
+| nabız 8 | `heartRateAlarmLow` {1 açık, 2 sınır 40/45/50} (`:108-110`) | `warning_low` {`warning`, `warning_value`} (`:235-238`, `:270`) |
+| nabız 10, 11 | `irregularRhythmAlert`, `sleepRespiratoryRate`: 0 yok, 1 açık, 2 kapalı (`:100-101`) | `abnormal_cardiac`, `sleep_breathe_rate`, `OptionalSwitcher` 0/1/2 (`:271`, `:275`; `ABP/wear_common.proto:499-503`) |
+| SpO2 3 | `interval` (dk; 10 ya da 30; düz aç/kapa anahtarlı saatlerde 0) (`:76`) | `frequency` |
+| SpO2 4 | `alarmLow` {1 açık, 2 sınır 90/85/80} (`:86-88`) | `warning_non_sleep` (`:251`) |
+
+- **Kapatma:** Gadgetbridge SpO2 uyarısını kapatırken bandın son bildirdiği sınırı geri gönderiyor [KOD] `X/services/XiaomiHealthService.java:564-575`; nabız uyarısını kapatırken sınır 0 gönderiyor (`:659-663`). Freeband ikisinde de bandın sınırını olduğu gibi bırakır, yalnız açık/kapalı alanını değiştirir [FB].
+- **Ölçüm kapalıyken:** Gadgetbridge'in Xiaomi ayar ekranında SpO2 alt sınır uyarısı "tüm gün ölçüm" anahtarına bağlı [KOD] `res/xml/devicesettings_heartrate_sleep_alert_activity_stress_spo2.xml` (`spo2_low_alert_threshold`, `android:dependency`). Mod seçimi olan saatlerde bağ kaldırılıyor, çünkü uyarı "yalnız uykuda" modunda da geçerli [KOD] `XD/XiaomiSettingsCustomizer.java:144-148`. Freeband bu yüzden yalnız mod 0 iken "uyarı için ölçümü aç" satırı gösterir. AstroBox'ın alan adı (`warning_non_sleep`) uyarının uykuda çalışmadığını düşündürüyor [TAHMİN]; "yalnız uykuda" modunda ne olduğu bilinmiyor.
+- Aynı ekranda **nabız uyarıları hiçbir ölçüm ayarına bağlı değil** [KOD]. Nabız ölçümü kapalıyken (`disabled 1`) uyarının çalışıp çalışmadığı bilinmiyor; Freeband bir şey iddia etmiyor.
+- Freeband bir uyarı satırını yalnız bant o alanı bildirdiyse gösterir (3 ya da 4; 8; SpO2 4). 10 ve 11 için anahtar yalnız değer 1 ya da 2 iken vardır; 0 gelen alan geri gönderilmez.
+
+**Cihazda bakılacaklar** (Band 9 `M2345B1`, 3.1.35):
+
+1. `8/10` ve `8/8` okumasında 3, 4, 8 (nabız) ve 4 (SpO2) geliyor mu; 6, 9, 10, 11 geliyor mu, hangi değerle.
+2. Bir sınır yazılınca bant `status 0` dönüyor mu ve sonraki okumada yalnız o alan mı değişiyor.
+3. Bandın kendi ekranı (ya da Mi Fitness) yazılan sınırı gösteriyor mu.
+4. Uyarı gerçekten geliyor mu (ölçüm açık ve kapalı; SpO2 için "yalnız uykuda" da).
+
+[ÖLÇÜM, `M2345B1`, 3.1.35, 2026-12-31]: yüksek nabız sınırı 120'den 130'a, sonra yine 120'ye alındı. Her yazmadan sonra bant baştan okundu: yalnız bu sınır değişmişti, ekrandaki öteki ayarlar aynıydı. Bandın yeniden başlatılmasından sonra da aynı kaldılar. 1: `8/10` cevabında 3, 4, 5, 7, 8, 10 ve 11 var, 6 ve 9 yok; 10 = 2 (kapalı), 11 = 1 (açık). `8/8` cevabında 4 var, içi `{1 = 0, 2 = 0}` (kapalı). 3 ve 4 hâlâ açık.
+
+[ÖLÇÜM, aynı bant, aynı gün]: 2 öteki iki sınırda da doğru. Düşük nabız 40'tan 45'e, düşük kan oksijeni kapalıdan 80'e alındı, sonra ikisi de geri alındı. Bant `8/11` ve `8/9`'a her seferinde `status 0` döndü, sonraki okumada yalnız yazılan alan değişmişti (nabız 8 = `{1 = 1, 2 = 45}`, SpO2 4 = `{1 = 1, 2 = 80}`). SpO2 uyarısı kapatılınca bant sınırı yeniden 0 bildirdi. Sonunda üç cevap da (`8/8`, `8/10`, `8/14`) baştakiyle bayt bayt aynıydı.
+
 ### 9.3 Stres
 
 - **Mesaj:** GET `Command{8,14}`, SET `Command{8,15}` → `Command.health(10).stress(10).{allDayTracking 1, relaxReminder 2{enabled 1, unknown2 2 = 0}}` [KOD] `P/xiaomi/wear_fitness.proto:123-136`, `X/services/XiaomiHealthService.java:711-741`.
