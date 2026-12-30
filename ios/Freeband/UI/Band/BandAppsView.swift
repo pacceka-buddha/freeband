@@ -150,7 +150,7 @@ private struct BandAppsPage: View {
     private func row(_ app: MiApps.App, isLast: Bool) -> some View {
         HStack(spacing: 0) {
             Button { update(.open(app)) } label: {
-                ListRow(title: app.title, subtitle: String(localized: "Version \(Int(clamping: app.version))"),
+                ListRow(title: app.title, subtitle: String(localized: "Version \(String(app.version))"),
                         systemImage: "app", accessory: .none, showsDivider: false)
             }
             .buttonStyle(.fbRow)
