@@ -153,7 +153,7 @@ private struct WatchFacesPage: View {
                     .textStyle(.subhead)
                     .foregroundStyle(.textSecondary)
                 Button(String(localized: "Install \(file.title)")) { install(file) }
-                    .buttonStyle(.fbSecondary)
+                    .buttonStyle(.fbPrimary)
                     .disabled(busy)
                 Button(String(localized: "Cancel")) { picked = nil }
                     .buttonStyle(.fbTertiary)
