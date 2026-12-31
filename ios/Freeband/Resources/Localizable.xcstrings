@@ -2693,16 +2693,6 @@
         }
       }
     },
-    "Read from the band again": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Banttan yeniden oku"
-          }
-        }
-      }
-    },
     "The goal alert and the third goal show up when the band reports them. A change goes to the band at once.": {
       "localizations": {
         "tr": {

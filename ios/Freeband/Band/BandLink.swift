@@ -1233,6 +1233,9 @@ final class BandLink: NSObject, ObservableObject {
             ]
             if let what = known["\(type)/\(subtype)"] {
                 note("← \(type)/\(subtype) \(what) (not answered)")
+            } else if type == MiGoals.type, subtype == 0 {
+                // Body details stay out of the log, also when the band sends them unasked.
+                note("← not handled: \(BandLogText.text(lastCommandBody))")
             } else {
                 note("← \(type)/\(subtype) not handled: \(Self.hexPrefix(lastCommandBody, limit: 240))")
             }
