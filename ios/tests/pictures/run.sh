@@ -66,16 +66,16 @@ shot() { # name, appearance, text size, language, then launch arguments
   sips -Z 1100 /tmp/full.png --out "$report/$name.png" > /dev/null
   pictures+=("$name")
 }
-shot 01-light        light large en -freeband-workout 0
-shot 02-light-lower  light large en -freeband-workout 0 -freeband-bottom 1
-shot 03-dark-picked  dark  large en -freeband-workout 0 -freeband-pick 1
-shot 04-without      dark  large en -freeband-workout 1
-shot 05-turkish      dark  large tr -freeband-workout 0
-shot 06-turkish-low  dark  large tr -freeband-workout 0 -freeband-bottom 1
-shot 07-big-text     light accessibility-large en -freeband-workout 0 -freeband-pick 1
-shot 08-big-text-low light accessibility-large en -freeband-workout 0 -freeband-bottom 1
-shot 09-miles        light large en -freeband-workout 0 -units imperial
-shot 10-today        light large en -freeband-day -1
+shot 01-light          light large en -freeband-workout 0 -units metric
+shot 02-pace           light large en -freeband-workout 0 -units metric -freeband-anchor 0.55
+shot 03-kilometres     light large en -freeband-workout 0 -units metric -freeband-anchor 0.85
+shot 04-without        dark  large en -freeband-workout 1 -units metric
+shot 05-dark-picked    dark  large tr -freeband-workout 0 -freeband-pick 1 -freeband-anchor 0.55
+shot 06-turkish-low    dark  large tr -freeband-workout 0 -freeband-anchor 0.85
+shot 07-big-pace       light accessibility-large en -freeband-workout 0 -freeband-pick 1 -units imperial -freeband-anchor 0.5
+shot 08-big-km         light accessibility-large en -freeband-workout 0 -units imperial -freeband-anchor 0.8
+shot 09-miles-pace     light large en -freeband-workout 0 -units imperial -freeband-anchor 0.55
+shot 10-miles-km       light large en -freeband-workout 0 -units imperial -freeband-anchor 0.85
 xcrun simctl shutdown "$dev"
 {
   echo '<!doctype html><meta charset="utf-8"><title>Workout page</title><body style="margin:8px;font:14px sans-serif">'

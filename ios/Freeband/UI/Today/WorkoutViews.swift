@@ -161,7 +161,7 @@ struct WorkoutDetailView: View {
                 .padding(.bottom, FBSpace.xl)
             }
         }
-        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-freeband-bottom") ? .bottom : .top)
+        .defaultScrollAnchor(UnitPoint(x: 0.5, y: UserDefaults.standard.double(forKey: "freeband-anchor")))
         .fbScreen()
         .navigationTitle(workouts.first?.sportName ?? String(localized: "Workout", comment: "Activity file kind"))
         .navigationBarTitleDisplayMode(.inline)
