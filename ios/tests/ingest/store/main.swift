@@ -221,6 +221,7 @@ func runWorkoutDetails(summary: Data) async {
     for blob in (try? old.mainContext.fetch(FetchDescriptor<ActivityBlob>())) ?? [] {
         blob.parserVersion = 6
         blob.parseStatus = "unsupported"
+        blob.parsedAt = Date()
     }
     try? old.mainContext.save()
     equal("waiting for the new parser", ActivityIngest(context: old.mainContext).pendingBlobs().count, 1)
