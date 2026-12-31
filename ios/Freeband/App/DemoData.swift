@@ -8,7 +8,8 @@ import SwiftData
 /// (the bare flag means `full`):
 /// - full: 30 days of minute data, nights with stages/HR/SpO2, daily summaries, scores and
 ///   today's live samples for one Band 10 Pro; no RR for the first 10 nights and RR after, so
-///   both recovery paths (with and without HRV) show up;
+///   both recovery paths (with and without HRV) show up; the easy runs have a detail file
+///   (heart rate and pace by the second), the hard ones only a summary;
 /// - calibrating: the same for the last 2 days only (baselines still calibrating);
 /// - empty: the band is added, nothing synced yet.
 ///
@@ -153,7 +154,10 @@ enum DemoData {
                     daily.vitalityHigh = nil
                 }
                 context.insert(DaySummary(bandID: band, draft: daily))
-                if let workout { context.insert(Workout(bandID: band, draft: workout)) }
+                if let workout {
+                    context.insert(Workout(bandID: band, draft: workout))
+                    if plan.workout == 1 { context.insert(detailFile(workout, series: series)) }
+                }
                 if day == today { liveSteps = liveReadings(series) }
             }
             for sleep in nights.values.sorted(by: { $0.bedTime < $1.bedTime }) + naps.values.sorted(by: { $0.bedTime < $1.bedTime }) {
@@ -317,7 +321,9 @@ enum DemoData {
             guard plan.workout > 0 else { return nil }
             let minutes = (18 * 60 + 30) ..< (18 * 60 + 30 + (plan.workout == 2 ? 70 : 45))
             let start = day.start(offsetMinutes: offset).addingTimeInterval(Double(minutes.lowerBound) * 60)
-            let end = start.addingTimeInterval(Double(minutes.count) * 60)
+            // The easy run has a detail file, and in it a pause of a minute.
+            let detailed = plan.workout == 1
+            let end = start.addingTimeInterval(Double(minutes.count) * 60 + (detailed ? 60 : 0))
             guard end < now else { return nil }
             func total(_ values: [Int?]) -> Int { values[minutes].reduce(0) { $0 + ($1 ?? 0) } }
             let hr = s.heartRate[minutes].compactMap { $0 }
@@ -325,7 +331,9 @@ enum DemoData {
             let meters = total(s.distance)
             let hard = plan.workout == 2
             return WorkoutDraft(
-                sourceFileID: "demo-\(day.string)-workout", sport: "outdoor_running", start: start, end: end, day: day,
+                sourceFileID: detailed ? workoutFileID(start, version: 6, detailType: ActivityFileID.DetailType.summary).hex
+                    : "demo-\(day.string)-workout",
+                sport: "outdoor_running", start: start, end: end, day: day,
                 tzOffsetMinutes: offset, activeSeconds: minutes.count * 60, distanceMeters: meters, steps: steps,
                 calories: total(s.kcal), totalCalories: total(s.kcal) + minutes.count * 6 / 5,
                 hrAvg: hr.isEmpty ? nil : hr.reduce(0, +) / hr.count, hrMax: hr.max(), hrMin: hr.min(),
@@ -336,6 +344,61 @@ enum DemoData {
                 cadenceAvg: steps / minutes.count, cadenceMax: s.steps[minutes].compactMap { $0 }.max(),
                 aerobicEffect: hard ? 3.6 : 2.4, anaerobicEffect: hard ? 1.2 : nil, vo2max: 47,
                 recoveryHours: hard ? 30 : 14, load: hard ? 96 : 48, vitality: hard ? 12 : 7)
+        }
+
+        /// A run's file id as a band names it, for the summary and for the detail file: both have
+        /// the start time and the sport (docs/ACTIVITY.md 6.7.1).
+        private func workoutFileID(_ start: Date, version: UInt8, detailType: UInt8) -> ActivityFileID {
+            ActivityFileID(timestamp: UInt32(start.timeIntervalSince1970), tzQuarterHours: Int8(clamping: offset / 15),
+                           version: version, type: ActivityFileID.FileType.sports,
+                           subtype: ActivityFileID.Sport.outdoorWalkingV2.rawValue, detailType: detailType)
+        }
+
+        /// A made-up version 8 detail file for the run: each minute's heart rate and distance
+        /// spread over its seconds, with a pause of a minute in the middle.
+        private func detailFile(_ workout: WorkoutDraft, series s: MinuteSeries) -> ActivityBlob {
+            func little(_ value: UInt32) -> [UInt8] { withUnsafeBytes(of: value.littleEndian) { Array($0) } }
+            let first = 18 * 60 + 30
+            let count = workout.activeSeconds / 60
+            // Which groups a record holds: heart rate, kilometre mark, distance and pace.
+            var body: [UInt8] = [0x08, 0x88, 0x00, 0x00, 0x80, 0x00, 0x00]
+            var covered = 0.0
+            var kilometres = 0
+            func append(_ minutes: Range<Int>, at start: Date) {
+                var header = [UInt8](repeating: 0, count: 27)
+                header.replaceSubrange(4 ..< 8, with: little(UInt32(minutes.count * 60)))
+                header.replaceSubrange(8 ..< 12, with: little(UInt32(start.timeIntervalSince1970)))
+                body += header
+                for minute in minutes {
+                    let meters = Double(s.distance[minute] ?? 0)
+                    let pace = meters > 0 ? Int((60_000 / meters).rounded()) : 0
+                    for second in 0 ..< 60 {
+                        let before = Int(covered * 10)
+                        covered += meters / 60
+                        let reached = Int(covered / 1000) > kilometres
+                        if reached { kilometres += 1 }
+                        let beats = s.heartRate[minute].map { $0 + Int((2 * sin(Double(second) / 9)).rounded()) } ?? 0
+                        let shown = pace > 0 ? pace + Int((8 * sin(Double(minute * 60 + second) / 31)).rounded()) : 0
+                        let record: [UInt8] = [
+                            UInt8(clamping: beats), reached ? 0x80 : 0, UInt8(clamping: Int(covered * 10) - before),
+                            UInt8(truncatingIfNeeded: shown), UInt8(truncatingIfNeeded: shown >> 8),
+                        ]
+                        body += record
+                    }
+                }
+            }
+            let half = count / 2
+            append(first ..< first + half, at: workout.start)
+            append(first + half ..< first + count, at: workout.start.addingTimeInterval(Double(half) * 60 + 60))
+
+            let id = workoutFileID(workout.start, version: 8, detailType: ActivityFileID.DetailType.details)
+            var file = id.bytes + [0] + body
+            file += little(ActivityCRC32.checksum(file))
+            let blob = ActivityBlob(bandID: band, id: id, data: Data(file))
+            blob.parserVersion = ActivityIngest.parserVersion
+            blob.parseStatus = ParseStatus.parsed.rawValue
+            blob.parsedAt = now
+            return blob
         }
 
         private func summary(_ s: MinuteSeries, sleeps: [SleepDraft]) -> DaySummaryDraft {

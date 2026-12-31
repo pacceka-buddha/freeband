@@ -172,8 +172,8 @@ enum ActivityFileKind: String, Sendable, CaseIterable {
     case workoutGPS = "workout_gps"
     case unknown
 
-    /// File format versions this module can parse (spec sections 6 and 9). Empty for kinds
-    /// that are only stored raw: workouts and unknown files.
+    /// File format versions this module can parse (spec sections 6 and 9). Empty for workouts,
+    /// whose versions depend on the sport (`WorkoutSummary`, `WorkoutDetails`), and for unknown files.
     var supportedVersions: Set<UInt8> {
         switch self {
         case .dailyDetails: return [1, 2, 3, 4]
@@ -1492,18 +1492,219 @@ struct WorkoutSummary: Equatable, Sendable {
     }
 }
 
+// MARK: - Workout details (spec section 6.7)
+
+/// SPORTS / * / DETAILS: one record a second while the workout runs. The band writes nothing
+/// while paused, so a pause is a gap between two segments' times.
+struct WorkoutDetails: Equatable, Sendable {
+    /// Nil = the layout has no such field. A heart rate or pace of 0 is nil too (not measured,
+    /// standing still); a distance or speed of 0 is a real zero.
+    struct Second: Equatable, Sendable {
+        var heartRate: Int?
+        /// Covered in this second, in decimetres.
+        var distanceDm: Int?
+        /// The band's own pace, s/km.
+        var paceSecPerKm: Int?
+        /// Cycling, 0.1 km/h.
+        var speedTenthsKmh: Int?
+        /// The distance reached a whole kilometre in this second.
+        var kilometreReached = false
+    }
+
+    struct Segment: Equatable, Sendable {
+        /// The time of the first record; record k is k seconds later.
+        let start: Date
+        let seconds: [Second]
+    }
+
+    let version: UInt8
+    let segments: [Segment]
+    /// Bytes at the end that hold no whole record, 0 when the body ended cleanly.
+    let truncatedTail: Int
+
+    var seconds: Int { segments.reduce(0) { $0 + $1.seconds.count } }
+
+    /// A segment may start this long before the file id's time, or this long after it.
+    static let startsBefore: Int64 = 86_400
+    static let startsAfter: Int64 = 7 * 86_400
+
+    /// Where the values sit, for one sport and version. Offsets are bytes into the segment
+    /// header or into a record.
+    private struct Layout {
+        /// Bytes of the signature before the first segment.
+        var signatureLength = 0
+        var headerLength = 0
+        /// The u32 record count; nil when the file is one segment to its end.
+        var countOffset: Int?
+        /// The u32 start time.
+        var startOffset = 0
+        var recordLength = 0
+        var heartRate: Int?
+        var distanceDm: Int?
+        var distanceMeters: Int?
+        var pace: Int?
+        var speed: Int?
+        var kilometre: Int?
+        /// The record length was worked out from the signature, so the segments have to fill
+        /// the body exactly: nothing else would show a wrong length.
+        var mustFill = false
+    }
+
+    private struct Known {
+        let signature: [UInt8]
+        /// Only these very bytes; else any signature with the same groups present.
+        var exact = false
+        var layout: Layout
+    }
+
+    private static func known(_ subtype: UInt8, _ version: UInt8) -> Known? {
+        func fixed(_ signature: [UInt8], header: Int, count: Int?, start: Int, record: Int, hr: Int,
+                   dm: Int? = nil, meters: Int? = nil, pace: Int? = nil, speed: Int? = nil, exact: Bool = false) -> Known {
+            Known(signature: signature, exact: exact, layout: Layout(
+                signatureLength: signature.count, headerLength: header, countOffset: count, startOffset: start,
+                recordLength: record, heartRate: hr, distanceDm: dm, distanceMeters: meters, pace: pace, speed: speed))
+        }
+        switch (subtype, version) {
+        case (0x16, 9): return fixed([0xFF, 0xFF, 0xF8, 0xBF, 0xFB, 0xBB, 0xBF], header: 27, count: 4, start: 8, record: 25, hr: 1)
+        case (0x03, 5): return fixed([0xEC, 0xCC, 0x80, 0x28, 0x06], header: 115, count: nil, start: 2, record: 8, hr: 1, dm: 2, exact: true)
+        case (0x03, 6): return fixed([0xFF, 0xFF, 0x8B, 0xFF], header: 13, count: 0, start: 4, record: 12, hr: 1, dm: 2, pace: 10)
+        case (0x03, 9): return fixed([0xFF, 0xFF, 0x8B, 0xFF, 0xBB, 0xBF], header: 19, count: 0, start: 4, record: 18, hr: 1, dm: 2, pace: 10)
+        case (0x07, 6): return fixed([0xDF, 0xBB, 0xBB, 0xBF], header: 13, count: 0, start: 4, record: 9, hr: 1)
+        case (0x08, 3): return fixed([0xFF, 0xBB], header: 9, count: 0, start: 4, record: 4, hr: 0)
+        case (0x08, 4): return fixed([0xFF, 0xBB], header: 13, count: 0, start: 4, record: 4, hr: 0)
+        case (0x0B, 3): return fixed([0xFF, 0xFF], header: 9, count: 0, start: 4, record: 3, hr: 1)
+        case (0x0D, 4): return fixed([0xFF, 0xFF], header: 13, count: 0, start: 4, record: 3, hr: 0)
+        case (0x17, 3): return fixed([0xDF, 0xCF, 0xFB], header: 17, count: 4, start: 8, record: 7, hr: 1, meters: 3, speed: 4)
+        case (0x17, 5): return fixed([0xDF, 0xCF, 0xFB], header: 23, count: 4, start: 8, record: 7, hr: 1, meters: 3, speed: 4)
+        default: return nil
+        }
+    }
+
+    /// Outdoor walking and running v5 and v8: the signature says which groups a record holds.
+    private static let runWalk: [UInt8: (signature: Int, groups: Int, header: Int)] = [5: (5, 9, 17), 8: (7, 13, 27)]
+    private static let runWalkGroupLengths = [1, 1, 1, 1, 1, 4, 1, 1, 2, 2, 2, 2, 2]
+
+    private static func runWalkLayout(_ body: [UInt8], version: UInt8) throws -> Layout? {
+        guard let shape = runWalk[version] else { return nil }
+        guard body.count >= shape.signature else {
+            throw ActivityParseError.truncated(offset: 0, needed: shape.signature, available: body.count)
+        }
+        var layout = Layout(signatureLength: shape.signature, headerLength: shape.header, countOffset: 4,
+                            startOffset: 8, mustFill: true)
+        for group in 0 ..< shape.groups {
+            let byte = body[group / 2]
+            guard (group % 2 == 0 ? byte >> 4 : byte & 0x0F) & 0x8 != 0 else { continue }
+            let at = layout.recordLength
+            switch group {
+            case 1: layout.heartRate = at
+            case 2: layout.kilometre = at
+            case 3: layout.distanceDm = at
+            case 8: layout.pace = at
+            default: break
+            }
+            layout.recordLength += runWalkGroupLengths[group]
+        }
+        guard layout.recordLength > 0 else { throw ActivityParseError.malformed("workout details signature has no group") }
+        return layout
+    }
+
+    /// Whether this sport has a layout in any version.
+    static func hasLayout(subtype: UInt8) -> Bool {
+        (0 ... UInt8.max).contains { runWalk[$0] != nil && subtype == 0x16 || known(subtype, $0) != nil }
+    }
+
+    /// Why a file that `parse` answered nil for is not read.
+    static func unsupported(body: [UInt8], fileID: ActivityFileID) -> ActivityUnsupported {
+        guard hasLayout(subtype: fileID.subtype) else { return .kind(.workoutDetails) }
+        guard let entry = known(fileID.subtype, fileID.version) else { return .version(.workoutDetails, fileID.version) }
+        return .signature(.workoutDetails, fileID.version, activityHexString(body.prefix(entry.signature.count)))
+    }
+
+    /// Nil when there is no layout for the sport, version and signature (`unsupported` says which).
+    static func parse(body: [UInt8], fileID: ActivityFileID, warnings: inout [String]) throws -> WorkoutDetails? {
+        let layout: Layout
+        if fileID.subtype == 0x16, let computed = try runWalkLayout(body, version: fileID.version) {
+            layout = computed
+        } else {
+            guard let entry = known(fileID.subtype, fileID.version), body.count >= entry.signature.count,
+                  zip(body, entry.signature).allSatisfy({ entry.exact ? $0 == $1 : ($0 & 0x88) == ($1 & 0x88) })
+            else { return nil }
+            layout = entry.layout
+        }
+
+        var r = ActivityByteReader(body, from: layout.signatureLength)
+        var segments: [Segment] = []
+        let earliest = Int64(fileID.timestamp) - startsBefore
+        let latest = Int64(fileID.timestamp) + startsAfter
+        var short = false
+        while r.remaining >= layout.headerLength, !short {
+            let at = r.position
+            var header = ActivityByteReader(try r.array(layout.headerLength))
+            var fields = header
+            try fields.skip(layout.startOffset)
+            let start = Int64(try fields.u32())
+            guard (earliest ... latest).contains(start) else {
+                let problem = "segment at payload offset \(at) starts at \(start), far from the file's time"
+                if segments.isEmpty { throw ActivityParseError.malformed("workout details: " + problem) }
+                warnings.append("workout details: " + problem)
+                r = ActivityByteReader(body, from: at)
+                break
+            }
+            let whole = r.remaining / layout.recordLength
+            var count = whole
+            if let offset = layout.countOffset {
+                try header.skip(offset)
+                let declared = Int(try header.u32())
+                short = declared > whole
+                if short {
+                    warnings.append("workout details: segment claims \(declared) record(s), \(whole) are there")
+                } else {
+                    count = declared
+                }
+            }
+            var seconds: [Second] = []
+            seconds.reserveCapacity(count)
+            for _ in 0 ..< count {
+                seconds.append(second(try r.array(layout.recordLength), layout))
+            }
+            segments.append(Segment(start: unixDate(start), seconds: seconds))
+        }
+        if layout.mustFill, short || r.remaining > 0 {
+            throw ActivityParseError.malformed("workout details: records of \(layout.recordLength) bytes do not fill the file")
+        }
+        if r.remaining > 0 {
+            warnings.append("workout details: \(r.remaining) byte(s) left over")
+        }
+        return WorkoutDetails(version: fileID.version, segments: segments, truncatedTail: r.remaining)
+    }
+
+    /// `record` is exactly layout.recordLength bytes, and every offset lies inside it.
+    private static func second(_ record: [UInt8], _ layout: Layout) -> Second {
+        func u8(_ offset: Int?) -> Int? { offset.map { Int(record[$0]) } }
+        func u16(_ offset: Int?) -> Int? { offset.map { Int(record[$0]) | Int(record[$0 + 1]) << 8 } }
+        func measured(_ value: Int?) -> Int? { value == 0 ? nil : value }
+        return Second(heartRate: measured(u8(layout.heartRate)),
+                      distanceDm: u8(layout.distanceDm) ?? u8(layout.distanceMeters).map { $0 * 10 },
+                      paceSecPerKm: measured(u16(layout.pace)), speedTenthsKmh: u16(layout.speed),
+                      kilometreReached: (u8(layout.kilometre) ?? 0) & 0x80 != 0)
+    }
+}
+
 // MARK: - Dispatch
 
 enum ActivityUnsupported: Equatable, Sendable, CustomStringConvertible {
-    /// Workout details, GPS, sports without a summary table and unknown kinds: keep the raw file.
+    /// GPS, sports without a summary table or detail layout, and unknown kinds: keep the raw file.
     case kind(ActivityFileKind)
     /// A known kind in a version this module does not know.
     case version(ActivityFileKind, UInt8)
+    /// A known version whose layout signature (hex) is not one of ours.
+    case signature(ActivityFileKind, UInt8, String)
 
     var description: String {
         switch self {
         case let .kind(kind): return "\(kind.rawValue) files are not parsed"
         case let .version(kind, version): return "\(kind.rawValue) version \(version) is not supported"
+        case let .signature(kind, version, hex): return "\(kind.rawValue) version \(version) with signature \(hex) is not supported"
         }
     }
 }
@@ -1515,6 +1716,7 @@ enum ActivityPayload: Equatable, Sendable {
     case sleepStages(SleepStages)
     case manualSamples(ManualSamples)
     case workoutSummary(WorkoutSummary)
+    case workoutDetails(WorkoutDetails)
     /// Nothing between the pad and a matching CRC: the band has no records of this kind.
     case empty
     case unsupported(ActivityUnsupported)
@@ -1562,6 +1764,7 @@ struct ActivityParseResult: Sendable, CustomStringConvertible {
         case let .sleepStages(d): body = d.noData ? "no data" : "\(d.stages.count) phase change(s)"
         case let .manualSamples(d): body = "\(d.samples.count) sample(s)"
         case let .workoutSummary(w): body = "\(w.sport), \(w.int("active_s") ?? 0) s"
+        case let .workoutDetails(d): body = "\(d.seconds) second(s) in \(d.segments.count) segment(s)"
         case .empty: body = "empty"
         case let .unsupported(u): body = u.description
         case let .error(e): body = "error: \(e)"
@@ -1621,6 +1824,19 @@ enum ActivityParser {
                     payload = .unsupported(.version(kind, id.version))
                 } else {
                     payload = .unsupported(.kind(kind))
+                }
+            } catch let error as ActivityParseError {
+                payload = .error(error)
+            } catch {
+                payload = .error(.malformed(String(describing: error)))
+            }
+        } else if kind == .workoutDetails {
+            // Per sport, version and signature (section 6.7).
+            do {
+                if let details = try WorkoutDetails.parse(body: body, fileID: id, warnings: &warnings) {
+                    payload = .workoutDetails(details)
+                } else {
+                    payload = .unsupported(WorkoutDetails.unsupported(body: body, fileID: id))
                 }
             } catch let error as ActivityParseError {
                 payload = .error(error)

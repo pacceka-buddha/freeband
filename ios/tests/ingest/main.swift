@@ -2,12 +2,13 @@ import Foundation
 
 // Ingest tests: the fixture files of ios/tests/activity/fixtures through ActivityParser and
 // IngestMapper (Data/IngestMapper.swift), idempotence, minute merging, nap classification,
-// the sleep merge rule and the calibration checks (Data/Calibration.swift).
+// the sleep merge rule, the calibration checks (Data/Calibration.swift) and the series of a
+// workout's page (Data/WorkoutTrace.swift).
 //
 //   cd ios/tests/ingest
 //   swiftc ../../Freeband/Band/ActivityFiles.swift ../../Freeband/Analytics/*.swift \
 //          ../../Freeband/Data/IngestMapper.swift ../../Freeband/Data/Calibration.swift \
-//          main.swift -o /tmp/ingest_tests
+//          ../../Freeband/Data/WorkoutTrace.swift main.swift -o /tmp/ingest_tests
 //   /tmp/ingest_tests [FIXTURE_DIR]
 
 // MARK: - Runner
@@ -116,7 +117,11 @@ for c in cases {
     } else {
         check("\(c.file) \(c.name): status", out.status != .error && out.status != .crc, "status \(out.status): \(out.note)")
     }
-    if result.kind.isWorkout {
+    if result.kind == .workoutDetails {
+        check("\(c.name): details make no rows", out.workouts.isEmpty && out.minuteParts.isEmpty && out.summary == nil
+              && out.sleeps.isEmpty && out.manual.isEmpty)
+    }
+    if result.kind == .workoutSummary {
         equal("\(c.name): one workout", out.workouts.count, 1)
         check("\(c.name): workout has a sport, a duration and a heart rate",
               out.workouts.first.map { !$0.sport.isEmpty && $0.activeSeconds > 0 && ($0.hrAvg ?? 0) > 40 } ?? false)
@@ -538,6 +543,95 @@ if let s = fixtureSleeps.first {
     check("fixture night scored", result.sleep.score != nil)
     check("4 RR beats are too few for HRV", result.hasRR && result.hrv == nil)
 }
+
+// MARK: - A workout's series
+
+section("workout trace")
+let began = Date(timeIntervalSince1970: 1_760_000_000)
+func second(_ hr: Int? = nil, dm: Int? = nil, pace: Int? = nil, speed: Int? = nil, km: Bool = false) -> WorkoutDetails.Second {
+    WorkoutDetails.Second(heartRate: hr, distanceDm: dm, paceSecPerKm: pace, speedTenthsKmh: speed, kilometreReached: km)
+}
+/// Segments as (seconds after `began`, records).
+func trace(_ segments: [(Int, [WorkoutDetails.Second])]) -> WorkoutTrace {
+    WorkoutTrace(WorkoutDetails(version: 8, segments: segments.map {
+        WorkoutDetails.Segment(start: began.addingTimeInterval(TimeInterval($0.0)), seconds: $0.1)
+    }, truncatedTail: 0))
+}
+func at(_ points: [WorkoutTrace.Point]) -> [Double] { points.map { $0.date.timeIntervalSince(began) } }
+
+// One point a second; a second without a reading (or with an impossible one) breaks the line,
+// and so does a pause.
+let gaps = trace([(0, [second(100), second(102), second(), second(106), second(255)]), (60, [second(110), second(112)])])
+equal("heart rate times", at(gaps.heartRate), [0, 1, 3, 60, 61])
+equal("heart rate values", gaps.heartRate.map(\.value), [100, 102, 106, 110, 112])
+equal("heart rate lines", gaps.heartRate.map(\.line), [1, 1, 2, 3, 3])
+check("nothing else in it", gaps.pace.isEmpty && gaps.speed.isEmpty && gaps.splits.isEmpty && !gaps.isEmpty)
+// Segments less than three seconds apart are one stretch; the order in the file does not matter.
+equal("two seconds on: same line", trace([(3, [second(101)]), (0, [second(100), second(100)])]).heartRate.map(\.line), [1, 1, 1])
+equal("three seconds on: new line", trace([(0, [second(100), second(100)]), (4, [second(101)])]).heartRate.map(\.line), [1, 1, 2])
+check("no readings at all", trace([(0, [second(), second()])]).isEmpty && trace([]).isEmpty && trace([(0, [])]).isEmpty)
+
+// About 240 points at most: 1000 seconds become 200 means of five.
+func long(_ n: Int) -> WorkoutTrace { trace([(0, (0 ..< n).map { second(100 + ($0 / 5) % 50) })]) }
+equal("1000 s: points", long(1000).heartRate.count, 200)
+equal("1000 s: first means", Array(long(1000).heartRate.prefix(2).map(\.value)), [100, 101])
+equal("1000 s: at the middle", Array(at(long(1000).heartRate).prefix(2)), [2, 7])
+equal("one second over joins the last piece", [long(1001).heartRate.count, long(1002).heartRate.count], [200, 201])
+equal("the joined piece's middle", at(long(1001).heartRate).last, 997.5)
+
+// The band's pace is averaged as speed: 300 and 600 s/km make 400, not 450. Standing (nil) and
+// slower than 30 minutes a kilometre are left out.
+let paced = trace([(0, (0 ..< 480).map { second(pace: $0 % 2 == 0 ? 300 : 600) })])
+check("pace averaged as speed", paced.pace.count == 240 && paced.pace.allSatisfy { abs($0.value - 400) < 1e-9 }, "\(paced.pace.prefix(2))")
+let slow = trace([(0, [second(pace: 500), second(pace: 1800), second(pace: 1801), second(), second(pace: 400)])])
+equal("slow and missing seconds break the line", slow.pace.map { Int($0.value.rounded()) }, [500, 1800, 400])
+equal("their lines", slow.pace.map(\.line), [1, 1, 2])
+
+// Without a pace field it comes from the distance, over at least 20 seconds: 2.5 m/s is 400 s/km.
+let walked = trace([(0, (0 ..< 40).map { second(dm: $0 % 2 == 0 ? 50 : 0) })])
+equal("pace from distance: values", walked.pace.map { Int($0.value.rounded()) }, [400, 400])
+equal("pace from distance: times", at(walked.pace), [9.5, 29.5])
+check("barely moving is no pace", trace([(0, Array(repeating: second(120, dm: 5), count: 20))]).pace.isEmpty)
+check("no distance, no pace", trace([(0, Array(repeating: second(120, dm: 0), count: 40))]).pace.isEmpty)
+
+// A speed field wins over distance and pace; a bike that never moved has no speed chart.
+let ride = trace([(0, [second(dm: 60, speed: 200), second(dm: 60, speed: 0)])])
+equal("speed in km/h", ride.speed.map(\.value), [20, 0])
+check("speed, no pace", ride.pace.isEmpty)
+let still = trace([(0, Array(repeating: second(130, dm: 0, speed: 0), count: 30))])
+check("never moved: no speed and no pace", still.speed.isEmpty && still.pace.isEmpty && !still.heartRate.isEmpty)
+
+// Kilometres end where the band marked them; pauses take no time. 5 m a second: 200 s each.
+func kilometres(_ total: Int, pausedAt: Int = 100) -> [WorkoutTrace.Split] {
+    let seconds = (0 ..< total).map { i in second(i < 200 ? 120 : 140, dm: 50, km: i == 199 || i == 399) }
+    return trace([(0, Array(seconds.prefix(pausedAt))), (pausedAt + 90, Array(seconds.dropFirst(pausedAt)))]).splits
+}
+let splits = kilometres(450)
+equal("numbers", splits.map(\.number), [1, 2, 3])
+equal("metres", splits.map(\.meters), [1000, 1000, 250])
+equal("seconds, the pause not counted", splits.map(\.seconds), [200, 200, 50])
+equal("seconds per km", splits.map(\.secondsPerKm), [200, 200, 200])
+equal("heart rate of each", splits.map(\.heartRate), [120, 140, 140])
+equal("the last one is a part", splits.map(\.isWhole), [true, true, false])
+equal("95 m left over: no part", kilometres(419).count, 2)
+equal("100 m left over: a part", kilometres(420).map(\.meters), [1000, 1000, 100])
+let unmeasured = trace([(0, (0 ..< 450).map { second(km: $0 == 299) })]).splits
+equal("marks without a distance: whole kilometres only", unmeasured.map(\.meters), [1000])
+equal("its time, and no heart rate", [unmeasured.first?.seconds, unmeasured.first?.heartRate], [300, nil])
+check("no mark, no splits", trace([(0, Array(repeating: second(dm: 50), count: 450))]).splits.isEmpty)
+
+// From a stored file's bytes.
+func detailFile(_ name: String) -> Data { cases.first { $0.name.contains(name) }.map { hexData($0.hex) } ?? Data() }
+let treadmill = WorkoutTrace(file: detailFile("details: treadmill v6"))
+equal("treadmill file: two stretches, each broken at a missing reading", treadmill?.heartRate.map(\.line) ?? [], [1, 1, 2, 2, 2, 3, 3, 4])
+check("treadmill file: a pace", treadmill?.pace.isEmpty == false && treadmill?.speed.isEmpty == true)
+check("cycling file: a speed", WorkoutTrace(file: detailFile("details: outdoor cycling v5"))?.speed.isEmpty == false)
+check("a file that is not read", WorkoutTrace(file: detailFile("details: unknown signature")) == nil)
+check("a broken file", WorkoutTrace(file: detailFile("details: walk cut inside a record")) == nil)
+var damaged = detailFile("details: treadmill v6")
+damaged[damaged.count - 1] ^= 0xFF
+check("a file that fails its CRC", WorkoutTrace(file: damaged) == nil)
+check("another kind of file", WorkoutTrace(file: detailFile("v1 SpO2 97")) == nil && WorkoutTrace(file: Data()) == nil)
 
 // MARK: - Files stored under another file's id
 

@@ -12,7 +12,7 @@ enum ParseStatus: String, Codable, Sendable, CaseIterable {
     case parsed
     /// Parsed with warnings (partial record, stream error, ...): what was read is kept.
     case partial
-    /// Workout details and GPS, sports without a summary table, unknown kinds and versions: kept raw only.
+    /// GPS, sports without a summary table or detail layout, unknown kinds, versions and signatures: kept raw only.
     case unsupported
     case error
     case crc
@@ -216,7 +216,8 @@ enum IngestMapper {
             }
         case let .workoutSummary(w):
             if let draft = workoutDraft(w, tzOffsetMinutes: tz, hex: hex) { out.workouts = [draft] }
-        case .empty, .unsupported, .error:
+        // Workout details make no rows: the workout's page reads the stored file (WorkoutTrace).
+        case .workoutDetails, .empty, .unsupported, .error:
             break
         }
         return out

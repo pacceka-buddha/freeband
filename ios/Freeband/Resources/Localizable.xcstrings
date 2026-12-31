@@ -8539,6 +8539,50 @@
         }
       }
     },
+    "Kilometres": {
+      "comment": "Workout section: one row per kilometre",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilometreler"
+          }
+        }
+      }
+    },
+    "Kilometre %lld": {
+      "comment": "Workout split: the first, second... kilometre",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld. kilometre"
+          }
+        }
+      }
+    },
+    "Pace": {
+      "comment": "Workout chart",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "comment": "Workout chart",
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hız"
+          }
+        }
+      }
+    },
     "Training": {
       "localizations": {
         "tr": {

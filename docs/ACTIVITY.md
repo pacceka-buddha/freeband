@@ -635,10 +635,101 @@ başlangıç, bitiş, aktif süre (u32 × 3), aktif kalori u16, adım u32, [v≥
 
 başlangıç, bitiş, aktif süre (u32 × 3), aktif kalori u16, nabız × 3. v≥7: aerobik etki f32, —2—, toparlanma u16; daha eski: —7— (v6: —8—). Bölgeler. [v8: —5—]. v≥7: toplam kalori u16; eski: —2—. Çekiş sayısı u32, ortalama çekiş hızı u32 (çekiş/dk). v≥7 devamı: en yüksek çekiş hızı u32, —17—, anaerobik etki f32, —1—, [v8: —5—], —10— (hedefler dahil), Y, —1—, C.
 
-**Detay ve GPS dosyaları (çözülmüyor, ham saklanıyor).** [KOD] `X/activity/impl/WorkoutDetailsParser.java`, `WorkoutGpsParser.java:58-181`
+**GPS dosyaları (çözülmüyor, ham saklanıyor).** [KOD] `X/activity/impl/WorkoutGpsParser.java:58-181`. Detay tipi 2: 1 başlık baytı, sonra sabit boylu örnekler: v1 12 bayt (zaman u32, boylam f32, enlem f32), v2 18 bayt (+ doğruluk f32, u16: üst 12 bit hız 0,1 m/s, alt 4 bit kaynak), v3 26 bayt (+ rakım f32, hdop f32). 13 baytlık dosya ya da sıfır koordinatlar = konum yok. Detay dosyaları bölüm 6.7'de.
 
-- Detay (detay tipi 0): saniyede bir kayıt. Gövde = alan gruplarının nibble bitmap'i (imza) | bir ya da daha çok bölüm (duraklatma yeni bölüm açar). Bölüm başlığında kayıt sayısı ve başlangıç zamanı var; kayıt = var olan grupların art arda dizilmesi (adım, nabız, o saniyenin mesafesi, kadans, tempo). Başlık ve kayıt boyu tür ve sürüme göre değişiyor (0x16 v9: 27 bayt başlık, 25 bayt kayıt, yalnız adım ve nabız tanımlı).
-- GPS (detay tipi 2): 1 başlık baytı, sonra sabit boylu örnekler: v1 12 bayt (zaman u32, boylam f32, enlem f32), v2 18 bayt (+ doğruluk f32, u16: üst 12 bit hız 0,1 m/s, alt 4 bit kaynak), v3 26 bayt (+ rakım f32, hdop f32). 13 baytlık dosya ya da sıfır koordinatlar = konum yok.
+### 6.7 Antrenman detayı (SPORTS / * / DETAILS)
+
+Antrenmanın saniye saniye kaydı: nabız, mesafe, tempo. Kaynak bu bölümde Gadgetbridge `02d33e37` (2026-12-24). `WD` = `X/activity/impl/WorkoutDetailsParser.java`, `WDT` = `T/impl/WorkoutDetailsParserTest.java`, `WDS` = `T/impl/WorkoutDetailsSummaryConsistencyTest.java`. Swift karşılığı `WorkoutDetails` (`ActivityFiles.swift`), referansı `activity_ref.py` `parse_workout_details`. Freeband'in kendi kararları [ÖNERİ] ile işaretli.
+
+#### 6.7.1 Zarf, imza ve özetle eşleşme
+
+```
+| id(7) | pad | imza (alan bitmap'i) | bölüm | bölüm | ... | crc32 |
+```
+
+- İmza, dosyada hangi alan gruplarının olduğunu nibble'larla söyler. Aynı düzen, her nibble'ın **3. biti** (`0x88` maskesi) aynı olan imzalarla da geçerli; diğer üç bit bandın neyi ölçtüğünü söyler ve düzeni değiştirmez. [KOD] `WD:310-333` Gadgetbridge bunu yalnız doğru spor için uygular (başka sporlar aynı deseni farklı kayıtla kullanıyor); Freeband sporu her zaman şart koşar. [ÖNERİ]
+- **Eşleşme.** Detay dosyası, özet dosyasıyla aynı başlangıç zamanını (`ts`), türü ve alt türü taşır; detay tipi 0'dır, **sürümü farklı olabilir**. [KOD] `X/activity/XiaomiActivityTrackProvider.java:178-192`, `X/activity/XiaomiActivityFileId.java` `findOutputFile` (sürüme bakmaz) [TEST] `WDS` (eşler `{ts}_01_{alt tür}` ile bulunuyor)
+- Özet önce de sonra da gelebilir, hiç gelmeyebilir. Freeband eşleşmeyi saklamaz: antrenman sayfası açılınca saklı dosyayı `ts` + alt tür + detay tipi ile arar ve o anda çözer. [ÖNERİ]
+
+#### 6.7.2 Bölümler
+
+Gövde bir ya da daha çok **bölümden** oluşur: bölüm başlığı, ardından art arda kayıtlar. Saniyede bir kayıt: k. kaydın zamanı `bölüm başlangıcı + k`. Duraklatmada bant kayıt yazmaz; sonraki bölüm kendi başlangıç zamanıyla açılır, yani duraklatma iki bölüm arasındaki zaman boşluğudur. [KOD] `WD:399-455`, `WD:847-1127` [TEST] `WDT` `testFreestyleV4Sets`
+
+Desteklenen düzenler. "Sayı" ve "başlangıç" bölüm başlığı içindeki u32 LE alanların ofseti; kayıt ofsetleri kaydın başından.
+
+| Alt tür | Sürüm | İmza | Başlık | Sayı @ | Başlangıç @ | Kayıt | Nabız @ | Mesafe @ | Tempo @ | Kaynak |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0x16 yürüyüş/koşu | 5 | 5 bayt bitmap | 17 | 4 | 8 | bitmap'ten | grup 1 | grup 3 (dm) | grup 8 | [KOD] `WD:335-459` |
+| 0x16 | 8 | 7 bayt bitmap | 27 | 4 | 8 | bitmap'ten | grup 1 | grup 3 (dm) | grup 8 | 〃 |
+| 0x16 | 9 | `FF FF F8 BF FB BB BF` | 27 | 4 | 8 | 25 | 1 | yok | yok | [KOD] `WD:804-813`, `WD:1103-1116` |
+| 0x03 koşu bandı | 5 | `EC CC 80 28 06` (birebir) | 115 | **yok** | 2 | 8 | 1 | 2 (dm) | yok | [KOD] `WD:696-710`, `WD:1048-1066` |
+| 0x03 | 6 | `FF FF 8B FF` | 13 | 0 | 4 | 12 | 1 | 2 (dm) | 10 | [KOD] `WD:756-768`, `WD:946-969` |
+| 0x03 | 9 | `FF FF 8B FF BB BF` | 19 | 0 | 4 | 18 | 1 | 2 (dm) | 10 | [KOD] `WD:788-803`, `WD:1023-1047` |
+| 0x07 kapalı bisiklet | 6 | `DF BB BB BF` | 13 | 0 | 4 | 9 | 1 | yok | yok | [KOD] `WD:769-780`, `WD:1095-1102` |
+| 0x08 serbest | 3 | `FF BB` | 9 | 0 (u16 + 2 boş) | 4 | 4 | 0 | yok | yok | [KOD] `WD:583-600`, `WD:1000-1008` |
+| 0x08 | 4 | `FF BB` | 13 | 0 | 4 | 4 | 0 | yok | yok | [KOD] `WD:637-655` |
+| 0x0B eliptik | 3 | `FF FF` | 9 | 0 | 4 | 3 | 1 | yok | yok | [KOD] `WD:617-627`, `WD:1067-1076` |
+| 0x0D kürek | 4 | `FF FF` | 13 | 0 | 4 | 3 | 0 | yok | yok | [KOD] `WD:656-669`, `WD:929-936` |
+| 0x17 açık hava bisiklet | 3 | `DF CF FB` | 17 | 4 | 8 | 7 | 1 | 3 (**metre**) | yok; hız @4 | [KOD] `WD:601-616`, `WD:1077-1094` |
+| 0x17 | 5 | `DF CF FB` | 23 | 4 | 8 | 7 | 1 | 3 (metre) | yok; hız @4 | [KOD] `WD:711-730` |
+
+- **Birimler.** Nabız u8, bpm. Mesafe: o saniyede alınan yol, u8 (desimetre; bisiklette metre). Tempo u16, saniye/km; 0 = duruyor. Hız (bisiklet) u16, 0,1 km/sa. [KOD] `WD:347-362`, `WD:1077-1094`
+- **Koşu bandı v5** başlığında kayıt sayısı yok: dosya tek bölümdür, kalan baytların tamamı kayıttır. [KOD] `WD:861-865` [TEST] `testV5TreadmillSingleSegment`
+- **Serbest antrenman v4** başlığının 8. baytı bölüm kodu (0xa1, 0x20), 9-12 süre (= kayıt sayısı). Bir set çoğunlukla iki bitişik bölümdür; aralarında zaman boşluğu yoktur. Sonda 0 kayıtlı bir bölüm olabilir. [KOD] `WD:638-655`, `WD:877-882` [TEST] `testFreestyleV4Sets`
+- **Kürek v4** başlığının 8. baytı 0x81 kürek / 0x82 dinlenme, 9-12 çekiş sayısı. [KOD] `WD:656-669`
+- Diğer başlık alanları (toplam mesafe, süre, ortalama tempo/hız) Freeband tarafından okunmuyor.
+
+#### 6.7.3 Yürüyüş / koşu v5 ve v8: kayıt boyu bitmap'ten
+
+Grup g'nin nibble'ı `imza[g / 2]` baytının, g çiftse üst, tekse alt 4 bitidir (bölüm 5.2 ile aynı). Nibble'ın 3. biti setse grup kayıtta **vardır**; değilse hiç bayt kaplamaz. Kayıt = var olan grupların sırayla dizilmesi. v5'te grup 0-8 (10. nibble kullanılmaz), v8'de 0-12. [KOD] `WD:45-49`, `WD:381-393` [TEST] `testRunWalkV5FullRecords`, `testRunWalkV5MiBand9ActiveRun`, `testRunWalkV5WithoutReservedGroups`, `testRunWalkV8`
+
+| Grup | Boy | İçerik |
+|---|---|---|
+| 0 | 1 | üst nibble aktif kalori, alt nibble adım |
+| 1 | 1 | nabız |
+| 2 | 1 | 7. bit: mesafe 1 km, 2 km, ... olduğu kayıtta set (0-15 m geçince) |
+| 3 | 1 | o saniyenin mesafesi (dm); bölüm toplamı başlıktaki mesafeye eşit |
+| 4 | 1 | adım boyu (cm); 35 = tahmin yok |
+| 5 | 4 | bilinmiyor |
+| 6 | 1 | bilinmiyor |
+| 7 | 1 | kadans (adım/dk) |
+| 8 | 2 | tempo (s/km) |
+| 9-12 | 2'şer | bilinmiyor (yalnız v8) |
+
+- Bu düzende kayıt boyu hesaplandığı için Freeband, Gadgetbridge gibi, **bölümler gövdeyi tam doldurmazsa dosyayı okumaz**: yanlış boy hesabının tek belirtisi bu. [KOD] `WD:366-367`, `WD:401-413`
+- **Kilometre turları.** 2. grubun 7. biti bir kilometrenin bittiği kaydı işaretler; turun süresi o ana kadarki kayıt sayısıdır (duraklatma sayılmaz). [KOD] `WD:163-214`, `WD:348` [TEST] `testRunWalkV5KilometreSplits` Diğer sporlarda böyle bir işaret kaynakta yok; Freeband tur yalnız burada gösteriyor. [ÖNERİ]
+- **Gadgetbridge'in tempo notu:** tempo alanı yumuşak ve uç değerleri özetin en hızlı/en yavaş temposuna eşit, ama geriden geliyor: toplanınca mesafenin %20-128'ini veriyor. [KOD] `WD:361-362` Freeband grafikte yine bandın kendi temposunu gösteriyor (özetteki "en iyi tempo" ile aynı kaynak); tempo alanı olmayan düzenlerde tempo, mesafeden hesaplanıyor. [ÖNERİ]
+
+#### 6.7.4 Eksik, kesik, bilinmeyen
+
+Hepsi [ÖNERİ]; dosya her durumda ham saklanır.
+
+- Nabız 0 ve tempo 0 "yok"tur, sıfır değil. Grafik o yerde kesilir. Mesafe 0 ve hız 0 gerçek sıfırdır.
+- Alt türün hiç düzeni yoksa `unsupported(.kind)`; sürüm yoksa `unsupported(.version)`; imza tutmuyorsa `unsupported(.signature)` (not imzayı hex olarak yazar).
+- Bölüm başlangıcı dosya id'sinin `ts`'sinden 1 günden önce ya da 7 günden sonra ise başlık yanlış okunuyor demektir: ilk bölümse hata, sonrakiyse orada durulur (`partial`).
+- Sabit kayıtlı düzenlerde kesik bölüm: tam kayıtlar alınır, kalan bayt sayılır, `partial`. Bitmap'li düzende hata (yukarıda).
+- Aktarımda kesilen dosya zaten CRC'de elenir (bölüm 4.2).
+
+#### 6.7.5 Desteklenmeyenler
+
+| Ne | Neden |
+|---|---|
+| v1 (Mi Watch Color Sport, Redmi Watch 2 Lite) | Freeband'in bağlanmadığı saatler [KOD] `WD:538-564` |
+| v2, v3 `CC CC C0`, v5 `EC CC C0 0C C0` (0x16 dışı) | sporu belli olmayan eski düzenler [KOD] `WD:565-582`, `WD:686-695` |
+| 0x16 v4 `EC CC C8` (Band 8 yürüyüşü) | Gadgetbridge de çözmüyor [KOD] `WD:670-678` |
+| ip atlama 0x0E, havuz 0x09 | özetleri Freeband'de çözülmüyor, yani gösterilecek antrenman yok |
+| açık hava koşu 0x01 | bilinen bir detay düzeni yok (Band 9 Active koşuyu 0x16 ile yazıyor) |
+
+#### 6.7.6 Cihazda doğrulanacaklar
+
+Hiçbir detay dosyası gerçek bir bantta Freeband tarafından görülmedi. Mi Fitness'ın veritabanındaki antrenman kayıtlarına göre [ÖLÇÜM] (Smart Band 9 `M2345B1`) bu bant özet olarak yürüyüşü 0x16 v6, koşu bandını v11, kapalı bisikleti v9, serbest antrenman ve spinning'i 0x08 v10 yazıyor (kaydın `proto_type` ve `version` alanları; `version`'ın özet dosyası sürümü olduğu [TAHMİN]). **Detay** dosyalarının sürümü bilinmiyor.
+
+1. Her spor için detay dosyası geliyor mu, hangi sürüm ve imzayla (Ayarlar › Tanılama'daki not).
+2. En yüksek nabız grafiğin en yüksek noktasına yakın mı (grafik birkaç saniyeyi ortalar, biraz altında kalır).
+3. Yürüyüş ve koşu bandında grafiğin en hızlı noktası "en iyi tempo"ya yakın mı.
+4. Duraklatılan bir antrenmanda grafik duraklatma yerinde kesiliyor mu.
+5. 1 km'den uzun yürüyüşte tur sayısı ve temposu bandın ekranıyla tutuyor mu.
+6. Spinning hangi alt türle geliyor (özet 0x08 ise detay da öyle mi).
 
 ## 7. Zaman damgası ve saat dilimi
 
@@ -693,7 +784,7 @@ Oturum sınırları:
 | SleepStages | 2 | yok | belirsiz; hiç gelmeyebilir [TAHMİN] |
 | ManualSamples | 1, 2 | v1 "Mi Band 9 Active" (`ManualSamplesParser.java:130`) | **v2** [GERÇEK, Band 10 Pro] |
 | Antrenman özeti | türe göre 1–11 | açık hava bisiklet v8 "Smart Band 10 Pro" (`WorkoutSummaryParser.java:605`, test `:211`), v6 "Smart Band 10" (test `:248`) | bölüm 6.6'daki tür/sürümler |
-| Antrenman detayı | türe göre | `SPORTS_OUTDOOR_CYCLING v5 (Smart Band 10 Pro)` (`WorkoutDetailsParser.java:567`) | kapsam dışı |
+| Antrenman detayı | türe göre 3–9 | açık hava bisiklet v5, serbest v4, koşu bandı v9 "Smart Band 10 Pro" (`WorkoutDetailsParser.java:712`, `:589`; testi `WorkoutDetailsParserTest.java:1618`) | bölüm 6.7'deki tür/sürümler; Band 9'da ölçülmedi |
 
 Not: "Mi Band 9 Active", Band 9 / 10'dan farklı bir platform; v1 manuel ölçüm ve v4 günlük özet o cihaza özgü olabilir. [TAHMİN] Band 10 ve 10 Pro kodlayıcıları deneysel işaretli. [KOD] `XD/watches/MiBand10Coordinator.java:51-54`, `XD/watches/MiBand10ProCoordinator.java:40-43`
 
