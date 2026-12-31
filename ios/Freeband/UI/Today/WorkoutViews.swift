@@ -44,12 +44,12 @@ extension Workout {
     var durationText: String { FBFormat.duration(minutes: Double(activeSeconds) / 60) }
 
     /// Kilometres or miles, as Settings > Units has them.
-    var distanceText: String? { distanceMeters.map { Self.distance(Double($0)) } }
-
-    static func distance(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0 ... 2)))
-                .locale(UnitSetting.current.locale))
+    var distanceText: String? {
+        distanceMeters.map {
+            Measurement(value: Double($0), unit: UnitLength.meters)
+                .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0 ... 2)))
+                    .locale(UnitSetting.current.locale))
+        }
     }
 
     static func kcal(_ value: Int?) -> String? {
@@ -57,9 +57,8 @@ extension Workout {
     }
 
     /// Seconds per kilometre as "5:42 /km", or per mile as "9:10 /mi".
-    static func pace(_ secondsPerKm: Int?) -> String? {
+    static func pace(_ secondsPerKm: Int?, miles: Bool = UnitSetting.current.usesMiles) -> String? {
         secondsPerKm.map {
-            let miles = UnitSetting.current.usesMiles
             let time = Duration.seconds(miles ? (Double($0) * 1.609344).rounded() : Double($0)).formatted(.time(pattern: .minuteSecond))
             return miles ? String(localized: "\(time) /mi", comment: "Pace: minutes and seconds per mile")
                 : String(localized: "\(time) /km", comment: "Pace: minutes and seconds per kilometre")
@@ -201,12 +200,16 @@ struct WorkoutDetailView: View {
                             format: { Workout.pace(Int(($0 / perUnit).rounded())) ?? "" }, lowerIsUp: true)
     }
 
+    /// The band marks kilometres, so these rows stay in kilometres and metres with any unit setting.
     private var splitFacts: [(label: String, value: String?)] {
         (trace?.splits ?? []).map { split in
             let label = split.isWhole
                 ? String(localized: "Kilometre \(split.number)", comment: "Workout split: the first, second... kilometre")
-                : Workout.distance(split.meters)
-            let value = [Workout.pace(split.secondsPerKm), split.heartRate.map { FBFormat.bpm(Double($0)) }]
+                : Measurement(value: split.meters.rounded(), unit: UnitLength.meters)
+                    .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                            numberFormatStyle: .number.precision(.fractionLength(0)))
+                        .locale(UnitSetting.current.locale))
+            let value = [Workout.pace(split.secondsPerKm, miles: false), split.heartRate.map { FBFormat.bpm(Double($0)) }]
                 .compactMap { $0 }.joined(separator: " · ")
             return (label, value)
         }
@@ -222,11 +225,24 @@ struct WorkoutDetailView: View {
                 if !shown.isEmpty {
                     Card {
                         VStack(spacing: FBSpace.s) {
-                            ForEach(shown, id: \.label) { FactRow($0.label, $0.value) }
+                            ForEach(shown, id: \.label) { factRow($0.label, $0.value ?? "") }
                         }
                     }
                 }
             }
+        }
+    }
+
+    /// At large text sizes a long value goes under its label instead of being cut off.
+    private func factRow(_ label: String, _ value: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            FactRow(label, value)
+            VStack(alignment: .leading) {
+                Text(label).textStyle(.subhead).foregroundStyle(.textSecondary)
+                Text(value).textStyle(.figureS).foregroundStyle(.textPrimary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
     }
 }
