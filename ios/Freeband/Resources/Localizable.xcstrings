@@ -1871,6 +1871,256 @@
         }
       }
     },
+    "Do Not Disturb": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rahatsız etmeyin"
+          }
+        }
+      }
+    },
+    "The band's own setting: off, on or on a schedule.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandın kendi ayarı: kapalı, açık veya zamanlı."
+          }
+        }
+      }
+    },
+    "Scheduled": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamanlı"
+          }
+        }
+      }
+    },
+    "Schedule": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaman aralığı"
+          }
+        }
+      }
+    },
+    "Starts": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlangıç"
+          }
+        }
+      }
+    },
+    "Ends": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitiş"
+          }
+        }
+      }
+    },
+    "Ends the next day.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ertesi gün biter."
+          }
+        }
+      }
+    },
+    "The start and end can't be the same time.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlangıç ve bitiş aynı saat olamaz."
+          }
+        }
+      }
+    },
+    "This is the band's own Do Not Disturb. It doesn't follow the Focus on your iPhone.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu, bandın kendi Rahatsız etmeyin ayarı. iPhone'daki Odak'a uymaz."
+          }
+        }
+      }
+    },
+    "The band also has repeat days for this. Freeband leaves them as they are.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantta bunun için tekrar günleri de var. Freeband onlara dokunmaz."
+          }
+        }
+      }
+    },
+    "This setting may be out of date.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ayar güncel olmayabilir."
+          }
+        }
+      }
+    },
+    "Read from the band again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttan yeniden oku"
+          }
+        }
+      }
+    },
+    "The band reports Do Not Disturb off.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant, Rahatsız etmeyin ayarını kapalı bildiriyor."
+          }
+        }
+      }
+    },
+    "The band reports Do Not Disturb on.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant, Rahatsız etmeyin ayarını açık bildiriyor."
+          }
+        }
+      }
+    },
+    "The band reports Do Not Disturb in smart mode.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant, Rahatsız etmeyin ayarını akıllı modda bildiriyor."
+          }
+        }
+      }
+    },
+    "The band reports Do Not Disturb scheduled from %@ to %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant, Rahatsız etmeyin ayarını %1$@ - %2$@ arasında zamanlı bildiriyor."
+          }
+        }
+      }
+    },
+    "The band refused the change. Do Not Disturb is as it was.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant değişikliği reddetti. Rahatsız etmeyin ayarı eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band didn't answer the change. Do Not Disturb is as it was.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant değişikliğe yanıt vermedi. Rahatsız etmeyin ayarı eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band answered, but Do Not Disturb is as it was.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant yanıt verdi ama Rahatsız etmeyin ayarı eskisi gibi."
+          }
+        }
+      }
+    },
+    "The band now reports something else than what was asked for. This is what it reports.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant şimdi istenenden farklı bir ayar bildiriyor. Bildirdiği bu."
+          }
+        }
+      }
+    },
+    "Do Not Disturb couldn't be read after the change. Read it again before you rely on it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişiklikten sonra Rahatsız etmeyin ayarı okunamadı. Güvenmeden önce yeniden oku."
+          }
+        }
+      }
+    },
+    "Do Not Disturb on the band had changed, so nothing was sent. This is how it is now.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banttaki Rahatsız etmeyin ayarı değişmişti, bu yüzden hiçbir şey gönderilmedi. Şimdiki hali bu."
+          }
+        }
+      }
+    },
+    "Freeband can't read this band's Do Not Disturb, so there is nothing to change here. The log in Diagnostics has the band's answer.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband bu bandın Rahatsız etmeyin ayarını okuyamıyor, bu yüzden burada değiştirilecek bir şey yok. Bandın yanıtı Tanılama'daki günlükte."
+          }
+        }
+      }
+    },
+    "This band's Do Not Disturb can't be read: the band refused (code %lld).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bandın Rahatsız etmeyin ayarı okunamıyor: bant reddetti (kod %lld)."
+          }
+        }
+      }
+    },
+    "The band didn't answer, so its Do Not Disturb couldn't be read.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bant yanıt vermedi, bu yüzden Rahatsız etmeyin ayarı okunamadı."
+          }
+        }
+      }
+    },
     "New alarm": {
       "localizations": {
         "tr": {

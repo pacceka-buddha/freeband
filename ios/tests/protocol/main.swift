@@ -835,6 +835,176 @@ let alarmRuns: [String: Any] = [
 ]
 let alarmVectors = alarmCommands.merging(alarmLists) { $1 }.merging(alarmRuns) { $1 }
 
+// Do Not Disturb (docs/DO-NOT-DISTURB.md), all made up. `more` adds what Freeband doesn't know:
+// seconds in a time, and a field 9 and a field 10 in the setting.
+func dndTime(_ hour: UInt64?, _ minute: UInt64?, more: Bool = false) -> PBWriter {
+    var time = PBWriter()
+    if let hour { time.varint(1, hour) }
+    if let minute { time.varint(2, minute) }
+    if more { time.varint(3, 30) }
+    return time
+}
+func dndBody(_ mode: UInt64?, start: PBWriter? = nil, end: PBWriter? = nil, days: UInt64? = nil, stamp: UInt64? = nil, more: Bool = false) -> PBWriter {
+    var setting = PBWriter()
+    if let mode { setting.varint(1, mode) }
+    if let start { setting.message(2, start) }
+    if let end { setting.message(3, end) }
+    if let days { setting.varint(4, days) }
+    if let stamp { setting.varint(5, stamp) }
+    if more {
+        setting.varint(9, 300)
+        setting.string(10, "Gece")
+    }
+    return setting
+}
+func dndCommand(_ subtype: UInt64, status: UInt64? = nil, _ system: ((inout PBWriter) -> Void)? = nil) -> Data {
+    var command = PBWriter()
+    command.varint(1, 2)
+    command.varint(2, subtype)
+    if let system {
+        var payload = PBWriter()
+        system(&payload)
+        command.message(4, payload)
+    }
+    if let status { command.varint(100, status) }
+    return command.data
+}
+func dndReply(_ setting: PBWriter, subtype: UInt64 = 22, status: UInt64? = nil) -> Data {
+    dndCommand(subtype, status: status) { $0.message(11, setting) }
+}
+func dndTimes(_ mode: UInt64, _ from: (UInt64, UInt64), _ to: (UInt64, UInt64), more: Bool = true) -> PBWriter {
+    dndBody(mode, start: dndTime(from.0, from.1, more: more), end: dndTime(to.0, to.1, more: more), days: 31, stamp: 1_790_000_000, more: more)
+}
+func word(_ setting: MiDoNotDisturb.Setting?) -> String {
+    guard let setting else { return "nil" }
+    var text = "\(setting.schedule.mode)"
+    if let start = setting.schedule.start { text += " from \(start.hour):\(start.minute)" }
+    if let end = setting.schedule.end { text += " to \(end.hour):\(end.minute)" }
+    if let days = setting.repeatDays { text += " days \(days)" }
+    return text
+}
+func parsedDnd(_ data: Data) -> String { word(PBMessage(data).flatMap(MiDoNotDisturb.setting)) }
+func word(_ result: MiDoNotDisturb.Result) -> String {
+    switch result {
+    case .done: return "done"
+    case .unchanged(let answer): return "unchanged, " + word(answer)
+    case .different: return "different"
+    case .unknown(let answer): return "unknown, " + word(answer)
+    case .notSent(let obstacle): return "not sent, \(obstacle)"
+    case .failed(.silent): return "failed, silent"
+    case .failed(.refused(let code)): return "failed, refused \(code)"
+    case .failed(.interrupted): return "failed, interrupted"
+    }
+}
+/// The page showed the setting in `seen`. The conversation, then what it reports and the result.
+func dndRun(_ change: MiDoNotDisturb.Change?, seen: Data?, _ events: [BandEvent]) -> [String] {
+    var ends: [String] = []
+    let shown = seen.flatMap { PBMessage($0) }.flatMap(MiDoNotDisturb.setting)?.schedule
+    let exchange = MiDoNotDisturb.exchange(change, seen: shown) { setting, result in
+        ends.append(word(setting) + ": " + word(result))
+    }
+    return conversation(exchange, events) + ends
+}
+func dndSent(_ change: MiDoNotDisturb.Change, _ reply: Data) -> String {
+    PBMessage(reply).flatMap { MiDoNotDisturb.command(change, for: $0) }.map(hex) ?? "nil"
+}
+func clock(_ hour: Int, _ minute: Int) -> MiSchedule.Time { MiSchedule.Time(hour: hour, minute: minute) }
+
+let dndNight = dndReply(dndTimes(1, (22, 0), (7, 0)))
+let dndOff = dndReply(dndTimes(2, (22, 0), (7, 0)))
+let dndAllDay = dndReply(dndTimes(0, (22, 0), (7, 0)))
+let dndSmart = dndReply(dndTimes(3, (22, 0), (7, 0)))
+let dndLater = dndReply(dndTimes(1, (23, 30), (0, 15)))
+let dndBare = dndReply(dndBody(2))
+let dndDaysOnly = dndReply(dndBody(2, days: 96))
+let toNight = MiDoNotDisturb.Change.schedule(start: clock(22, 0), end: clock(7, 0))
+let toLater = MiDoNotDisturb.Change.schedule(start: clock(23, 30), end: clock(0, 15))
+var dndTwiceMode = dndBody(1, start: dndTime(22, 0), end: dndTime(7, 0)); dndTwiceMode.varint(1, 2)
+var dndTwiceStart = dndBody(1, start: dndTime(22, 0), end: dndTime(7, 0)); dndTwiceStart.message(2, dndTime(21, 0))
+var dndTwiceDays = dndBody(2, days: 1); dndTwiceDays.varint(4, 2)
+var dndTwiceStamp = dndBody(2, stamp: 1); dndTwiceStamp.varint(5, 2)
+var dndTwiceHour = dndTime(22, 0); dndTwiceHour.varint(1, 21)
+var dndModeBytes = PBWriter(); dndModeBytes.bytes(1, Data([2]))
+var dndStartNumber = dndBody(2); dndStartNumber.varint(2, 22)
+var dndDaysBytes = dndBody(2); dndDaysBytes.bytes(4, Data([31]))
+var dndStampBytes = dndBody(2); dndStampBytes.bytes(5, Data([1]))
+let dndVectors: [String: Any] = [
+    "dnd_read_cmd": hex(MiDoNotDisturb.readCommand),
+    // from a band that sent only the mode, a schedule and off again
+    "dnd_cmd_plain": [dndSent(toNight, dndBare), dndSent(.off, dndReply(dndBody(1, start: dndTime(22, 0), end: dndTime(7, 0))))],
+    // the band's own bytes with only the mode replaced
+    "dnd_cmd_modes": [dndSent(.off, dndNight), dndSent(.on, dndNight), dndSent(.smart, dndOff)],
+    // new times keep the seconds, the days, the stamp and the unknown fields; over midnight, and from midnight
+    "dnd_cmd_times": [dndSent(toLater, dndOff), dndSent(.schedule(start: clock(0, 0), end: clock(12, 5)), dndNight)],
+    // times the band didn't send go to the end, after what it did send
+    "dnd_cmd_added": dndSent(toLater, dndDaysOnly),
+    // only one of the two times changes
+    "dnd_cmd_end_only": dndSent(.schedule(start: clock(22, 0), end: clock(6, 30)), dndNight),
+    "dnd_cmd_unreadable": [dndSent(.off, dndCommand(22)), dndSent(.off, dndReply(dndBody(4))), dndSent(.off, dndReply(dndBody(1), subtype: 23))],
+    "dnd_parsed": [dndReply(dndBody(0)), dndBare, dndReply(dndBody(3)), dndNight, dndOff, dndLater, dndDaysOnly,
+                   dndReply(dndBody(2, start: dndTime(22, 0))), dndReply(dndBody(1, start: dndTime(0, 0), end: dndTime(23, 59))),
+                   // something else in system beside the setting is left aside
+                   dndCommand(22, status: 0) { $0.varint(5, 1); $0.message(11, dndBody(0)) }].map(parsedDnd),
+    "dnd_bad": [
+        dndCommand(22), dndCommand(22) { $0.message(7, dndBody(2)) }, dndCommand(22) { $0.message(11, dndBody(2)); $0.message(11, dndBody(2)) },
+        dndBare + dndBare.dropFirst(4), dndCommand(22) { $0.varint(11, 2) }, dndCommand(22) { $0.bytes(11, Data([0x0A, 0x05, 0x01])) },
+        dndReply(dndBody(nil, start: dndTime(22, 0), end: dndTime(7, 0))), dndReply(dndBody(4)), dndReply(dndTwiceMode), dndReply(dndModeBytes),
+        dndReply(dndBody(1)), dndReply(dndBody(1, start: dndTime(22, 0))), dndReply(dndBody(1, end: dndTime(7, 0))),
+        dndReply(dndBody(2, start: dndTime(nil, 0))), dndReply(dndBody(2, start: dndTime(22, nil))), dndReply(dndBody(2, start: dndTime(24, 0))),
+        dndReply(dndBody(2, end: dndTime(7, 60))), dndReply(dndBody(2, start: dndTwiceHour)), dndReply(dndStartNumber), dndReply(dndTwiceStart),
+        dndReply(dndTwiceDays), dndReply(dndTwiceStamp), dndReply(dndDaysBytes), dndReply(dndStampBytes),
+        dndReply(dndBody(2), subtype: 23), otherType(dndBare),
+    ].map(parsedDnd),
+    "dnd_answers": [dndCommand(23, status: 0), dndCommand(23, status: 3), dndCommand(23), dndReply(dndBody(2), subtype: 23),
+                    dndReply(dndBody(2), subtype: 23, status: 0), dndCommand(23) { $0.varint(5, 1) }]
+        .map { word(MiDoNotDisturb.answer(PBMessage($0)!)) },
+]
+let dndYes = BandEvent.reply(dndCommand(23, status: 0))
+/// What the band sends when the setting is changed on it.
+let dndNews = BandEvent.reply(dndReply(dndBody(2), subtype: 23))
+let dndRuns: [String: Any] = [
+    "dnd_run_read": dndRun(nil, seen: nil, [.reply(dndNight)]),
+    "dnd_run_read_bad": dndRun(nil, seen: nil, [.reply(dndCommand(22))]),
+    "dnd_run_read_silent": dndRun(.off, seen: dndNight, [.silence]),
+    "dnd_run_read_refused": dndRun(.off, seen: dndNight, [.reply(dndCommand(22, status: 1))]),
+    "dnd_run_off": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndOff)]),
+    "dnd_run_on": dndRun(.on, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndAllDay)]),
+    "dnd_run_smart": dndRun(.smart, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndSmart)]),
+    "dnd_run_schedule": dndRun(toNight, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndNight)]),
+    "dnd_run_midnight": dndRun(toLater, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndLater)]),
+    "dnd_run_new_times": dndRun(toLater, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndLater)]),
+    // the band's own news of a change is no answer: before the question's answer, and after the change
+    "dnd_run_news": dndRun(.off, seen: dndNight, [dndNews, .reply(dndNight), dndNews, dndYes, dndNews, .resume, dndNews, .reply(dndOff)]),
+    "dnd_run_news_only": dndRun(.off, seen: dndNight, [.reply(dndNight), dndNews, .silence, .reply(dndOff)]),
+    "dnd_run_refused": dndRun(.off, seen: dndNight, [.reply(dndNight), .reply(dndCommand(23, status: 3)), .resume, .reply(dndNight)]),
+    "dnd_run_bare": dndRun(.off, seen: dndNight, [.reply(dndNight), .reply(dndCommand(23)), .resume, .reply(dndNight)]),
+    // no answer to the change: asked again, and the connection stays
+    "dnd_run_silent": dndRun(.off, seen: dndNight, [.reply(dndNight), .silence, .reply(dndNight)]),
+    "dnd_run_silent_done": dndRun(.off, seen: dndNight, [.reply(dndNight), .silence, .reply(dndOff)]),
+    // the band says yes and does something else
+    "dnd_run_other_mode": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndAllDay)]),
+    "dnd_run_other_time": dndRun(toLater, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndReply(dndTimes(1, (23, 30), (1, 15))))]),
+    "dnd_run_old_time": dndRun(toLater, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndNight)]),
+    // off may come back without the times
+    "dnd_run_times_gone": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndBare)]),
+    // nothing may or needs to go out
+    "dnd_run_already": dndRun(.off, seen: dndOff, [.reply(dndOff)]),
+    "dnd_run_changed_mode": dndRun(.on, seen: dndNight, [.reply(dndOff)]),
+    "dnd_run_changed_time": dndRun(.off, seen: dndNight, [.reply(dndLater)]),
+    "dnd_run_never_seen": dndRun(.off, seen: nil, [.reply(dndNight)]),
+    "dnd_run_unreadable": dndRun(.off, seen: dndNight, [.reply(dndReply(dndBody(4)))]),
+    // days and stamp may move without the user's doing
+    "dnd_run_other_days": dndRun(.off, seen: dndNight, [.reply(dndReply(dndBody(1, start: dndTime(22, 0), end: dndTime(7, 0), days: 1))), dndYes, .resume, .reply(dndBare)]),
+    "dnd_run_other_type": dndRun(.off, seen: dndNight, [.reply(otherType(dndNight)), .reply(dndNight), .reply(otherType(dndCommand(23, status: 0))), dndYes,
+                                                       .resume, .reply(otherType(dndOff)), .reply(dndOff)]),
+    "dnd_run_lost_before": dndRun(.off, seen: dndNight, []),
+    "dnd_run_lost_sent": dndRun(.off, seen: dndNight, [.reply(dndNight)]),
+    "dnd_run_lost_answered": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes]),
+    "dnd_run_reread_silent": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .silence]),
+    "dnd_run_reread_bad": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndCommand(22))]),
+    "dnd_run_reread_refused": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndCommand(22, status: 2))]),
+]
+
 // Weather (docs/WEATHER.md): made-up weather for two well-known cities, fetched on 2026-12-25 at 11:07:59 UTC.
 let utc = TimeZone(secondsFromGMT: 0)!, istanbul = TimeZone(identifier: "Europe/Istanbul")!
 let noon = Date(timeIntervalSince1970: 1_798_196_879)
@@ -1564,4 +1734,4 @@ let out: [String: Any] = [
     "gps_info_no_altitude": hex(MiAuth.gpsInfoCommand(at: Date(timeIntervalSince1970: 1_760_000_000), latitude: -33.8688, longitude: 151.2093, altitude: nil)),
     "resend_seqs": [(10, 10), (10, 7), (3, 250), (40, 8), (40, 7), (10, 11)].map { MiFrame.resendSeqs(next: $0.0, nack: $0.1) },
 ]
-print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(weatherVectors) { $1 }.merging(alarmVectors) { $1 }.merging(appBytes) { $1 }.merging(appRuns) { $1 }.merging(installRuns) { $1 }.merging(faceRuns) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
+print(String(data: try! JSONSerialization.data(withJSONObject: out.merging(v1) { $1 }.merging(monitoring) { $1 }.merging(bandState) { $1 }.merging(bind) { $1 }.merging(watchFaces) { $1 }.merging(weatherVectors) { $1 }.merging(alarmVectors) { $1 }.merging(dndVectors) { $1 }.merging(dndRuns) { $1 }.merging(appBytes) { $1 }.merging(appRuns) { $1 }.merging(installRuns) { $1 }.merging(faceRuns) { $1 }, options: [.sortedKeys, .prettyPrinted]), encoding: .utf8)!)
