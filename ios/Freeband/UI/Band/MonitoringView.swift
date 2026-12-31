@@ -1,7 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// How often the band measures (docs/CAPABILITIES.md §9.1-9.3). Opening the screen reads the
+/// How often the band measures (docs/CAPABILITIES.md §9.1-9.3), and its reminder to stand up
+/// (§9.4). Opening the screen reads the
 /// settings from the band; a change is written and read back, so a row always shows the band's
 /// own answer. A setting the band didn't return has no row.
 struct MonitoringView: View {
@@ -25,7 +26,8 @@ struct MonitoringView: View {
                 let heartRate = model.monitoring(band, .heartRate)
                 let spo2 = model.monitoring(band, .spo2)
                 let stress = model.monitoring(band, .stress)
-                if heartRate == nil, spo2 == nil, stress == nil {
+                let standing = model.monitoring(band, .standing)
+                if heartRate == nil, spo2 == nil, stress == nil, standing == nil {
                     Section {
                         Text(busy ? String(localized: "Reading from the band…")
                                   : String(localized: "Couldn't read the settings. Close Mi Fitness, keep the band close and try again."))
@@ -100,6 +102,9 @@ struct MonitoringView: View {
                         }))
                     }
                     .fbFormRow()
+                }
+                if let standing {
+                    StandingReminderSection(band: band, data: standing)
                 }
             }
         }

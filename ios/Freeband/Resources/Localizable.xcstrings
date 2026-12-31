@@ -861,6 +861,16 @@
         }
       }
     },
+    "Freeband doesn't know what the band does with these times.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freeband, bandın bu saatlerle ne yaptığını bilmiyor."
+          }
+        }
+      }
+    },
     "Freeband doesn't understand the band's answer, so %@ wasn't installed. The log in Diagnostics has it.": {
       "localizations": {
         "tr": {
@@ -1067,6 +1077,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bantta açar"
+          }
+        }
+      }
+    },
+    "Reminders from": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hatırlatma başlangıcı"
+          }
+        }
+      }
+    },
+    "Reminders until": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hatırlatma bitişi"
           }
         }
       }
@@ -1517,6 +1547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bant %@ uygulamasını kaldırmayı reddetti."
+          }
+        }
+      }
+    },
+    "The band reminds you to move when you have been still for a while, during these hours.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu saatlerde bir süre hareketsiz kalırsan bant hareket etmeni hatırlatır."
           }
         }
       }
@@ -5219,6 +5259,16 @@
         }
       }
     },
+    "Save to band": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banda kaydet"
+          }
+        }
+      }
+    },
     "Searching…": {
       "localizations": {
         "tr": {
@@ -5541,6 +5591,16 @@
         }
       }
     },
+    "Stand-up reminder": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayağa kalkma hatırlatıcısı"
+          }
+        }
+      }
+    },
     "Start": {
       "localizations": {
         "tr": {
@@ -5844,6 +5904,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Health’e şu anda ulaşılamıyor. Freeband’i yeniden açtığında aktarım sürer."
+          }
+        }
+      }
+    },
+    "The end has to be later than the start.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitiş, başlangıçtan sonra olmalı."
           }
         }
       }
@@ -9740,6 +9810,36 @@
         }
       }
     },
+    "Quiet period": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralık"
+          }
+        }
+      }
+    },
+    "Quiet from": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralık başlangıcı"
+          }
+        }
+      }
+    },
+    "Quiet until": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralık bitişi"
+          }
+        }
+      }
+    },
     "Rain": {
       "localizations": {
         "tr": {
@@ -12396,6 +12496,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "JSON olarak bütün günler"
+          }
+        }
+      }
+    },
+    "The quiet period has to end later than it starts.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralık, başladığı saatten sonra bitmeli."
+          }
+        }
+      }
+    },
+    "The quiet period has to be within the reminder's hours.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralık, hatırlatma saatlerinin içinde olmalı."
+          }
+        }
+      }
+    },
+    "The quiet period, for a lunch break say, has no reminders.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralıkta (örneğin öğle arasında) hatırlatma olmaz."
           }
         }
       }

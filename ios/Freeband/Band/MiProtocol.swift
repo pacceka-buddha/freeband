@@ -809,12 +809,13 @@ struct PBFields: Equatable {
     }
 }
 
-/// Health monitoring settings (docs/CAPABILITIES.md §9.1-9.3): Command{8, GET} returns
+/// Health monitoring settings (docs/CAPABILITIES.md §9.1-9.4): Command{8, GET} returns
 /// health(10).<setting>; Command{8, GET + 1} writes the same message back.
 enum MiMonitoring {
     /// The raw value is the GET subtype.
     enum Setting: UInt64, CaseIterable {
-        case spo2 = 8, heartRate = 10, stress = 14
+        // The stand-up reminder is last, so it is asked after the three that were here before it.
+        case spo2 = 8, heartRate = 10, stress = 14, standing = 12
 
         /// The setting's field in `health(10)`.
         var field: Int {
@@ -822,6 +823,7 @@ enum MiMonitoring {
             case .spo2: 7
             case .heartRate: 8
             case .stress: 10
+            case .standing: 9
             }
         }
     }

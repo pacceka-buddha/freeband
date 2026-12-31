@@ -264,6 +264,120 @@ monitoring.merge([
                       switchSet(hrPlain, .irregularRhythm, true), switchSet(hrOdd, .irregularRhythm, true)],
 ]) { $1 }
 
+// The stand-up reminder (docs/CAPABILITIES.md §9.4), on made-up settings. Field 3 inside the start
+// time and fields 5, 20 and 21 stand for what the app doesn't change.
+func standTime(_ hour: UInt64, _ minute: UInt64) -> PBWriter { pb { $0.varint(1, hour); $0.varint(2, minute) } }
+func standBody(on: UInt64 = 1, start: (UInt64, UInt64) = (9, 0), end: (UInt64, UInt64) = (18, 30), quiet: UInt64 = 0,
+               quietStart: (UInt64, UInt64) = (12, 0), quietEnd: (UInt64, UInt64) = (13, 15)) -> Data {
+    pb {
+        $0.varint(1, on)
+        $0.message(2, pb { $0.varint(1, start.0); $0.varint(2, start.1); $0.varint(3, 7) })
+        $0.message(3, standTime(end.0, end.1))
+        $0.varint(4, quiet); $0.varint(5, 2)
+        $0.message(6, standTime(quietStart.0, quietStart.1))
+        $0.message(7, standTime(quietEnd.0, quietEnd.1))
+        $0.varint(20, 300); $0.string(21, "ab")
+    }.data
+}
+func at(_ hour: Int, _ minute: Int) -> MiMonitoring.ClockTime { .init(hour: hour, minute: minute) }
+func clockText(_ time: MiMonitoring.ClockTime?) -> String { time.map { "\($0.hour):\($0.minute)" } ?? "-" }
+func onText(_ on: Bool?) -> String { on.map { $0 ? "on" : "off" } ?? "-" }
+func standText(_ s: MiMonitoring.Standing?) -> String {
+    guard let s else { return "none" }
+    return "\(onText(s.on)) \(clockText(s.start))-\(clockText(s.end)) quiet \(onText(s.quiet)) \(clockText(s.quietStart))-\(clockText(s.quietEnd))"
+}
+func changeText(_ c: MiMonitoring.StandingChange) -> String {
+    "\(onText(c.on)) \(clockText(c.start))-\(clockText(c.end)) quiet \(onText(c.quiet)) \(clockText(c.quietStart))-\(clockText(c.quietEnd))"
+}
+func standSet(_ body: Data, _ change: MiMonitoring.StandingChange) -> String {
+    MiMonitoring.standing(body, change).map { hex(MiMonitoring.set(.standing, $0)) } ?? "nil"
+}
+/// As the screen sends it: the edits over what the band reports.
+func standSave(_ body: Data, _ edit: MiMonitoring.StandingChange) -> String {
+    standSet(body, MiMonitoring.change(MiMonitoring.standing(body)!, saving: edit))
+}
+let standFull = standBody()
+let standLunch = standBody(quiet: 1)
+let standNight = standBody(start: (22, 0), end: (6, 0), quiet: 1)  // times Freeband wouldn't write
+let standOnOnly = pb { $0.varint(1, 1) }.data
+let standNoQuietTimes = pb { $0.varint(1, 1); $0.message(2, standTime(9, 0)); $0.message(3, standTime(18, 30)); $0.varint(4, 0) }.data
+let standNoMinute = pb { $0.varint(1, 1); $0.message(2, pb { $0.varint(1, 8) }); $0.message(3, standTime(17, 0)) }.data
+let standNoSwitch = pb { $0.message(2, standTime(9, 0)); $0.message(3, standTime(18, 30)) }.data
+let standBadHour = standBody(start: (24, 0), end: (18, 60))
+let standBadTime = pb { $0.varint(1, 1); $0.bytes(2, Data([0x08])); $0.message(3, standTime(18, 30)) }.data
+let standBroken = Data([0x0A, 0x05, 0x01])
+let standReply = pb { $0.varint(1, 8); $0.varint(2, 12); $0.message(10, pb { $0.bytes(9, standFull) }) }.data
+let standEmptyReply = pb { $0.varint(1, 8); $0.varint(2, 12); $0.message(10, pb { _ in }) }.data
+let standBodies: [Data] = [standFull, standNight, standOnOnly, standNoQuietTimes, standNoMinute, standNoSwitch,
+                           Data(), standBroken, standBadHour, standBadTime]
+let standProblems: [Data] = [
+    standFull, standLunch, standNight, standBody(start: (9, 0), end: (9, 0)),
+    standBody(quiet: 1, quietStart: (13, 0), quietEnd: (13, 0)), standBody(quiet: 1, quietStart: (8, 59)),
+    standBody(quiet: 1, quietEnd: (18, 31)), standBody(quiet: 1, quietStart: (9, 0), quietEnd: (18, 30)),
+    standBody(quiet: 0, quietStart: (23, 0), quietEnd: (1, 0)),
+    pb { $0.varint(1, 1); $0.varint(4, 1); $0.message(6, standTime(12, 0)); $0.message(7, standTime(13, 0)) }.data,
+]
+// a band that answers without the setting, and each setting only reads its own field
+let standReplyNone: [Bool] = [MiMonitoring.reply(PBMessage(standEmptyReply)!, .standing) == nil,
+                              MiMonitoring.reply(PBMessage(hrReply)!, .standing) == nil,
+                              MiMonitoring.reply(PBMessage(standReply)!, .heartRate) == nil,
+                              MiMonitoring.reply(PBMessage(standReply)!, .spo2) == nil,
+                              MiMonitoring.reply(PBMessage(standReply)!, .stress) == nil]
+let standRefused: [String] = [
+        standSet(standFull, .init(end: at(8, 0))), standSet(standFull, .init(end: at(9, 0))),
+        standSet(standFull, .init(start: at(19, 0))), standSet(standLunch, .init(start: at(12, 1))),
+        standSet(standLunch, .init(end: at(13, 14))), standSet(standLunch, .init(quietStart: at(8, 59))),
+        standSet(standLunch, .init(quietEnd: at(18, 31))), standSet(standLunch, .init(quietEnd: at(11, 0))),
+        standSet(standLunch, .init(quietStart: at(13, 15))), standSet(standNight, .init(quiet: true)),
+        standSet(standNight, .init(start: at(5, 0))), standSet(standBody(quietStart: (7, 0)), .init(quiet: true)),
+        standSet(standFull, .init(start: at(24, 0))), standSet(standFull, .init(end: at(20, 60))),
+        standSet(standFull, .init(quietStart: at(-1, 0))), standSet(standBadTime, .init(start: at(9, 0))),
+        standSet(standNoSwitch, .init(on: true)), standSet(Data(), .init(on: true)),
+        standSet(standBroken, .init(on: false)),
+    ]
+monitoring.merge([
+    "stand_reply": hex(MiMonitoring.reply(PBMessage(standReply)!, .standing) ?? Data()),
+    "stand_reply_none": standReplyNone,
+    "stand_parsed": standBodies.map { standText(MiMonitoring.standing($0)) },
+    "stand_off": standSet(standLunch, .init(on: false)),
+    "stand_on": standSet(standBody(on: 0), .init(on: true)),
+    "stand_start": standSet(standFull, .init(start: at(7, 45))),
+    "stand_end": standSet(standFull, .init(end: at(21, 0))),
+    "stand_quiet_on": standSet(standFull, .init(quiet: true)),
+    "stand_quiet_off": standSet(standLunch, .init(quiet: false)),
+    "stand_quiet_start": standSet(standLunch, .init(quietStart: at(11, 30))),
+    "stand_quiet_end": standSet(standLunch, .init(quietEnd: at(14, 0))),
+    "stand_all": standSet(standFull, .init(on: false, start: at(0, 0), end: at(23, 59), quiet: true,
+                                           quietStart: at(0, 0), quietEnd: at(23, 59))),
+    "stand_nothing": standSet(standFull, .init()),
+    "stand_no_minute": standSet(standNoMinute, .init(start: at(8, 30))),
+    "stand_plain_off": standSet(standOnOnly, .init(on: false)),
+    "stand_plain_quiet": standSave(standOnOnly, .init(quiet: true)),
+    "stand_plain_hours": standSet(standOnOnly, .init(start: at(10, 0), end: at(16, 0))),
+    "stand_default_quiet": standSave(standNoQuietTimes, .init(quiet: true)),
+    "stand_own_quiet": standSave(standNoQuietTimes, .init(quiet: true, quietStart: at(12, 30))),
+    // the switches work whatever times the band has
+    "stand_odd_allowed": [standSet(standNight, .init(on: false)), standSet(standNight, .init(on: true)),
+                          standSet(standNight, .init(quiet: false))],
+    // with the quiet period off, its stored times don't stop a change of hours
+    "stand_hours_past_quiet": standSet(standFull, .init(start: at(14, 0))),
+    "stand_refused": standRefused,
+    "stand_problems": standProblems.map { body in MiMonitoring.problem(MiMonitoring.standing(body)!).map { "\($0)" } ?? "fine" },
+    "stand_shown": [
+        standText(MiMonitoring.standing(MiMonitoring.standing(standFull)!, with: .init())),
+        standText(MiMonitoring.standing(MiMonitoring.standing(standFull)!,
+                                        with: .init(on: false, start: at(8, 0), end: at(20, 0), quiet: true,
+                                                    quietStart: at(12, 15), quietEnd: at(12, 45)))),
+        standText(MiMonitoring.standing(MiMonitoring.standing(standNoQuietTimes)!, with: .init(quiet: true))),
+        standText(MiMonitoring.standing(MiMonitoring.standing(standOnOnly)!, with: .init(end: at(15, 0)))),
+    ],
+    "stand_saving": [
+        changeText(MiMonitoring.change(MiMonitoring.standing(standFull)!, saving: .init(quiet: true))),
+        changeText(MiMonitoring.change(MiMonitoring.standing(standNoQuietTimes)!, saving: .init(quiet: true))),
+        changeText(MiMonitoring.change(MiMonitoring.standing(standNoQuietTimes)!, saving: .init(start: at(8, 0)))),
+    ],
+]) { $1 }
+
 // The band's state. batteryReply and basicState have the shape a Band 10 Pro sent (firmware 3.201.026).
 func batteryReply(_ state: UInt64?, level: UInt64 = 82) -> PBMessage {
     let battery = pb { $0.varint(1, level); if let state { $0.varint(2, state) }; $0.message(3, pb { $0.varint(1, 3); $0.varint(2, 1_760_000_000) }) }
