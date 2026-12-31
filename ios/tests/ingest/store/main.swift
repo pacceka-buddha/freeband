@@ -122,6 +122,12 @@ func heartRates(_ context: ModelContext, _ band: UUID, _ summary: String) -> [Do
     return found.first.flatMap { WorkoutTrace(file: $0.data) }?.heartRate.map(\.value) ?? []
 }
 
+/// The files the workout's page would choose from, whether or not they can be read.
+@MainActor
+func detailFiles(_ context: ModelContext, _ band: UUID, _ summary: String) -> [String] {
+    ((try? context.fetch(ActivityBlob.workoutDetails(bandID: band, summary: summary))) ?? []).map(\.fileID)
+}
+
 /// A workout's summary and detail files arrive in either order, in the same sync or another,
 /// or only one of them ever does.
 @MainActor
@@ -178,7 +184,7 @@ func runWorkoutDetails(summary: Data) async {
     store(ctx, band: band, treadmillDetails(detailID(summaryID.timestamp, subtype: 8), heartRates: [121]))
     store(ctx, band: UUID(), details)
     _ = await ingest.ingestPending()
-    equal("others' details are not joined", heartRates(ctx, band, summaryID.hex), [])
+    equal("others' details are not the workout's", detailFiles(ctx, band, summaryID.hex), [])
     equal("details make no workouts", count(Workout.self, ctx), 1)
 
     store(ctx, band: band, details)
@@ -216,6 +222,8 @@ func runWorkoutDetails(summary: Data) async {
         blob.parserVersion = 6
         blob.parseStatus = "unsupported"
     }
+    try? old.mainContext.save()
+    equal("waiting for the new parser", ActivityIngest(context: old.mainContext).pendingBlobs().count, 1)
     _ = await ActivityIngest(context: old.mainContext).ingestPending()
     equal("parsed after the update", status(old.mainContext, id), "parsed")
 
