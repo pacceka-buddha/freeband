@@ -46,16 +46,10 @@ struct BodyGoalsView: View {
         }
         .navigationTitle(String(localized: "Body and goals"))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(String(localized: "Replace what Mi Fitness set?"), isPresented: $confirming, titleVisibility: .visible) {
-            Button(String(localized: "Send to band")) { send(confirmed: true) }
-        } message: {
-            Text("The band takes these body details and goals in place of the ones set with Mi Fitness. Freeband can't read the old ones, so it can't put them back.")
-        }
         .onAppear {
             reload()
             isWaiting = link.phase.isBusy
             if !isWaiting { read() }
-            if DebugScreen.scrollTarget == "confirm" { confirming = true }
         }
         .onChange(of: link.phase.isBusy) { _, isBusy in
             guard isWaiting, !isBusy else { return }
@@ -136,6 +130,12 @@ struct BodyGoalsView: View {
             Button(goals.isSending ? String(localized: "Sending…") : String(localized: "Send to band")) { send() }
                 .buttonStyle(.fbPrimary)
                 .disabled(!missing.isEmpty || busy || band == nil)
+                .confirmationDialog(String(localized: "Replace what Mi Fitness set?"), isPresented: $confirming,
+                                    titleVisibility: .visible) {
+                    Button(String(localized: "Send to band")) { send(confirmed: true) }
+                } message: {
+                    Text("The band takes these body details and goals in place of the ones set with Mi Fitness. Freeband can't read the old ones, so it can't put them back.")
+                }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
         } footer: {
