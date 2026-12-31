@@ -41,12 +41,11 @@ PY
 # Pictures.
 xcodegen generate > /dev/null || exit 1
 dev=$(xcrun simctl list devices available -j | python3 -c "
-import json, sys
-d = json.load(sys.stdin)['devices']
-runtimes = sorted((r for r in d if 'iOS' in r and d[r]), key=lambda r: [int(x) for x in r.split('iOS-')[1].split('-')])
-names = [x for x in d[runtimes[-1]] if x['name'].startswith('iPhone') and 'Pro' not in x['name'] and 'Air' not in x['name'] and 'e' != x['name'][-1]]
-print((names or d[runtimes[-1]])[-1]['udid'])
-")
+import json,sys
+d=json.load(sys.stdin)['devices']
+r=sorted(k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k]))[-1]
+print([x['udid'] for x in d[r] if 'iPhone' in x['name']][0])")
+echo "simulator [$dev]" >> "$log"
 xcrun simctl boot "$dev" 2>/dev/null
 xcrun simctl bootstatus "$dev" -b > /dev/null 2>&1
 xcodebuild -project Freeband.xcodeproj -scheme Freeband -destination "platform=iOS Simulator,id=$dev" -derivedDataPath /tmp/picdd CODE_SIGN_IDENTITY=- build > /tmp/picbuild.txt 2>&1 || { grep -E "error:" /tmp/picbuild.txt | sort -u | head -20 >> "$log"; }
@@ -82,7 +81,9 @@ xcrun simctl shutdown "$dev"
   echo '<!doctype html><meta charset="utf-8"><title>Workout page</title><body style="margin:8px;font:14px sans-serif">'
   echo '<pre style="white-space:pre-wrap">'; sed 's/&/\&amp;/g; s/</\&lt;/g' "$log"; echo '</pre>'
   echo '<div style="display:flex;flex-wrap:wrap;gap:8px">'
-  for p in "${pictures[@]}"; do echo "<figure style='margin:0'><img src='$p.png' style='width:300px;border:1px solid #888'><figcaption>$p</figcaption></figure>"; done
+  for p in "${pictures[@]}"; do
+    echo "<figure style='margin:0'><img style='width:300px;border:1px solid #888' src='data:image/png;base64,$(base64 -i "$report/$p.png" | tr -d '\n')'><figcaption>$p</figcaption></figure>"
+  done
   echo '</div>'
 } > "$report/index.html"
 cat "$log"
