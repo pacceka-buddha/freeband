@@ -416,6 +416,7 @@ Yön: `T→B` telefon → bant, `B→T` bant → telefon, `↔` iki yönlü. Bey
 - **Beyan:** statik (her Xiaomi).
 - **iOS:** form ya da HealthKit'ten okuma (boy, kilo, doğum tarihi, cinsiyet; izin gerekir).
 - **Efor / risk:** S / düşük.
+- **Freeband'de var** (2026-12-31, yalnız kaynaktan; bantta denenmedi): `docs/BODY-GOALS.md`, `FB/Band/MiGoals.swift`, `FB/UI/Band/BodyGoalsView.swift`. Yalnız kullanıcı gönder deyince, mesajın tamamı gider. 8.2'deki hedef bildirimi ve ikincil hedef de orada; vitality yok.
 
 ### 8.2 Hedef bildirimi, ikincil hedef, vitality
 

@@ -277,6 +277,74 @@ want.update({
     "switch_rate_on": hr_cmd(hr_alerts((1, 120), (1, 40), breathing=2, rhythm=2, rate=1)),
     "switch_absent": ["nil", "nil", "nil", "nil"],
 })
+# Body details, goals and the goal alert (docs/BODY-GOALS.md): 8/0 with health(10).userInfo(1), whose
+# weight is a float; the alert 8/21 and 8/22 with field 13; the goals 8/42 and 8/43 with field 38.
+def userinfo(cm, kg, born, sex, rate, kcal, steps, hours, minutes):
+    return (f_varint(1, cm) + bytes([2 << 3 | 5]) + struct.pack("<f", kg) + f_varint(3, born) + f_varint(4, sex)
+            + f_varint(5, rate) + f_varint(6, kcal) + f_varint(7, steps) + f_varint(9, hours) + f_varint(11, minutes))
+def gmsg(sub, status=0, field=None, body=b""):
+    out = f_varint(1, 8) + f_varint(2, sub)
+    if field is not None: out += f_bytes(10, f_bytes(field, body))
+    if status is not None: out += f_varint(100, status)
+    return out.hex()
+def gbody(*values): return (f_varint(1, 8) + f_varint(2, 0) + f_bytes(10, f_bytes(1, userinfo(*values)))).hex()
+def gset(sub, field, body): return (f_varint(1, 8) + f_varint(2, sub) + f_bytes(10, f_bytes(field, body))).hex()
+def galert(enabled, second): return f_varint(1, enabled) + f_varint(2, second) + f_bytes(7, b"abc")
+def goals(current, supported=(1, 2, 3, 4)):
+    return (b"".join(f_bytes(1, f_varint(1, i) + (f_varint(2, 300) if n == 0 else b"")) for n, i in enumerate(current))
+            + b"".join(f_bytes(2, f_varint(1, i)) for i in supported)
+            + bytes([0x2D, 1, 2, 3, 4]) + bytes([0x31, 1, 2, 3, 4, 5, 6, 7, 8]))
+# 208 - 0.7 x the completed age: 36 the day before the birthday (182.8), 37 on it (182.1)
+MAN_BEFORE, MAN_AFTER = (181, 72.5, 19890615, 1, 183, 450, 8500, 11, 35), (181, 72.5, 19890615, 1, 182, 450, 8500, 11, 35)
+WOMAN = (164, 58.4, 20000229, 2, 191, 2000, 30000, 6, 240)
+MAN_CMD = gbody(*MAN_BEFORE)
+def logged(name, data, status=None): return f"{name}, {len(bytes.fromhex(data))} bytes" + ("" if status is None else f", status {status}")
+def gsent(*end): return [MAN_CMD, *end]
+ALERT_ASK, ALERT_OFF = "08081015", gset(22, 13, galert(0, 0))
+def written(end): return [ALERT_ASK, ALERT_OFF, "pause 1", ALERT_ASK, "finish", "keep", end]
+want.update({
+    "goal_cmds": [MAN_CMD, gbody(*MAN_AFTER), gbody(*WOMAN), gbody(*WOMAN)],
+    "goal_max_hr": ["183", "182", "191", "182", "-"],
+    "goal_missing": ["sex birthDate height weight steps calories standing moving", " but sends", "sex", "birthDate",
+                     "birthDate", "birthDate", "height", "weight", "steps", "calories", "standing", "moving"],
+    "goal_log": [logged("8/0", MAN_CMD), logged("8/0", gmsg(0), 0), logged("8/0", gmsg(0, field=1, body=f_varint(1, 181)), 0),
+                 "not a command, 5 bytes", "8/21 08081015", "8/42 0808102a"],
+    "goal_summary": ["8/0, status 0", "8/0, no status"],
+    "goal_send": [gsent("finish", "keep", "accepted"), gsent("finish", "keep", "unclear"), gsent("finish", "keep", "refused(2)"),
+                  gsent("finish", "drop", "silent"), gsent("drop", "interrupted"), gsent("-", "-", "finish", "keep", "accepted")],
+    "goal_alert_values": ["1", "0", "nil", "nil", "nil", "nil", "nil", "nil"],
+    "goal_alert_changed": [ALERT_OFF, gset(22, 13, galert(1, 1)), "nil"],
+    "goal_third_values": ["3", "4", "nil", "nil", "nil", "nil", "nil", "nil", "nil"],
+    "goal_third_changed": [gset(43, 38, goals([2, 1, 4])), gset(43, 38, goals([3, 2, 1])), "nil"],
+    "goal_runs": [
+        [ALERT_ASK, "finish", "keep", "1: done"],
+        written("0: done"),
+        written("1: unchanged refused(1)"),
+        written("1: unchanged unclear"),
+        [ALERT_ASK, ALERT_OFF, ALERT_ASK, "finish", "drop", "1: unchanged silent"],
+        [ALERT_ASK, ALERT_OFF, ALERT_ASK, "finish", "drop", "0: done"],
+        [ALERT_ASK, ALERT_OFF, "pause 1", ALERT_ASK, "finish", "drop", "nil: unknown"],
+        [ALERT_ASK, ALERT_OFF, "pause 1", "drop", "nil: unknown"],
+        [ALERT_ASK, "finish", "keep", "1: done"],
+        [ALERT_ASK, "finish", "keep", "nil: not sent"],
+        [ALERT_ASK, "finish", "keep", "nil: failed refused(1)"],
+        [ALERT_ASK, "finish", "drop", "nil: failed silent"],
+        [ALERT_ASK, "drop", "nil: failed interrupted"],
+        ["0808102a", "finish", "keep", "3: done"],
+        ["0808102a", gset(43, 38, goals([2, 1, 4])), "pause 1", "0808102a", "finish", "keep", "4: done"],
+    ],
+    "goal_profile_old": "40/-/female/170/-,-,-,-",
+    "goal_profile_round": True,
+    "goal_profile_days": [28, 29, 28, 29, 29, 30, 31, 31],
+    # from an age alone to a date, a February too short, a leap year, then a part missing
+    "goal_profile_births": ["1990", "36/19900615/unknown/-/-,-,-,-", "36/-/unknown/-/-,-,-,-", "34/19920229/unknown/-/-,-,-,-",
+                            "36/-/unknown/-/-,-,-,-", "36/-/unknown/-/-,-,-,-", "36/-/unknown/-/-,-,-,-",
+                            "36/-/unknown/-/-,-,-,-", "-/-/unknown/-/-,-,-,-"],
+    "goal_profile_years": ["37/19890615/male/181/8500,450,11,35", "35/-/male/181/8500,450,11,35", "-/-/male/181/8500,450,11,35"],
+    "goal_profile_year_shown": ["1989", "1996", "-", "1996"],
+    "goal_profile_ages": ["36", "37", "-", "-"],
+    "goal_profile_merge": ["37/19890615/female/150/8500,450,11,35", "50/-/female/150/8500,450,11,35"],
+})
 # The band's state: charging is battery state 1 (2 and 3 are not); the 2/78 reply is not read;
 # the 2/79 push is {charging 1: 1 yes / 2 no, wearing 2, sleep 3}.
 want.update({

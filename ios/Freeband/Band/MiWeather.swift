@@ -400,11 +400,14 @@ final class WeatherPush {
 
 /// What the log may say about a command.
 enum BandLogText {
-    /// The command whole. Weather (type 10) carries places, so only its size and status.
+    /// The command whole. Weather (type 10) carries places and 8/0 the user's body details and goals
+    /// (docs/BODY-GOALS.md), so of those only the size and status.
     static func text(_ body: Data) -> String {
         let command = PBMessage(body)
         let name = command.map { "\($0.varints[1] ?? 0)/\($0.varints[2] ?? 0)" } ?? "not a command"
-        if command?.varints[1] == MiWeather.type || body.starts(with: [0x08, 0x0A]) {
+        let isBody = command?.varints[1] == MiGoals.type && (command?.varints[2] ?? 0) == 0
+            || body.starts(with: [0x08, 0x08, 0x10, 0x00])
+        if command?.varints[1] == MiWeather.type || body.starts(with: [0x08, 0x0A]) || isBody {
             return "\(name), \(body.count) bytes" + (command?.varints[100].map { ", status \($0)" } ?? "")
         }
         return "\(name) " + body.map { String(format: "%02x", $0) }.joined()

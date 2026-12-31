@@ -118,6 +118,10 @@ private struct BandPage: View {
                         ListRow(title: String(localized: "Health monitoring"), systemImage: "heart.text.square")
                     }
                     .buttonStyle(.fbRow)
+                    NavigationLink(value: Route.bodyGoals(band.id)) {
+                        ListRow(title: String(localized: "Body and goals"), systemImage: "target")
+                    }
+                    .buttonStyle(.fbRow)
                     if band.supportsAlarms {
                         NavigationLink(value: Route.alarms(band.id)) {
                             ListRow(title: String(localized: "Alarms"), systemImage: "alarm")
