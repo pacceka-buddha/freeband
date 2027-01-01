@@ -4,7 +4,7 @@ What Freeband sends to read and change the Do Not Disturb a band keeps, what it 
 
 Marks: `[CODE]` read in a source, `[REPORTED]` seen by someone else on a device, `[MEASURED]` seen on a device with Freeband, `[UNVERIFIED]` inferred or not tried yet.
 
-**State on 2026-12-31: built from two sources' schemas, not tried on any band yet.** Which message carries the setting is inferred from names. Section 6 is the first try.
+**State on 2027-01-01: built from two sources' schemas. A Smart Band 9 doesn't answer it** (section 2.2); not tried on any other band. Which message carries the setting is inferred from names.
 
 This is the band's own setting. It has nothing to do with the Focus or Do Not Disturb of the iPhone, and Freeband doesn't keep the two in step.
 
@@ -52,7 +52,20 @@ A change that sets 22:00 to 07:00, as these schemas make it [UNVERIFIED]:
 
 Raise to wake (2/24 and 2/25, field 7) has the same first three fields (`PB wear_system.proto:297-309`), so `MiSchedule` can read it too. It is not built.
 
+### 2.2 Smart Band 9: not shared
+
+[MEASURED, `M2345B1`, 3.1.35, 2027-01-01]
+
+- 2/22 gets no answer, while other questions in the same minutes do.
+- Turning Do Not Disturb on and off on the band sent no 2/23.
+- While that was done, the band sent type 23 subtype 2 four times: `08 17 10 02 ca 01 04 62 02 08 01`. In `PB` that is a request for the list of shared devices, audio only. It is most likely the audio control on the same quick panel. [UNVERIFIED]
+- On connecting, the band reports its system settings (2/42, `system_setting` 35) with `wear_setting` only, and no `dnd_mode`.
+
+So no known message carries this band's setting.
+
 ## 3. What Freeband does
+
+**No answer.** When 2/22 stays unanswered for 10 seconds, Freeband asks for the battery level (2/1), which every band answers, and waits up to 5 seconds. With an answer, the connection stays open and the page says that this band doesn't share the setting. Without one, the connection is dead and is closed.
 
 Every change is three steps in one session (`BandExchange`): ask 2/22, send 2/23, wait a second, ask 2/22 again.
 
@@ -96,6 +109,8 @@ Band › Connection and data › Do Not Disturb. For every band: what the band a
 ## 6. To check on the device
 
 Reading first; it changes nothing.
+
+Smart Band 9: no (section 2.2). On another band:
 
 - [ ] Does the band answer 2/22 at all, and with `system.timing_setting`? Which of fields 1 to 5 are there, and any others?
 - [ ] Does field 1 match what the band itself shows: off, on, scheduled?

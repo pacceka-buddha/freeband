@@ -100,7 +100,10 @@ enum MiGoals {
         /// The band answered without saying yes or no.
         case unclear
         case refused(UInt64)
-        /// No answer in time. The band may have the values all the same.
+        /// No answer to this, though the band answers other things: it has the values or it doesn't, and
+        /// only its own screen can tell. A Smart Band 9 answers like this (docs/BODY-GOALS.md 2.3).
+        case unconfirmed
+        /// The band answered nothing in time. It may have the values all the same.
         case silent
         /// The session ended first; whether anything arrived isn't known.
         case interrupted
@@ -109,9 +112,10 @@ enum MiGoals {
     /// Sends the message once and reads the band's answer to it. `onEnd` is called once.
     static func send(_ details: Details, onEnd: @escaping (SendResult) -> Void) -> BandExchange {
         // The message is the exchange's question: there is nothing to ask before or after it.
-        BandExchange("body and goals", question: command(details), answer: { _ in nil }, summary: { message in
+        BandExchange("body and goals", question: command(details), check: MiAuth.batteryCommand(), answer: { _ in nil }, summary: { message in
+            guard message.varints[1] == type else { return nil }
             // The values stay out of the log, whatever the band sends back.
-            ["8/\(message.varints[2] ?? 0)" + (message.varints[100].map { ", status \($0)" } ?? ", no status")]
+            return ["8/\(message.varints[2] ?? 0)" + (message.varints[100].map { ", status \($0)" } ?? ", no status")]
         }) { report in
             onEnd(sendResult(report))
         }
@@ -119,7 +123,7 @@ enum MiGoals {
 
     static func sendResult(_ report: BandExchange.Report) -> SendResult {
         switch report.trouble {
-        case .silent?: return .silent
+        case .silent?: return report.connectionWorks ? .unconfirmed : .silent
         case .refused(let status)?: return .refused(status)
         case .interrupted?: return .interrupted
         case nil: return report.before?.varints[100] == 0 ? .accepted : .unclear

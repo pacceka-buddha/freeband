@@ -114,6 +114,8 @@ extension AppModel {
             return String(localized: "The band answered, but didn't say whether it took your details and goals. Check the goals on the band.")
         case .refused(let status):
             return String(localized: "The band refused your details and goals (code \(Int(clamping: status))).")
+        case .unconfirmed:
+            return String(localized: "Sent. This band doesn't confirm it, so check the goals on the band.")
         case .silent:
             return String(localized: "The band didn't answer. It may or may not have your details and goals. Check the band, or send them again.")
         case .interrupted:

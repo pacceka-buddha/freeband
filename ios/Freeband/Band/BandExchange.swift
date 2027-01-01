@@ -39,6 +39,9 @@ final class BandExchange: Equatable {
         /// The band's answer to the same question after the change.
         fileprivate(set) var after: PBMessage?
         fileprivate(set) var trouble: Trouble?
+        /// The band left a question unanswered, but answered the check after it: the connection is fine,
+        /// this band just doesn't answer that question.
+        fileprivate(set) var connectionWorks = false
     }
 
     enum Step: Equatable {
@@ -51,6 +54,8 @@ final class BandExchange: Equatable {
 
     /// How long the band gets between its answer to a change and the next question.
     static let settling: TimeInterval = 1
+    /// How long the band gets for the check after a silence.
+    static let checkWait: TimeInterval = 5
 
     /// For the log.
     let label: String
@@ -58,12 +63,13 @@ final class BandExchange: Equatable {
     private let change: ((PBMessage) -> Data?)?
     private let otherReplies: Set<UInt64>
     private let changeWait: TimeInterval?
+    private let check: Data?
     private let readAnswer: (PBMessage) -> Answer?
     /// What the log says about a message from the band; nil to log it whole.
     let summary: (PBMessage) -> [String]?
     private let onEnd: (Report) -> Void
 
-    private enum Stage { case ready, asking, changing, pausing, askingAgain, over }
+    private enum Stage { case ready, asking, changing, pausing, askingAgain, checking, over }
     private var stage = Stage.ready
     private var closed = false
     /// The command whose answer is awaited.
@@ -76,17 +82,21 @@ final class BandExchange: Equatable {
     ///   - otherReplies: subtypes the reply to the change may have instead of the change's own.
     ///   - changeWait: for a change the band may not answer: how long to give it. Silence is then
     ///     no fault; the question asked again decides.
+    ///   - check: a command every band answers, sent when the question got no answer. It tells a band that
+    ///     doesn't answer this question from a dead connection, which is otherwise assumed and closed.
     ///   - answer: reads the reply to the change; nil when that message is not a reply.
     ///   - summary: the lines the log gets for a message it understands.
     ///   - onEnd: called once, when the session is over.
     init(_ label: String, question: Data, change: ((PBMessage) -> Data?)? = nil,
-         otherReplies: Set<UInt64> = [], changeWait: TimeInterval? = nil, answer: @escaping (PBMessage) -> Answer?, summary: @escaping (PBMessage) -> [String]?,
+         otherReplies: Set<UInt64> = [], changeWait: TimeInterval? = nil, check: Data? = nil,
+         answer: @escaping (PBMessage) -> Answer?, summary: @escaping (PBMessage) -> [String]?,
          onEnd: @escaping (Report) -> Void) {
         self.label = label
         self.question = question
         self.change = change
         self.otherReplies = otherReplies
         self.changeWait = changeWait
+        self.check = check
         readAnswer = answer
         self.summary = summary
         self.onEnd = onEnd
@@ -97,12 +107,21 @@ final class BandExchange: Equatable {
     /// Every command got its answer, so the connection can be used for something else.
     var answeredAll: Bool {
         guard stage == .over, report.answer != .silent || changeWait != nil else { return false }
-        if case .refused? = report.trouble { return true }
-        return report.trouble == nil
+        switch report.trouble {
+        case nil, .refused?: return true
+        case .silent?: return report.connectionWorks
+        case .interrupted?: return false
+        }
     }
 
     /// How long the answer awaited now may take, when not the usual time.
-    var replyLimit: TimeInterval? { stage == .changing ? changeWait : nil }
+    var replyLimit: TimeInterval? {
+        switch stage {
+        case .changing: return changeWait
+        case .checking: return Self.checkWait
+        default: return nil
+        }
+    }
 
     func start() -> Step {
         stage = .asking
@@ -116,6 +135,12 @@ final class BandExchange: Equatable {
 
     /// A command from the band. nil when it isn't the awaited answer.
     func receive(_ message: PBMessage) -> Step? {
+        if stage == .checking {
+            guard let expected = PBMessage(pending), message.varints[1] == expected.varints[1],
+                  message.varints[2] ?? 0 == expected.varints[2] ?? 0 else { return nil }
+            report.connectionWorks = true
+            return finish()
+        }
         guard isRelated(message), let expected = PBMessage(pending) else { return nil }
         let subtype = message.varints[2] ?? 0
         guard subtype == expected.varints[2] ?? 0 || stage == .changing && otherReplies.contains(subtype) else { return nil }
@@ -139,7 +164,7 @@ final class BandExchange: Equatable {
             report.answer = answer
             stage = .pausing
             return .pause(Self.settling)
-        case .ready, .pausing, .over:
+        case .ready, .pausing, .checking, .over:
             return nil
         }
     }
@@ -151,6 +176,10 @@ final class BandExchange: Equatable {
             return askAgain()
         case .asking, .askingAgain:
             report.trouble = .silent
+            guard let check else { return finish() }
+            stage = .checking
+            return send(check)
+        case .checking:
             return finish()
         case .ready, .pausing, .over:
             return .finish

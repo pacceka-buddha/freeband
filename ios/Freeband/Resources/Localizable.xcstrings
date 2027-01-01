@@ -12853,6 +12853,26 @@
           }
         }
       }
+    },
+    "Sent. This band doesn't confirm it, so check the goals on the band.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderildi. Bu bant bunu onaylamıyor, bu yüzden hedefleri bantta kontrol edin."
+          }
+        }
+      }
+    },
+    "This band doesn't share its Do Not Disturb with Freeband. Change it on the band itself.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bant, Rahatsız etmeyin ayarını Freeband ile paylaşmıyor. Ayarı bandın kendisinde değiştirin."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

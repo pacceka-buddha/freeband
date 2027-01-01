@@ -103,6 +103,8 @@ extension AppModel {
             return String(localized: "Do Not Disturb on the band had changed, so nothing was sent. This is how it is now.")
         case .notSent(.unreadable):
             return String(localized: "Freeband can't read this band's Do Not Disturb, so there is nothing to change here. The log in Diagnostics has the band's answer.")
+        case .notShared:
+            return String(localized: "This band doesn't share its Do Not Disturb with Freeband. Change it on the band itself.")
         case .failed(.refused(let status)):
             return String(localized: "This band's Do Not Disturb can't be read: the band refused (code \(Int(clamping: status))).")
         case .failed(.silent):
@@ -114,7 +116,7 @@ extension AppModel {
 }
 
 /// A made-up setting for demo data, and a band that does what it is asked. A DEBUG build takes
-/// `-simulate-dnd silent`, `unreadable` or `smart` for the other ways a band can answer.
+/// `-simulate-dnd silent`, `notshared`, `unreadable` or `smart` for the other ways a band can answer.
 extension MiDoNotDisturb {
     static func demo(_ change: Change?, on current: Setting?) -> (Setting?, Result) {
         var setting = current ?? Setting(schedule: MiSchedule(mode: .scheduled, start: .init(hour: 22, minute: 0),
@@ -124,6 +126,7 @@ extension MiDoNotDisturb {
         if let at = args.firstIndex(of: "-simulate-dnd"), at + 1 < args.count {
             switch args[at + 1] {
             case "silent": return (nil, .failed(.silent))
+            case "notshared": return (nil, .notShared)
             case "unreadable": return (nil, .notSent(.unreadable))
             case "smart" where current == nil:
                 setting.schedule.mode = .smart

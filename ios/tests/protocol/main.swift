@@ -891,6 +891,7 @@ func word(_ result: MiDoNotDisturb.Result) -> String {
     case .different: return "different"
     case .unknown(let answer): return "unknown, " + word(answer)
     case .notSent(let obstacle): return "not sent, \(obstacle)"
+    case .notShared: return "not shared"
     case .failed(.silent): return "failed, silent"
     case .failed(.refused(let code)): return "failed, refused \(code)"
     case .failed(.interrupted): return "failed, interrupted"
@@ -965,7 +966,10 @@ let dndNews = BandEvent.reply(dndReply(dndBody(2), subtype: 23))
 let dndRuns: [String: Any] = [
     "dnd_run_read": dndRun(nil, seen: nil, [.reply(dndNight)]),
     "dnd_run_read_bad": dndRun(nil, seen: nil, [.reply(dndCommand(22))]),
-    "dnd_run_read_silent": dndRun(.off, seen: dndNight, [.silence]),
+    "dnd_run_read_silent": dndRun(.off, seen: dndNight, [.silence, .silence]),
+    // no answer to the question, but one to the check: this band doesn't share the setting
+    "dnd_run_not_shared": dndRun(nil, seen: nil, [.silence, dndNews, .reply(dndCommand(1))]),
+    "dnd_run_lost_checking": dndRun(nil, seen: nil, [.silence]),
     "dnd_run_read_refused": dndRun(.off, seen: dndNight, [.reply(dndCommand(22, status: 1))]),
     "dnd_run_off": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndOff)]),
     "dnd_run_on": dndRun(.on, seen: dndOff, [.reply(dndOff), dndYes, .resume, .reply(dndAllDay)]),
@@ -1000,7 +1004,8 @@ let dndRuns: [String: Any] = [
     "dnd_run_lost_before": dndRun(.off, seen: dndNight, []),
     "dnd_run_lost_sent": dndRun(.off, seen: dndNight, [.reply(dndNight)]),
     "dnd_run_lost_answered": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes]),
-    "dnd_run_reread_silent": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .silence]),
+    "dnd_run_reread_silent": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .silence, .silence]),
+    "dnd_run_reread_not_shared": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .silence, .reply(dndCommand(1))]),
     "dnd_run_reread_bad": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndCommand(22))]),
     "dnd_run_reread_refused": dndRun(.off, seen: dndNight, [.reply(dndNight), dndYes, .resume, .reply(dndCommand(22, status: 2))]),
 ]
