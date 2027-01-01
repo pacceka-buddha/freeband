@@ -109,9 +109,10 @@ Durum notu: aktivite dosyası çözücüleri Swift'e taşındı (`ios/Freeband/B
 - **Gün ve gece:** gün = dosyanın kendi saat dilimindeki yerel gün. Gece, uyanılan güne aittir. 10:00–20:00 arasında başlayan ve 3 saatten kısa olan uyku "şekerleme" sayılır.
 - **Bazal:** önceki 14 geçerli günün medyanı; σ = 1,4826 × MAD (alt sınırlı). 3 günden azsa "kalibre ediliyor", 3–6 gün düşük güven, 7 ve üstü normal.
 - **Dinlenik nabız:** sırayla ilk bulunan kullanılır:
-  1. uykuda en düşük 5 dakikalık ortalama (yüksek güven);
+  1. uykuda en düşük 5 dakikalık ortalama; bant seyrek ölçüyorsa (ör. 10 dakikada bir) en düşük yarım saatlik ortalama, ikisinden küçük olanı (yüksek güven);
   2. bandın `hrResting` değeri (orta);
   3. gündüz adımsız dakikaların 10. yüzdeliği (düşük).
+  - 2 ve 3, gün bitene kadar yürüyen değerlerdir: bugünün toparlanmasına girmez, zorlanma da onların yerine bazalı kullanır (algoritma v4). Smart Band 9'da 2027-01-01 akşamı 73 ölçüldü, normali 56 [ÖLÇÜM].
 - **HRV:** yalnız RR varsa. RR 300–2000 ms aralığında tutulur, %20'den fazla sıçrayan atım elenir. 5 dakikalık pencerelerde RMSSD hesaplanır; gecenin değeri ikinci yarıdaki pencerelerin medyanıdır (en az 3 pencere). 10 ms çözünürlük nedeniyle "yaklaşık" etiketi taşır.
   - **SpO2 ölçümünden sonraki bozulma için ayrı kural yok (2026-11-13, algoritma v1 değişmedi).** "Band 10'un RR verisi filtresiz, her SpO2 ölçümünden sonra birkaç saniye bozuk" iddiası incelendi; eldeki kaynakların hiçbirinde yok (`docs/SOURCES-2026-11-13.md`, `docs/MIFITNESS-2026-11-13.md`, Gadgetbridge `SleepDetailsParser.java`; Gadgetbridge Xiaomi için RMSSD hesaplamıyor) ve ölçümle de gösterilmedi. Kural yazmak için ayrıca RR atımlarını SpO2 örneklerinin saatine birkaç saniye hassasiyetle oturtmak gerekir; RR paketinin zaman damgası birkaç saniye kayıyor (Gadgetbridge'in Band 9 notu, `docs/ACTIVITY.md` 6.3.2) ve birimi kesin değil. Bozuk atımlar aralık dışına çıkıyor ya da %20'den fazla sıçrıyorsa mevcut filtre onları zaten eliyor; yarısından azı sağlam kalan pencere sayılmıyor. Gerçek bir gece dosyasında SpO2 saatlerinin çevresinde reddedilen fark oranı ölçülürse kural o veriden yazılır.
 - **Uyku skoru:** mevcut katkıların ağırlıklı ortalaması.

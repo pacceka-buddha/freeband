@@ -214,6 +214,21 @@ equal("wake count from the timeline", SleepMetricsCalc.compute(sleepIn, minutes:
 check("sparse rolling mean", SleepMetricsCalc.lowestRollingAverage([60, nil, nil, nil, 50, nil, nil]) == nil)
 near("rolling mean with gaps", SleepMetricsCalc.lowestRollingAverage([60, 58, nil, 56, nil, nil]), 58)
 
+// A reading every 10 minutes: 60, but 54, 52, 56 at minutes 200, 210, 220. Half an hour holds
+// three readings, and the lowest such mean is (54 + 52 + 56) / 3 = 54.
+var every10 = [Double?](repeating: nil, count: 480)
+for m in stride(from: 0, to: 480, by: 10) { every10[m] = 60 }
+(every10[200], every10[210], every10[220]) = (54, 52, 56)
+check("every 10 minutes: no 5-minute mean", SleepMetricsCalc.lowestRollingAverage(every10) == nil)
+near("every 10 minutes: half an hour", SleepMetricsCalc.lowestAverage(every10), 54)
+// A burst of readings elsewhere has a 5-minute mean of (60 + 3 x 70) / 4 = 67.5, not the night's lowest.
+(every10[301], every10[302], every10[303]) = (70, 70, 70)
+near("a burst doesn't stand for the night", SleepMetricsCalc.lowestAverage(every10), 54)
+// Every 30 minutes is too rare for either.
+var every30 = [Double?](repeating: nil, count: 480)
+for m in stride(from: 0, to: 480, by: 30) { every30[m] = 60 }
+check("every 30 minutes: none", SleepMetricsCalc.lowestAverage(every30) == nil)
+
 // MARK: - Sleep score
 
 section("sleep score")
@@ -520,7 +535,7 @@ var inputs = (0 ..< 10).map { engineDay($0, rr: $0 >= 5) }
 for i in 1 ..< inputs.count { inputs[i].previousMinutes = inputs[i - 1].minutes; inputs[i].previousSleeps = inputs[i - 1].sleeps }
 let run = ScoreEngine.scoreRange(inputs, history: [], profile: athlete)
 equal("ten results", run.count, 10)
-equal("algorithm version", run[0].algoVersion, 3)
+equal("algorithm version", run[0].algoVersion, 4)
 check("day 0: no baseline, no recovery", run[0].recovery.score == nil && run[0].recovery.confidence.level == ConfidenceLevel.none)
 check("day 0: sleep scored", run[0].sleep.score != nil)
 equal("resting HR from sleep", run[0].restingHR?.source, .sleep)
@@ -561,6 +576,30 @@ let noNight = ScoreEngine.score(DayInputs(day: day0, bandRestingHR: 75), history
 equal("the band's value is still the day's resting HR", noNight.restingHR?.value, 75)
 check("no night: no recovery", noNight.recovery.score == nil && noNight.recovery.confidence.level == ConfidenceLevel.none)
 equal("and the reason is the missing night", noNight.recovery.confidence.reasons.map(\.code), [.noSleep])
+
+// A night without a resting heart rate, on a day whose band value is still running: 73 against a
+// normal of 56. HRV 30 and the sleep score equal their baselines, so both give 60.
+var running = engineDay(0, rr: true)
+running.sleeps[0].heartRate = []
+for i in 0 ..< 420 { running.minutes?.heartRate[i] = nil }
+running.bandRestingHR = 73
+let nightScore = ScoreEngine.score(running, history: [], profile: athlete).sleep.score.map(Double.init)
+let normalDays = (1 ... 7).map { HistoryPoint(day: day0.adding(days: -$0), restingHR: 56, hrv: 30, sleepScore: nightScore) }
+running.now = at(18)
+let unfinished = ScoreEngine.score(running, history: normalDays, profile: athlete)
+equal("running resting HR: shown as the band's", unfinished.restingHR, RestingHR(value: 73, source: .band))
+equal("running resting HR: not in recovery", unfinished.recovery.score, 60)
+check("running resting HR: named as missing",
+      unfinished.recovery.confidence.reasons.contains(ConfidenceReason(.missingContributor, detail: "resting_hr")))
+near("running resting HR: strain takes the normal", unfinished.strain?.restingHR, 56)
+// Once the day is over it counts: z = -17 / 1.68 (the 3% floor), f = 0: (40 x 60 + 25 x 0 + 25 x 60) / 90 = 43.3.
+running.now = nil
+let finished = ScoreEngine.score(running, history: normalDays, profile: athlete)
+equal("finished day: the band's value counts", finished.recovery.score, 43)
+near("finished day: strain takes it too", finished.strain?.restingHR, 73)
+// Nothing else to go by: strain still takes the running value rather than an assumed one.
+running.now = at(18)
+near("no normal yet: strain takes the running value", ScoreEngine.score(running, history: [], profile: athlete).strain?.restingHR, 73)
 
 // MARK: - Insights
 

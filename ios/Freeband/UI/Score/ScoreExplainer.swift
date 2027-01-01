@@ -266,7 +266,7 @@ struct ScoreMethodView: View {
                 String(localized: "Recovery compares this morning with your own normal: the median of your previous 14 valid days."),
                 String(localized: "Each input is measured in standard deviations from that normal. Your normal scores 60; each step better adds 20 and each step worse takes 20, from 0 to 100."),
                 String(localized: "With beat-to-beat (RR) data the weights are heart rate variability 40, resting heart rate 25, sleep score 25 and yesterday's strain 10. Without it: resting heart rate 45, sleep 40 and strain 15, and confidence is at most medium."),
-                String(localized: "Resting heart rate is the lowest 5-minute average while asleep; failing that, the band's own value; failing that, still daytime minutes."),
+                String(localized: "Resting heart rate is the lowest 5-minute average while asleep, or half-hour average when the band measures rarely; failing that, the band's own value once the day is over; failing that, still daytime minutes."),
                 String(localized: "With fewer than 3 days of history there is no score yet. 3 to 6 days give low confidence, 7 or more normal."),
                 String(localized: "67 to 100 is good, 34 to 66 fair, 0 to 33 low."),
             ]

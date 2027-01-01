@@ -3,7 +3,8 @@ import Foundation
 // MARK: - Resting heart rate
 
 /// Resting HR (plan section 5): the first that exists of
-/// 1. the lowest 5-minute average during sleep (high confidence),
+/// 1. the lowest 5-minute average during sleep, or half-hour average when the band measures
+///    rarely (high confidence),
 /// 2. the band's own `hrResting` from the daily summary (medium),
 /// 3. the 10th percentile of daytime minutes without steps (low).
 struct RestingHR: Codable, Equatable, Sendable {
@@ -13,6 +14,10 @@ struct RestingHR: Codable, Equatable, Sendable {
 
     var value: Double
     var source: Source
+
+    /// The night's value stands from the morning on. The band's own and the daytime one are running
+    /// values until the day is over, and can be far above a resting one.
+    func isSettled(dayIsOver: Bool) -> Bool { source == .sleep || dayIsOver }
 
     var confidence: ConfidenceLevel {
         switch source {

@@ -79,7 +79,9 @@ enum ScoreEngine {
     /// version are recomputed at launch.
     /// 2: the sleep score is capped at its duration sub-score + 10 (SleepScore.durationLead).
     /// 3: no recovery score for a day without a night.
-    static let algoVersion = 3
+    /// 4: a resting heart rate from nights with a reading every 10 minutes; today's running
+    ///    daytime value no longer counts for recovery and strain.
+    static let algoVersion = 4
 
     static func score(_ input: DayInputs, history: [HistoryPoint], profile: Profile) -> DayScoreResult {
         let day = input.day
@@ -121,10 +123,14 @@ enum ScoreEngine {
             (hrv, windows) = HRV.nightly(main.rr, bedTime: main.bedTime, wakeTime: main.wakeTime)
         }
 
+        // v4: compared with a normal of finished days, an unfinished day's running value is always
+        // too high (measured on a Smart Band 9, 2027-01-01: 73 in the evening against a normal of 56).
+        let settledHR = restingHR.flatMap { $0.isSettled(dayIsOver: input.now == nil) ? $0 : nil }
+
         let yesterday = day.adding(days: -1)
         var recovery = Recovery.score(Recovery.Inputs(
             hrv: hrv?.rmssd, hrvHistory: past.compactMap(\.hrv), hasRR: hasRR, hrvWindows: windows,
-            restingHR: restingHR, restingHRHistory: past.compactMap(\.restingHR),
+            restingHR: settledHR, restingHRHistory: past.compactMap(\.restingHR),
             sleepScore: sleep.score.map(Double.init), sleepHistory: past.compactMap(\.sleepScore),
             strainYesterday: past.first { $0.day == yesterday }?.strain,
             strainHistory: past.filter { $0.day < yesterday }.compactMap(\.strain)
@@ -137,7 +143,8 @@ enum ScoreEngine {
             recovery.confidence = Confidence(.none, reasons: [ConfidenceReason(.noSleep)])
         }
 
-        let strainRest = restingHR?.value ?? Baseline.compute(past.compactMap(\.restingHR), floor: .restingHR)?.median
+        let strainRest = settledHR?.value ?? Baseline.compute(past.compactMap(\.restingHR), floor: .restingHR)?.median
+            ?? restingHR?.value
         let strain = input.minutes.flatMap {
             Strain.compute($0, sleeps: allSleeps, restingHR: strainRest, profile: profile, now: input.now)
         }
