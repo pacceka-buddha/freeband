@@ -358,7 +358,7 @@ final class BandLink: NSObject, ObservableObject {
     private var fileQueue: [ActivityFileID] = []
     private var currentFile: ActivityFileID?
     private var currentRetried = false
-    private var assembler = ActivityAssembler()
+    private var receiver = ActivityReceiver()
     private var fileToken = 0
     private var run = 0
     var sessionToken: Int { run }
@@ -384,6 +384,8 @@ final class BandLink: NSObject, ObservableObject {
     private var pendingStart: (() -> Void)?
     /// Files that arrived complete (CRC-checked) in this sync, by the id each one carries.
     private var receivedFiles: Set<ActivityFileID> = []
+    /// Files that came by themselves before this sync had asked for any.
+    private var earlyFiles: Set<ActivityFileID> = []
     /// The files this sync asked for; only these count toward a complete sync.
     private var requestedFiles: Set<ActivityFileID> = []
     /// The file list did not arrive in time; the sync went on without files.
@@ -500,11 +502,13 @@ final class BandLink: NSObject, ObservableObject {
         realtimeOn = false
         keyIndex = 0
         fileStage = .idle
+        receiver.reset()
         todayIDs = []
         fileQueue = []
         currentFile = nil
         fileProgress = nil
         receivedFiles = []
+        earlyFiles = []
         requestedFiles = []
         fileListMissing = false
         factoryDumps = []
@@ -1156,7 +1160,9 @@ final class BandLink: NSObject, ObservableObject {
             // Which files to ask for and which to let the band delete: ActivitySyncPlan.
             let plan = ActivitySyncPlan.make(
                 today: todayIDs, past: past, now: Date(),
-                storedAt: { file in id.flatMap { self.storedActivityFile?($0, file.hex) } },
+                // A copy that came by itself a moment ago may have been on its way for a while, so
+                // it doesn't count as fetched now: the file is asked for again, and stays on the band.
+                storedAt: { file in self.earlyFiles.contains(file) ? nil : id.flatMap { self.storedActivityFile?($0, file.hex) } },
                 mayAcknowledge: { file in id.flatMap { self.canAcknowledge?($0, file.hex) } ?? false })
             for file in plan.acknowledge { sendCommand(MiAuth.activityAckCommand(file.data), encrypted: true) }
             if !plan.acknowledge.isEmpty { note("→ acknowledged \(plan.acknowledge.count) stored file(s); the band deletes them") }
@@ -1258,7 +1264,6 @@ final class BandLink: NSObject, ObservableObject {
 
     private func requestCurrentFile() {
         guard let file = currentFile else { return }
-        assembler = ActivityAssembler()
         sendCommand(MiAuth.activityFetchCommand(file.data), encrypted: true)
         armFileTimer()
     }
@@ -1273,6 +1278,7 @@ final class BandLink: NSObject, ObservableObject {
             if !self.currentRetried {
                 self.currentRetried = true
                 self.note("file \(file.hex) did not answer, retrying")
+                self.receiver.reset()
                 self.requestCurrentFile()
                 return
             }
@@ -1288,33 +1294,42 @@ final class BandLink: NSObject, ObservableObject {
     }
 
     private func receiveActivityChunk(_ packet: Data) {
-        guard fileStage == .fetching, let file = currentFile else { return }
-        switch assembler.add(packet) {
+        // A Smart Band 9 can start on a file by itself while the lists are still being read.
+        let listing = fileStage == .listingToday || fileStage == .listingPast
+        guard listing || (fileStage == .fetching && currentFile != nil) else { return }
+        switch receiver.add(packet, awaiting: currentFile) {
         case .needMore:
-            armFileTimer()
-        case .complete(let data):
-            fileToken += 1
+            if !listing { armFileTimer() }
+        case .ignored(let what):
+            note("← not asked for, ignored: \(what)")
+            if !listing { armFileTimer() }
+        case .file(let got, let data):
             // A file opens with its own id. The Redmi Watch 5 Active answers earlier requests late,
             // so file the data under that id (as Gadgetbridge does), not under the one awaited;
             // that one is still owed, so its timer restarts.
-            let got = ActivityFileID(data.prefix(7)) ?? file
             note("← file \(got.hex), \(data.count) bytes")
-            let queued = fileQueue.contains(got)
-            fileQueue.removeAll { $0 == got }
+            guard let file = currentFile else {
+                note("← file \(got.hex) came by itself")
+                earlyFiles.insert(got)
+                if let id = target?.id { onActivityFile?(id, got, data) }
+                return
+            }
+            fileToken += 1
             if receivedFiles.insert(got).inserted, let id = target?.id {
                 onActivityFile?(id, got, data)
             }
+            let queued = fileQueue.contains(got)
+            fileQueue.removeAll { $0 == got }
             if got == file || queued { advanceFileProgress() }
             if got == file {
                 fetchNextFile()
             } else {
                 note("← file \(got.hex) arrived while waiting for \(file.hex)")
-                assembler = ActivityAssembler()
                 armFileTimer()
             }
         case .failed(let reason):
             fileToken += 1
-            note("file \(file.hex) corrupt: \(reason)")
+            note("file \(currentFile?.hex ?? "?") corrupt: \(reason)")
             advanceFileProgress()
             fetchNextFile()
         }
@@ -1519,6 +1534,7 @@ final class BandLink: NSObject, ObservableObject {
         tx = nil
         buffer = []
         writeQueue = []
+        receiver.reset()
         seq = 0
         sentFrames = [:]
         keys = nil

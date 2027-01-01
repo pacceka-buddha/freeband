@@ -797,6 +797,78 @@ check("assembler: size limit, and recovery with the next num 1") {
         + expect(fits == .success(manualV1File), "a file of exactly the limit")
 }
 
+// MARK: swift group: what arrives during a sync
+
+/// A made-up file with `count` body bytes.
+func plainFile(_ timestamp: UInt32, subtype: UInt8 = 0, count: Int) -> Data {
+    makeFile(ActivityFileID(timestamp: timestamp, version: 4, type: 0, subtype: subtype, detailType: 0),
+             body: (0 ..< count).map { UInt8($0 % 251) })
+}
+
+/// Feeds `packets` while `awaiting` is due; stops waiting when it arrives or fails, like a sync.
+func receive(_ receiver: inout ActivityReceiver, _ packets: [Data], awaiting: ActivityFileID?) -> [ActivityReceiver.Event] {
+    packets.map { receiver.add($0, awaiting: awaiting) }
+}
+
+// Seen on a Smart Band 9 (docs/ACTIVITY.md section 2.6): a 14-chunk file nobody asked for, its first
+// chunks sent before this connection listened. Each late chunk used to end the wait for one file.
+check("receiver: late chunks of another file don't fail the awaited one") {
+    var receiver = ActivityReceiver()
+    let night = plainFile(1000, subtype: 8, count: 128), wanted = plainFile(2000, count: 20)
+    let id = ActivityFileID(wanted.prefix(7))!
+    let late = chunked(night, size: 10)
+    let events = receive(&receiver, Array(late[6...]), awaiting: id)
+    let ignored = events.filter { if case .ignored = $0 { return true } else { return false } }
+    return expect(late.count == 14 && events.count == 8 && ignored.count == 8, "\(events)")
+        + expect(receive(&receiver, chunked(wanted, size: 20), awaiting: id) == [.needMore, .file(id, wanted)], "the awaited file")
+}
+
+check("receiver: a file that starts before anything is asked for is put together") {
+    var receiver = ActivityReceiver()
+    let night = plainFile(1000, subtype: 8, count: 128), wanted = plainFile(2000, count: 20)
+    let nightID = ActivityFileID(night.prefix(7))!, id = ActivityFileID(wanted.prefix(7))!
+    let p = chunked(night, size: 10)
+    let listing = receive(&receiver, Array(p[..<6]), awaiting: nil)
+    let fetching = receive(&receiver, Array(p[6...]), awaiting: id)
+    return expect(listing == Array(repeating: .needMore, count: 6), "while listing: \(listing)")
+        + expect(fetching.last == .file(nightID, night) && fetching.dropLast().allSatisfy { $0 == .needMore }, "\(fetching)")
+        + expect(receive(&receiver, chunked(wanted, size: 20), awaiting: id).last == .file(id, wanted), "the awaited file")
+}
+
+check("receiver: only the awaited file's own trouble fails it") {
+    var receiver = ActivityReceiver()
+    let other = plainFile(1000, count: 40), wanted = plainFile(2000, count: 40)
+    let id = ActivityFileID(wanted.prefix(7))!
+    let o = chunked(other, size: 10), w = chunked(wanted, size: 10)
+    var e: [String] = []
+    // Another file with a gap, then the rest of it: nothing of that is about the awaited one.
+    for event in receive(&receiver, [o[0], o[2], o[3]], awaiting: id).dropFirst() {
+        if case .ignored = event {} else { e.append("other file with a gap: \(event)") }
+    }
+    // Another file whose bytes are damaged.
+    var bad = [UInt8](other)
+    bad[10] ^= 0x01
+    if case .ignored? = receive(&receiver, chunked(Data(bad), size: 10), awaiting: id).last {} else { e.append("other file damaged") }
+    // The awaited file with a gap fails; what follows of it is ignored.
+    let gap = receive(&receiver, [w[0], w[2], w[3]], awaiting: id)
+    if case .failed = gap[1] {} else { e.append("awaited file with a gap: \(gap[1])") }
+    if case .ignored = gap[2] {} else { e.append("after the gap: \(gap[2])") }
+    // A chunk too short to say whose it is counts for the awaited one.
+    if case .failed = receiver.add(Data([1, 0]), awaiting: id) {} else { e.append("no header") }
+    return e + expect(receive(&receiver, w, awaiting: id).last == .file(id, wanted), "the awaited file afterwards")
+}
+
+check("receiver: nothing fails while nothing is awaited, and reset() drops a partial file") {
+    var receiver = ActivityReceiver()
+    let p = chunked(plainFile(1000, count: 40), size: 10)
+    var e: [String] = []
+    if case .ignored = receiver.add(p[2], awaiting: nil) {} else { e.append("stray chunk") }
+    _ = receiver.add(p[0], awaiting: nil)
+    receiver.reset()
+    if case .ignored = receiver.add(p[1], awaiting: nil) {} else { e.append("after reset()") }
+    return e
+}
+
 // MARK: swift group: parser
 
 func parsed(_ file: Data, crc: Bool = true, expecting: ActivityFileID? = nil) -> ActivityParseResult {
