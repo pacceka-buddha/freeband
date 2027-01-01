@@ -109,6 +109,8 @@ enum MiDoNotDisturb {
         case unknown(BandExchange.Answer?)
         /// Nothing went out.
         case notSent(Obstacle)
+        /// The band answers other things, but not this: it doesn't share the setting.
+        case notShared
         case failed(BandExchange.Trouble)
     }
 
@@ -177,7 +179,7 @@ enum MiDoNotDisturb {
             guard let change, let current = setting(message)?.schedule, current == seen,
                   change.applied(to: current) != current else { return nil }
             return command(change, for: message)
-        }, changeWait: changeWait, answer: answer, summary: { _ in nil }) { report in
+        }, changeWait: changeWait, check: MiAuth.batteryCommand(), answer: answer, summary: { _ in nil }) { report in
             onEnd((report.sent ? report.after : report.before).flatMap(setting), result(of: change, seen: seen, report))
         }
     }
@@ -185,6 +187,7 @@ enum MiDoNotDisturb {
     static func result(of change: Change?, seen: MiSchedule?, _ report: BandExchange.Report) -> Result {
         let read = report.before.flatMap(setting)
         guard report.sent, let change, let before = read else {
+            if report.trouble == .silent, report.connectionWorks { return .notShared }
             if let trouble = report.trouble { return .failed(trouble) }
             guard let read else { return .notSent(.unreadable) }
             return change != nil && read.schedule != seen ? .notSent(.changed) : .done

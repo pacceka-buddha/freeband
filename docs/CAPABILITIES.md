@@ -579,7 +579,7 @@ Hepsi telefon → bant, kısa oturumla yapılır. AstroBox `System` id listesi `
 - **Beyan:** yok.
 - **iOS:** elle DND ayarı S. iPhone'un Odak durumunu banta yansıtmak için `INFocusStatusCenter` yalnız "odak açık mı" bilgisini izinle verir, değişince uygulamayı uyandırmaz [iOS]; tam senkron mümkün değil, uygulama açıldıkça güncellenebilir.
 - **Efor / risk:** S / düşük.
-- **Freeband'de var** [FB] `FB/Band/MiDoNotDisturb.swift`: elle okuma ve yazma (senkron yok); henüz bantta denenmedi, `docs/DO-NOT-DISTURB.md`.
+- **Freeband'de var** [FB] `FB/Band/MiDoNotDisturb.swift`: elle okuma ve yazma (senkron yok). [ÖLÇÜM, Smart Band 9 `M2345B1`, 3.1.35, 2027-01-01] bu bant 2/22'ye yanıt vermiyor, `docs/DO-NOT-DISTURB.md` 2.2.
 
 ### 10.3 Ekran gece modu
 

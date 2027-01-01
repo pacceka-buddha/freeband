@@ -170,7 +170,9 @@ func goalVectors() -> [String: Any] {
             sendRun(manNow, [.reply(accepted)]),
             sendRun(manNow, [.reply(bare)]),
             sendRun(manNow, [.reply(goalMessage(8, 0, status: 2))]),
-            sendRun(manNow, [.silence]),
+            sendRun(manNow, [.silence, .silence]),
+            // not confirmed, but the band answers the check: as a Smart Band 9 does
+            sendRun(manNow, [.silence, .reply(on), .reply(goalMessage(2, 1, status: nil))]),
             sendRun(manNow, []),
             // answers to something else count for nothing
             sendRun(manNow, [.reply(on), .reply(goalMessage(2, 0)), .reply(accepted)]),
