@@ -497,6 +497,9 @@ struct ActivityAssembler {
 
     var isAssembling: Bool { total != 0 }
 
+    /// The id the file in progress carries in its first bytes; nil until they are in.
+    var fileID: ActivityFileID? { isAssembling ? ActivityFileID(buffer.prefix(7)) : nil }
+
     /// Chunks received and expected for the file in progress.
     var progress: (received: Int, total: Int)? { isAssembling ? (nextNum - 1, total) : nil }
 
@@ -1873,6 +1876,46 @@ enum ActivityParser {
             }
         }
         return ActivityParseResult(fileID: id, pad: pad, crc: crc, payloadLength: body.count, payload: payload, warnings: warnings)
+    }
+}
+
+/// What arrives on channel 5 during a sync, and what it says about the file being waited for.
+/// A Smart Band 9 also sends files nobody asked for, some of them many chunks long and already on
+/// their way when the sync begins (docs/ACTIVITY.md section 2.6). Only the awaited file's own
+/// trouble may end the wait for it: a chunk or a broken file that belongs to another one does not.
+struct ActivityReceiver {
+    enum Event: Equatable, Sendable {
+        case needMore
+        /// A whole file, under the id it carries itself; the CRC is verified.
+        case file(ActivityFileID, Data)
+        /// Something of another file that can't be used. The awaited file is still due.
+        case ignored(String)
+        /// The awaited file came, but broken.
+        case failed(String)
+    }
+
+    private var assembler = ActivityAssembler()
+
+    /// Drops any partial file: a new connection, or an answer that stopped coming.
+    mutating func reset() { assembler.reset() }
+
+    /// `awaiting`: the file asked for, nil while none is.
+    mutating func add(_ packet: Data, awaiting: ActivityFileID?) -> Event {
+        let wasAssembling = assembler.isAssembling
+        let own = assembler.fileID
+        switch assembler.feed(packet) {
+        case .success(nil):
+            return .needMore
+        case let .success(file?):
+            guard let id = ActivityFileID(file.prefix(7)) ?? awaiting else { return .ignored("a file without an id") }
+            return .file(id, file)
+        case let .failure(error):
+            // A later chunk of a file whose start was missed.
+            if !wasAssembling, case .unexpectedChunk = error { return .ignored(error.description) }
+            guard let awaiting else { return .ignored(error.description) }
+            if let own, own != awaiting { return .ignored("file \(own.hex): \(error.description)") }
+            return .failed(error.description)
+        }
     }
 }
 
