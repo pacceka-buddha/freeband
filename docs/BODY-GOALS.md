@@ -4,7 +4,7 @@ What Freeband sends so a band knows its wearer's body and daily goals, how it re
 
 Marks: `[CODE]` read in a source, `[MEASURED]` seen on a device with Freeband, `[UNVERIFIED]` inferred or not tried yet.
 
-**State on 2027-01-01: tried on a Smart Band 9 (`M2345B1`, 3.1.35).** It answers both goal settings. It doesn't answer `8/0`, though its screen showed the step goal that was sent (section 2.3). What is open: section 6.
+**State on 2027-01-01: tried on a Smart Band 9 (`M2345B1`, 3.1.35).** It answers both goal settings. It takes `8/0` but doesn't answer it (section 2.3). What is open: section 6.
 
 ## 1. Sources
 
@@ -59,8 +59,7 @@ The envelope is the usual `Command{type 1, subtype 2, payload, status 100}` (`do
 
 ### 2.3 A band that doesn't answer
 
-- [MEASURED, Smart Band 9 `M2345B1`, 3.1.35, 2027-01-01] One `8/0` of 36 bytes went out. No answer came in 10 seconds. Afterwards the band's own screen showed the step goal that had been sent.
-- That the band took it from this message is [UNVERIFIED]: the goal from before the send was not read off the band. The last known one, set with Mi Fitness 13 days earlier, was another number.
+- [MEASURED, Smart Band 9 `M2345B1`, 3.1.35, 2027-01-01] The band takes `8/0` and never answers it. Two sends with different step goals, 36 bytes each: no answer in 10 seconds either time, and after each the band's own screen showed the step goal that had just been sent. The other values were not compared.
 - Freeband used to treat this silence as a dead connection, closed it and showed an error on the Band page. Now it asks for the battery level (2/1) and waits up to 5 seconds. With an answer the connection stays open, and the page says that the message was sent and that this band doesn't confirm it. Without one it is a dead connection, as before.
 
 ## 3. Goal alert: `8/21`, `8/22`
@@ -93,7 +92,7 @@ Smart Band 9 `M2345B1`, 3.1.35 first.
 
 1. ~~`8/42` and `8/21`: does the band answer, with what?~~ [MEASURED, 2027-01-01] Both answer.
 2. ~~`8/0`: does the band answer, and with status 0?~~ [MEASURED, 2027-01-01] No answer at all (section 2.3).
-3. Send a step goal the band doesn't show yet: does its screen change to it? Do the goals on the band's screen match the four sent? (Also a goal above what Mi Fitness offers.)
+3. ~~Does the step goal on the band's screen change to the one sent?~~ [MEASURED, 2027-01-01] Yes. Do the other three goals on its screen match? (Also a goal above what Mi Fitness offers.)
 4. Calories, distance and heart-rate zones: do they change after other body values? Does the band keep the values after a restart?
 5. Fields Freeband doesn't send: does the sleep goal (10) or anything else set with Mi Fitness stay?
 6. Goal alert off and on: `status 0`, only field 1 changed on the next read, and does the alert stop and come?
