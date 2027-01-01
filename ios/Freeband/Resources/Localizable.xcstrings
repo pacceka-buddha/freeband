@@ -5469,12 +5469,12 @@
         }
       }
     },
-    "Resting heart rate is the lowest 5-minute average while asleep; failing that, the band's own value; failing that, still daytime minutes.": {
+    "Resting heart rate is the lowest 5-minute average while asleep, or half-hour average when the band measures rarely; failing that, the band's own value once the day is over; failing that, still daytime minutes.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dinlenik nabız, uykudaki en düşük 5 dakikalık ortalamadır; o yoksa bandın kendi değeri, o da yoksa gündüzün hareketsiz dakikaları kullanılır."
+            "value": "Dinlenik nabız, uykudaki en düşük 5 dakikalık, bant seyrek ölçüyorsa yarım saatlik ortalamadır; o yoksa gün bittiğinde bandın kendi değeri, o da yoksa gündüzün hareketsiz dakikaları kullanılır."
           }
         }
       }

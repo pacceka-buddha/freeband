@@ -23,7 +23,8 @@ struct SleepMetrics: Codable, Equatable, Sendable {
     var midSleepMinute: Double
     var hrAverage: Double?
     var hrMinimum: Double?
-    /// Lowest 5-minute average during the sleep (the resting HR candidate).
+    /// Lowest average during the sleep (the resting HR candidate): over 5 minutes, or over half an
+    /// hour when the band measures too rarely for that (`lowestAverage`).
     var hrLowest5Min: Double?
     /// Mean HR in the waking hours before bed, the reference for the HR dip.
     var awakeHRMean: Double?
@@ -109,7 +110,7 @@ enum SleepMetricsCalc {
             deepFraction: stagesAvailable ? (deep ?? 0) / total : nil,
             remFraction: stagesAvailable ? (rem ?? 0) / total : nil,
             wakeCount: wakeCount, wasoMinutes: waso, midSleep: mid, midSleepMinute: midMinute,
-            hrAverage: hrAverage, hrMinimum: hrValues.min(), hrLowest5Min: lowestRollingAverage(hr),
+            hrAverage: hrAverage, hrMinimum: hrValues.min(), hrLowest5Min: lowestAverage(hr),
             awakeHRMean: awakeHRMean, hrDip: dip,
             spo2Average: spo2Avg, spo2Minimum: spo2.map { Double($0.value) }.min(),
             spo2Below90Minutes: spo2.isEmpty ? nil : spo2.filter { $0.value < 90 }.reduce(0.0) { $0 + $1.minutes }
@@ -150,6 +151,16 @@ enum SleepMetricsCalc {
             }
         }
         return (0 ..< count).map { n[$0] > 0 ? sum[$0] / Double(n[$0]) : nil }
+    }
+
+    /// With a reading every 10 minutes no 5 minutes hold 3 of them; half an hour does.
+    static let sparseWindow = 30
+
+    /// The lower of the 5-minute and the half-hour minimum. With a reading every minute that is
+    /// always the 5-minute one. Taking the lower one also keeps a short burst of readings in an
+    /// otherwise sparse night from standing for the whole night.
+    static func lowestAverage(_ perMinute: [Double?]) -> Double? {
+        [lowestRollingAverage(perMinute), lowestRollingAverage(perMinute, window: sparseWindow)].compactMap { $0 }.min()
     }
 
     /// Lowest mean over `window` consecutive minutes that hold at least `minValid` values.
