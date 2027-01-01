@@ -579,27 +579,27 @@ equal("and the reason is the missing night", noNight.recovery.confidence.reasons
 
 // A night without a resting heart rate, on a day whose band value is still running: 73 against a
 // normal of 56. HRV 30 and the sleep score equal their baselines, so both give 60.
-var running = engineDay(0, rr: true)
-running.sleeps[0].heartRate = []
-for i in 0 ..< 420 { running.minutes?.heartRate[i] = nil }
-running.bandRestingHR = 73
-let nightScore = ScoreEngine.score(running, history: [], profile: athlete).sleep.score.map(Double.init)
+var openDay = engineDay(0, rr: true)
+openDay.sleeps[0].heartRate = []
+for i in 0 ..< 420 { openDay.minutes?.heartRate[i] = nil }
+openDay.bandRestingHR = 73
+let nightScore = ScoreEngine.score(openDay, history: [], profile: athlete).sleep.score.map(Double.init)
 let normalDays = (1 ... 7).map { HistoryPoint(day: day0.adding(days: -$0), restingHR: 56, hrv: 30, sleepScore: nightScore) }
-running.now = at(18)
-let unfinished = ScoreEngine.score(running, history: normalDays, profile: athlete)
+openDay.now = at(18)
+let unfinished = ScoreEngine.score(openDay, history: normalDays, profile: athlete)
 equal("running resting HR: shown as the band's", unfinished.restingHR, RestingHR(value: 73, source: .band))
 equal("running resting HR: not in recovery", unfinished.recovery.score, 60)
 check("running resting HR: named as missing",
       unfinished.recovery.confidence.reasons.contains(ConfidenceReason(.missingContributor, detail: "resting_hr")))
 near("running resting HR: strain takes the normal", unfinished.strain?.restingHR, 56)
 // Once the day is over it counts: z = -17 / 1.68 (the 3% floor), f = 0: (40 x 60 + 25 x 0 + 25 x 60) / 90 = 43.3.
-running.now = nil
-let finished = ScoreEngine.score(running, history: normalDays, profile: athlete)
+openDay.now = nil
+let finished = ScoreEngine.score(openDay, history: normalDays, profile: athlete)
 equal("finished day: the band's value counts", finished.recovery.score, 43)
 near("finished day: strain takes it too", finished.strain?.restingHR, 73)
 // Nothing else to go by: strain still takes the running value rather than an assumed one.
-running.now = at(18)
-near("no normal yet: strain takes the running value", ScoreEngine.score(running, history: [], profile: athlete).strain?.restingHR, 73)
+openDay.now = at(18)
+near("no normal yet: strain takes the running value", ScoreEngine.score(openDay, history: [], profile: athlete).strain?.restingHR, 73)
 
 // MARK: - Insights
 
